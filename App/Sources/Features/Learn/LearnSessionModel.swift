@@ -62,6 +62,9 @@ final class LearnSessionModel: ObservableObject {
     @Published private(set) var phraseBanner: String?
     @Published private(set) var result: SessionResult?
     @Published private(set) var errorMessage: String?
+    /// The history row failed to save (J-404): the grade still stands — the
+    /// results screen says the session is not in the history, never fakes it.
+    @Published private(set) var historySaveError: String?
     /// An interruption (call/backgrounding) paused this session — the banner
     /// says so; the user resumes explicitly.
     @Published private(set) var pausedByInterruption = false
@@ -305,6 +308,7 @@ final class LearnSessionModel: ObservableObject {
     private func armRun() {
         errorMessage = nil
         result = nil
+        historySaveError = nil
         markers = [:]
         liveFrames = []
         latestFrameT_s = nil
@@ -619,6 +623,7 @@ final class LearnSessionModel: ObservableObject {
                     duration_s: nil)
                 await MainActor.run {
                     self?.result = result
+                    self?.recordInHistory(result)
                 }
             } catch {
                 await MainActor.run {
@@ -626,6 +631,14 @@ final class LearnSessionModel: ObservableObject {
                 }
             }
         }
+    }
+
+    /// Saves the graded session into the local history (J-404). The DEMO
+    /// path does NOT record: its grades are synthetic (D-54 §5 — labelled
+    /// synthetic numbers are never published as a real singing history).
+    private func recordInHistory(_ result: SessionResult) {
+        guard !isDemo else { return }
+        historySaveError = SessionHistoryWriter.record(result, songTitle: songTitle)
     }
 
     // MARK: The weak-phrase retry queue (§12.4)

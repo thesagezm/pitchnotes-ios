@@ -19,6 +19,11 @@ import PackageDescription
 // .product(name:package:). So the correct reference is
 // .product(name: "EngineCore", package: "Engine"): product name from
 // Engine/Package.swift, package identity from the folder path.
+//
+// GRDB (J-404, D-55): the session-history store. PIN RULING D-55 —
+// exactVersion 7.6.1 spelled `exact: "7.6.1"` in SwiftPM; a version bump is a
+// Leto ruling (project.yml declares the SAME pin so the graph resolves ONE
+// version). MIT; local-only persistence, never synced.
 let package = Package(
     name: "PitchLogic",
     platforms: [.iOS(.v16), .macOS(.v13)],
@@ -27,11 +32,15 @@ let package = Package(
     ],
     dependencies: [
         .package(path: "../../Engine"),
+        .package(url: "https://github.com/groue/GRDB.swift.git", exact: "7.6.1"),
     ],
     targets: [
         .target(
             name: "PitchLogic",
-            dependencies: [.product(name: "EngineCore", package: "Engine")],
+            dependencies: [
+                .product(name: "EngineCore", package: "Engine"),
+                .product(name: "GRDB", package: "GRDB.swift"),
+            ],
             path: "Sources/PitchLogic"
         ),
         .testTarget(

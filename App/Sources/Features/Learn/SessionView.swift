@@ -204,9 +204,31 @@ struct ResultsSection: View {
                 Button("Retry all", action: onRetryAll).buttonStyle(.bordered)
                 Button("Done", action: onClose).buttonStyle(.bordered)
             }
+            // The honesty line for a failed history save (J-404): the grade
+            // stands — the session just is not in the history, and the screen
+            // says so instead of faking a save.
+            if let saveError = model.historySaveError {
+                Text(saveError)
+                    .font(Token.Fonts.caption)
+                    .foregroundStyle(Color.octaveWarn)
+                    .accessibilityLabel(saveError)
+            }
+            // The history entry (UX §6.3's [History] action) — a sheet with
+            // the screen's own NavigationStack (the session cover has none).
+            Button {
+                isHistoryPresented = true
+            } label: {
+                Label("History", systemImage: "clock.arrow.circlepath")
+            }
+            .accessibilityHint("Past graded sessions, trends and exports")
+        }
+        .sheet(isPresented: $isHistoryPresented) {
+            HistoryView()
         }
         .accessibilityElement(children: .contain)
     }
+
+    @State private var isHistoryPresented = false
 
     /// Dynamic-type-scaled grade numeral (§12 audit).
     @ScaledMetric(relativeTo: .largeTitle) private var gradeSize: CGFloat = 56
