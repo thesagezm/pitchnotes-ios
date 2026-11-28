@@ -173,7 +173,12 @@ public final class ReferencePlaybackEngine {
             let lane = PlaybackLane(part: part, file: file,
                                     config: PlaybackLaneConfig(sampleRate: rate,
                                                                environment: environment))
+            // EVERY node in a connection must be ATTACHED first (layer 4,
+            // run 46199843485: connect asserted [_nodes containsObject:] —
+            // the TimePitch unit was connected but never attached, which
+            // also pre-empted the mixed-rate refusal below).
             engine.attach(lane.node)
+            engine.attach(lane.timePitch)
             engine.connect(lane.node, to: lane.timePitch, format: file.processingFormat)
             engine.connect(lane.timePitch, to: engine.mainMixerNode,
                            format: file.processingFormat)
