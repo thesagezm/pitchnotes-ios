@@ -35,7 +35,7 @@ import EngineCore
 // render timeline), so the seam is sample-accurate — no completion-callback
 // race, no audible gap. The completion callback only re-primes the NEXT wrap.
 //
-// POSITION: `AVAudioPlayerNode.playerTime(forHostTime:)` anchored to the
+// POSITION: `AVAudioPlayerNode.playerTime(forNodeTime:)` anchored to the
 // render timeline — the UI ribbon and the grader read this clock, not a
 // wall-clock timer (the ticker stays UI-only). `offset_s` reports where the
 // PLAYBACK is in BUNDLE time (untransposed): with rate = tempoScale, the
@@ -108,8 +108,15 @@ public final class PlaybackLane {
     ///   bundle time  = sampleTime / sampleRate                    (the song)
     ///   render time  = sampleTime / (sampleRate × tempoScale)     (the wall)
     public func bundleTime(at hostTime: UInt64) -> Double? {
-        guard let nodeTime = node.playerTime(forHostTime: hostTime) else { return nil }
-        return bundleTime(sampleTime: nodeTime.sampleTime)
+        // THE API (caught by X-402's compile proof, run 46114959956 — the
+        // first time PlaybackKit compiled on a Mac): the method is
+        // `playerTime(forNodeTime:)`, taking an AVAudioTime. A host-time-only
+        // AVAudioTime is the documented way to ask "the player's sample
+        // position AT this host moment" — the player translates it onto its
+        // own timeline.
+        let nodeMoment = AVAudioTime(hostTime: hostTime)
+        guard let playerTime = node.playerTime(forNodeTime: nodeMoment) else { return nil }
+        return bundleTime(sampleTime: playerTime.sampleTime)
     }
 
     /// The bundle-time (song) position for a node sample position.
