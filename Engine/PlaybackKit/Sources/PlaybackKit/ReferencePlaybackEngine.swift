@@ -161,7 +161,12 @@ public final class ReferencePlaybackEngine {
     ///   error — the P-204 lesson: a failed prepare is never masked).
     public init(bundleStems: [Part: URL], environment: PlaybackEnvironment) throws {
         var sawRate: Double?
-        for (part, url) in bundleStems {
+        // DETERMINISTIC ITERATION (layer 5, run 46200444514): a Dictionary's
+        // order is nondeterministic, and the mixedSampleRates error carries
+        // (existing, rate) — its MEANING must not depend on hash order. Keys
+        // sorted by rawValue (stable across runs and platforms); laneOrder
+        // (build order) is therefore deterministic too.
+        for (part, url) in bundleStems.sorted(by: { $0.key.rawValue < $1.key.rawValue }) {
             let file = try AVAudioFile(forReading: url)
             let rate = file.processingFormat.sampleRate
             // C-2.1/D-8: voice stems are 44.1 kHz mono (the instrumental may
