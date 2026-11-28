@@ -75,6 +75,31 @@ final class SessionTransformTests: XCTestCase {
         XCTAssertEqual(environment.latencyOffset_s, 0.2, accuracy: 1e-12)
     }
 
+    // MARK: The transport's bundle-time inverse (J-402 · the §1 map, reversed)
+
+    func testBundleTimeIsTheExactInverseOfTheViewTransform() throws {
+        // The fixture's environment (tempoScale 1.25): a view position maps
+        // back to the bundle position the playback engine must play.
+        let environment = try fixture().environment
+        let reference = try fixture().reference
+        for note in reference.notes {
+            let view = environment.transformedTime(note.start_s)
+            // Round-trip: the engine plays bundle(view) — the SAME bundle
+            // moment the view derived from (D-33: one semantic, composed).
+            XCTAssertEqual(environment.bundleTime(forViewTime: view),
+                           note.start_s, accuracy: 1e-9)
+        }
+        // The pivot honours the session start on both sides of the map.
+        let shifted = SessionEnvironment(transpositionSemitones: 1, tempoScale: 0.75)
+        XCTAssertEqual(shifted.bundleTime(forViewTime: 4.0, sessionStart_s: 1.0),
+                       1.0 + (4.0 - 1.0) * 0.75, accuracy: 1e-9)
+        XCTAssertEqual(shifted.transformedTime(
+            shifted.bundleTime(forViewTime: 4.0, sessionStart_s: 1.0),
+            sessionStart_s: 1.0), 4.0, accuracy: 1e-9)
+        // Tempo 1.0 is the identity both ways.
+        XCTAssertEqual(SessionEnvironment().bundleTime(forViewTime: 2.5), 2.5, accuracy: 1e-12)
+    }
+
     // MARK: The ranges are refused, never clamped (C-20 §5)
 
     func testTranspositionOutOfRangeIsRefused() {

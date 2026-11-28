@@ -17,6 +17,7 @@ struct BundleInspectorView: View {
     var body: some View {
         List {
             mixerEntry
+            learnEntry
             noteTracksEntry
             manifestSection
             provenanceSection
@@ -29,7 +30,51 @@ struct BundleInspectorView: View {
         .background(Color.pnBackground)
         .navigationTitle("Bundle Inspector")
         .navigationBarTitleDisplayMode(.inline)
+        .sheet(isPresented: $isLauncherPresented) {
+            SessionLauncherView(
+                rawTracks: song.noteTracks,
+                bundleDirectory: song.bundleDirectory,
+                songTitle: song.manifest.title,
+                bundleId: song.manifest.id,
+                isDemo: false,
+                detectedTuningCents: song.tuningCents ?? 0,
+                tuningOverride: song.record?.tuningOverride) { model in
+                    isLauncherPresented = false
+                    session = model
+                    model.start()
+            }
+        }
+        .fullScreenCover(item: $session) { model in
+            SessionView(model: model) { session = nil }
+        }
     }
+
+    // MARK: - Learn entry (J-402)
+
+    /// The graded-session launcher over THIS bundle (the UX flow's "select
+    /// song+part": Library → song → Learn). The launcher's READY sheet picks
+    /// the part and starts; the model re-reads the corrections through C-14.
+    /// Offered only when the bundle carries note tracks — a two-stem M2
+    /// bundle has nothing to sing against yet (the honest absence, §12.5).
+    @ViewBuilder
+    private var learnEntry: some View {
+        if song.hasNoteTracks {
+            Section {
+                Button {
+                    isLauncherPresented = true
+                } label: {
+                    Label("Learn this song (graded session)", systemImage: "music.mic")
+                        .fontWeight(.semibold)
+                }
+                .accessibilityHint("Pick your part and start a graded session over the focus mix")
+            } footer: {
+                Text("You sing over the focus mix — your part at full level, the other parts softened (−12 dB), never removed.")
+            }
+        }
+    }
+
+    @State private var isLauncherPresented = false
+    @State private var session: LearnSessionModel?
 
     // MARK: - Piano roll entry (J-301)
 

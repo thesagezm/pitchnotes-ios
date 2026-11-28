@@ -2,6 +2,7 @@ import SwiftUI
 import Combine
 import PitchLogic
 import EngineCore
+import PlaybackKit
 
 // LearnSessionModel (J-402) — the learner session's runtime model: the UX
 // §5.4 state machine (the PURE machine lives in PitchLogic and is
@@ -20,15 +21,29 @@ import EngineCore
 // THE SESSION CLOCK (the J-402 wire-in): a `SessionFrameProducing` source
 // stamps frames on the SESSION-LOCAL grid (t = 0 at run start, frozen on
 // pause); the reference begins at t = countIn_s (beats are 1 s — the ticker's
-// convention). The model translates frames to REFERENCE-ALIGNED time at
-// ingest — exactly once, here — so the pure machine, the markers and the
-// grader all share one clock (the C-20 latency mapping applies on top).
+// convention), or t = countIn_s + runStartView_s for a weak-phrase retry
+// (UX §12.4: the run re-runs in ACTIVE from the first queued phrase's start).
+// The model translates frames to REFERENCE-ALIGNED time at ingest — exactly
+// once, here — so the pure machine, the markers and the grader all share one
+// clock (the C-20 latency mapping applies on top).
+//
+// THE TRANSPORT (P-402/X-402, the real path): a `ReferencePlaybackEngine`
+// over the bundle's stems under the session's ONE PlaybackEnvironment — the
+// SAME values the grader's C-20 transform consumes, so the player and the
+// grader cannot disagree (D-33). The machine drives it: ACTIVE begins at the
+// count-in's end (or immediately for count-in 0), PAUSED freezes it, a
+// resume/restarted-phrase plays from the position the STREAM owns
+// (`latestFrameT_s` — audio and frames stay glued). Bundle time for every
+// play position comes from `SessionEnvironment.bundleTime(forViewTime:)` —
+// the C-20 map's ONE inverse, never a second mapping. The focus mix is UX
+// §5.3's: the sung part 100%, everything else −12 dB (softened, not removed).
 //
 // THE DEMO PATH renders DemoSinger's synthetic stream (labelled DEMO at
-// every UI surface — it is not a human singer, AGENTS §11). THE REAL PATH
-// consumes the C-6.0 causal ribbon behind `RibbonSessionFrameProducer`;
-// P-401's aligned SwiftF0 batch becomes the grade input at `grade()`'s
-// documented seam when it lands (zero model/UI change).
+// every UI surface — it is not a human singer, AGENTS §11) with NO transport
+// (the roll is the reference). THE REAL PATH also consumes the C-6.0 causal
+// ribbon behind `RibbonSessionFrameProducer`; P-401's aligned SwiftF0 batch
+// becomes the grade input at `grade()`'s documented seam when it lands (zero
+// model/UI change).
 //
 // MAIN-THREAD RULE (the J-402 AC): frames arrive on the audio queue and are
 // handed over non-blocking; grading runs detached and lands on the main
@@ -97,12 +112,24 @@ final class LearnSessionModel: ObservableObject {
     /// The live-frame source of the current run (demo synth or the real
     /// ribbon). nil until start/retry arms it, or when the mic failed.
     private var frameProducer: SessionFrameProducing?
+    /// The REAL path's reference transport (P-402/X-402): the bundle's stems
+    /// under the session's ONE PlaybackEnvironment. nil for the demo path and
+    /// when the stems cannot open (the session runs roll-only, honestly).
+    private var transport: ReferencePlaybackEngine?
     /// Interruption/route observers (J-102's controller reused for its
     /// notification glue; a session model owning one is cheap and confined).
     private let sessionAudio = AudioSessionController()
     /// The 1 Hz session ticker: count-in beats during COUNT-IN, the tail
     /// deadline check during ACTIVE. Paused with the session.
     private var ticker: Timer?
+    /// THIS run's reference window start (view time): 0 for a start or a
+    /// [Retry all]; the first queued weak phrase's start for [Retry weak
+    /// phrases] (UX §12.4 — the run re-runs in ACTIVE from there, count-in
+    /// intact). Consumed by armRun; the ingest translation and the
+    /// transport's first play position both derive from it.
+    private var runStartView_s: Double = 0
+    /// The next run's window start, set by the retry actions before armRun.
+    private var pendingRunStartView_s: Double?
 
     init(rawTracks: [Part: NoteTrack], bundleDirectory: URL?,
          title: String, bundleId: String, isDemo: Bool = false,
@@ -184,6 +211,9 @@ final class LearnSessionModel: ObservableObject {
         machine.handle(.start(configuredCountIn_beats: countIn_beats))
         phase = machine.phase
         armRun()
+        // Count-in 0 → no ring, straight to ACTIVE (the machine's beginRun):
+        // the transport starts now instead of at the ring's end.
+        if case .active = phase { enterActive() }
     }
 
     func pause() { applyPause(interrupted: false) }
@@ -192,6 +222,7 @@ final class LearnSessionModel: ObservableObject {
         machine.handle(.pause)
         phase = machine.phase
         frameProducer?.pause()
+        transport?.pause() // §5.4: BOTH timelines freeze — the reference with them
         stopTicker()
         pausedByInterruption = interrupted
     }
@@ -202,20 +233,27 @@ final class LearnSessionModel: ObservableObject {
         pausedByInterruption = false
         frameProducer?.resume()
         startTicker()
+        if case .active = phase { enterActive() }
     }
 
     func restartPhrase() {
+        // The machine applies this ONLY from PAUSED (a stale event must not
+        // rewind a live run) — when the machine ignores it, so does the model.
+        guard case .paused = machine.phase else { return }
         machine.handle(.restartPhrase)
         phase = machine.phase
-        // Rewind to the phrase's start and REDO it honestly: the frames of
-        // the abandoned attempt are dropped (a redo never grades the old
-        // take against the new one), and the phrase's markers reset.
-        guard let now = latestFrameT_s,
+        // A restart out of a paused COUNT-IN lands on .ready (the machine's
+        // rule: resumesTo not live) — the run is over, nothing to rewind.
+        guard case .active = phase,
+              let now = latestFrameT_s,
               let reference = composed[selectedPart],
               let span = SessionFeedback.phraseSpan(containing: now,
                                                     reference: reference,
                                                     environment: currentEnvironment)
         else { return }
+        // Rewind to the phrase's start and REDO it honestly: the frames of
+        // the abandoned attempt are dropped (a redo never grades the old
+        // take against the new one), and the phrase's markers reset.
         let cutoff = span.start - 1e-9
         let environment = currentEnvironment
         liveFrames.removeAll { $0.t >= cutoff }
@@ -224,8 +262,13 @@ final class LearnSessionModel: ObservableObject {
               && environment.transformedTime(note.end_s) <= span.end + 1e-9 {
             markers.removeValue(forKey: index)
         }
-        frameProducer?.seek(toT_s: span.start + countInDuration_s)
+        frameProducer?.seek(toT_s: span.start + countInDuration_s + runStartView_s)
         latestFrameT_s = span.start
+        // The machine returned the session to ACTIVE: the stream AND the
+        // transport resume at the phrase's start (the pause had stopped both).
+        frameProducer?.resume()
+        startTicker()
+        enterActive()
     }
 
     func quit() {
@@ -241,13 +284,24 @@ final class LearnSessionModel: ObservableObject {
         guard result != nil else { return }
         machine.handle(.retry(configuredCountIn_beats: countIn_beats))
         phase = machine.phase
+        // UX §12.4: the weak retry re-runs in ACTIVE from the FIRST queued
+        // phrase's start (count-in intact) — the run's reference window
+        // begins there; armRun consumes it.
+        pendingRunStartView_s = weakPhrases.first.flatMap { loopSpan(for: $0)?.start }
         armRun() // §12.4: armRun re-reads the reference through C-14
     }
 
-    func retryAll() { retryWeakPhrases() }
+    func retryAll() {
+        guard result != nil else { return }
+        machine.handle(.retry(configuredCountIn_beats: countIn_beats))
+        phase = machine.phase
+        pendingRunStartView_s = nil // the whole song re-runs (UX §12.4)
+        armRun()
+    }
 
     /// The shared per-run arming: fresh buffers, the C-14 reference, the
-    /// clock facts, the frame producer, the observers, the ticker.
+    /// clock facts, the transport, the frame producer, the observers, the
+    /// ticker.
     private func armRun() {
         errorMessage = nil
         result = nil
@@ -260,6 +314,8 @@ final class LearnSessionModel: ObservableObject {
         recompose()
         refreshLatency()
 
+        runStartView_s = pendingRunStartView_s ?? 0
+        pendingRunStartView_s = nil
         countInDuration_s = Double(machine.configuredCountIn_beats)
         let environment = currentEnvironment
         referenceEnd_s = composed[selectedPart]?.notes
@@ -267,8 +323,88 @@ final class LearnSessionModel: ObservableObject {
 
         tearDownAudio()
         wireSessionObservers()
+        armTransport(environment: environment)
         armProducer(environment: environment)
+        // A weak retry's DEMO drip starts at the run's window (the rendered
+        // stream is absolute; the drip index jumps there). The RIBBON path
+        // must NOT seek — its hop clock IS the elapsed session time, and the
+        // ingest translation already maps the pre-window frames negative.
+        if isDemo, runStartView_s > 0 {
+            frameProducer?.seek(toT_s: runStartView_s + countInDuration_s)
+        }
         startTicker()
+    }
+
+    /// The REAL path's transport (P-402/X-402): one `ReferencePlaybackEngine`
+    /// over the bundle's stems under the session's ONE `PlaybackEnvironment` —
+    /// the SAME transposition/tempo values the grader consumes through the
+    /// C-20 transform (D-33: the player and the grader cannot disagree).
+    /// nil for the demo path and when the stems cannot open (honest: the
+    /// session runs roll-only — mic, markers and grading are unaffected).
+    private func armTransport(environment: SessionEnvironment) {
+        transport = nil
+        guard !isDemo, let bundleDirectory else { return }
+        let stems = Self.stemURLs(in: bundleDirectory)
+        guard !stems.isEmpty else { return }
+        do {
+            let playback = try PlaybackEnvironment(
+                transpositionSemitones: environment.transpositionSemitones,
+                tempoScale: environment.tempoScale)
+            let engine = try ReferencePlaybackEngine(bundleStems: stems, environment: playback)
+            Self.applyFocusMix(engine, focus: selectedPart)
+            transport = engine
+        } catch {
+            errorMessage = "The reference audio could not start (\(error.localizedDescription)) — the session runs without playback."
+        }
+    }
+
+    /// UX §5.3's focus mix: the sung part at full level, everything else
+    /// −12 dB (softened, NEVER removed — D-12's bleed honesty; unison
+    /// passages cannot be isolated and the caption says so).
+    static func applyFocusMix(_ engine: ReferencePlaybackEngine, focus: Part) {
+        for part in engine.parts {
+            guard let lane = engine.lane(for: part) else { continue }
+            lane.node.volume = part == focus ? 1.0 : Self.softenedLaneGain
+        }
+    }
+
+    /// −12 dB as a linear gain (10^(−12/20) ≈ 0.251) — UX §5.3's
+    /// "Focus mix: <part> 100% · others −12dB".
+    private static let softenedLaneGain: Float = Float(pow(10.0, -12.0 / 20.0))
+
+    /// The bundle's stem files, read from song.json (the SAME manifest the
+    /// Library validated — no second path convention). Parts whose stem file
+    /// is missing from disk simply do not play (V2 flagged them upstream).
+    static func stemURLs(in bundleDirectory: URL) -> [Part: URL] {
+        guard let data = try? Data(contentsOf: bundleDirectory.appendingPathComponent("song.json")),
+              let manifest = try? JSONDecoder().decode(SongManifest.self, from: data) else {
+            return [:]
+        }
+        var stems: [Part: URL] = [:]
+        for partInfo in manifest.parts {
+            let url = bundleDirectory.appendingPathComponent(partInfo.stemFile)
+            if FileManager.default.fileExists(atPath: url.path) {
+                stems[partInfo.part] = url
+            }
+        }
+        return stems
+    }
+
+    /// The machine entered ACTIVE (a fresh run's beat 0, a resume, or a
+    /// paused restart-phrase): the transport plays from the session's
+    /// reference-aligned now — the position the STREAM owns (`latestFrameT_s`;
+    /// the ticker fallback covers a frame-less mic; a fresh run starts at the
+    /// run's reference window start, UX §12.4's weak-retry offset included).
+    /// The bundle position is the C-20 map's ONE inverse — never a second
+    /// mapping (D-33).
+    private func enterActive() {
+        guard let engine = transport else { return }
+        let viewPosition = latestFrameT_s ?? (runStartView_s + Double(activeSeconds))
+        do {
+            try engine.play(from: currentEnvironment.bundleTime(forViewTime: viewPosition))
+        } catch {
+            errorMessage = "The reference playback could not start (\(error.localizedDescription))."
+        }
     }
 
     private func armProducer(environment: SessionEnvironment) {
@@ -327,16 +463,23 @@ final class LearnSessionModel: ObservableObject {
         }
     }
 
-    /// Releases the audio resources (producer + observers). Idempotent; does
-    /// NOT touch results — called on quit, on done, and from onDisappear.
+    /// Releases the audio resources (transport + producer + observers).
+    /// Idempotent; does NOT touch results — called on quit, on done, and
+    /// from onDisappear.
     func tearDownAudio() {
         frameProducer?.stop()
         frameProducer = nil
+        tearDownTransport()
         stopTicker()
         sessionAudio.onInterruptionBegan = nil
         sessionAudio.onInterruptionEnded = nil
         sessionAudio.onRouteChange = nil
         sessionAudio.stopObserving()
+    }
+
+    private func tearDownTransport() {
+        transport?.pause()
+        transport = nil
     }
 
     // MARK: The audio clock's events
@@ -349,10 +492,17 @@ final class LearnSessionModel: ObservableObject {
         case .countIn:
             machine.handle(.countInBeatElapsed)
             phase = machine.phase
+            // The ring's last beat lands: COUNT-IN → ACTIVE is where the
+            // reference TRANSPORT starts (a fresh run plays from the run's
+            // reference window start).
+            if case .active = phase { enterActive() }
             if !phase.isLive { stopTicker() }
         case .active:
             activeSeconds += 1
-            let deadline = (referenceEnd_s + Self.tail_s).rounded(.up)
+            // The wall seconds ACTIVE has run reach the reference's end
+            // (minus this run's window start — a weak retry begins there,
+            // UX §12.4) plus the tail.
+            let deadline = ((referenceEnd_s - runStartView_s) + Self.tail_s).rounded(.up)
             if !tailFired, Double(activeSeconds) >= deadline {
                 tailFired = true
                 tailElapsed()
@@ -388,9 +538,10 @@ final class LearnSessionModel: ObservableObject {
         default: return
         }
         // THE ONE CLOCK TRANSLATION: session-local t → reference-aligned t
-        // (the reference begins at t = countIn_s).
+        // (the reference begins at t = countIn_s, or countIn_s +
+        // runStartView_s for a weak-phrase retry — UX §12.4).
         var aligned = frame
-        aligned.t = frame.t - countInDuration_s
+        aligned.t = frame.t - countInDuration_s - runStartView_s
         liveFrames.append(aligned)
         latestFrameT_s = aligned.t
 

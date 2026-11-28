@@ -94,6 +94,17 @@ public struct SessionEnvironment: Codable, Equatable, Sendable {
          transformedTime(end_s, sessionStart_s: sessionStart_s))
     }
 
+    /// §1's map INVERSE, for the transport (J-402): the reference PLAYBACK
+    /// engine speaks BUNDLE time (the stem file's own timeline) while the
+    /// session speaks view time — a view position `v` corresponds to the
+    /// bundle position `v·tempoScale` (about the same session start). This is
+    /// the ONE inverse of `transformedTime` — the playback position math never
+    /// re-derives the mapping (D-33), it composes with it (round-trip pinned
+    /// by `SessionTransformTests`).
+    public func bundleTime(forViewTime v: Double, sessionStart_s: Double = 0) -> Double {
+        sessionStart_s + (v - sessionStart_s) * tempoScale
+    }
+
     // MARK: The reference pitch (C-20 §3 + D-22)
 
     /// The grading reference pitch in cents (A4 = 6900): `100·midi' +
