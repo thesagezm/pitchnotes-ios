@@ -34,6 +34,10 @@ let package = Package(
             ]),
         .testTarget(
             name: "PlaybackKitTests",
-            dependencies: ["PlaybackKit"]),
+            // EngineCore is imported DIRECTLY by the tests (the D-33 transform
+            // identity needs PlaybackTransform/PlaybackEnvironment) — a direct
+            // import needs a declared dependency, not a transitive one.
+            dependencies: ["PlaybackKit",
+                           .product(name: "EngineCore", package: "Engine")]),
     ]
 )

@@ -116,7 +116,9 @@ public final class PlaybackLane {
         // own timeline.
         let nodeMoment = AVAudioTime(hostTime: hostTime)
         guard let playerTime = node.playerTime(forNodeTime: nodeMoment) else { return nil }
-        return bundleTime(sampleTime: playerTime.sampleTime)
+        // `AVAudioTime.sampleTime` is AVAudioFramePosition (Int64) — the
+        // mapping takes Double (run 46195276522's second-layer error).
+        return bundleTime(sampleTime: Double(playerTime.sampleTime))
     }
 
     /// The bundle-time (song) position for a node sample position.
