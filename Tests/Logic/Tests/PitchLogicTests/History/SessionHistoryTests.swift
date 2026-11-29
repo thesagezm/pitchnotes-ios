@@ -40,13 +40,13 @@ final class SessionHistoryTests: XCTestCase {
             createdAt: createdAt,
             gradingReference: GradingReferenceInfo(source: .heuristic),
             config: config,
-            perPhrase: perPhrase,
-            accuracy: SessionAccuracy(overall: overall, steady: 0.9, transition: 0.7),
-            grade: grade,
             latencyOffset_ms: 120,
             tuningCents: 32,
             transpositionSemitones: 2,
-            tempoScale: 1.25)
+            tempoScale: 1.25,
+            perPhrase: perPhrase,
+            accuracy: SessionAccuracy(overall: overall, steady: 0.9, transition: 0.7),
+            grade: grade)
     }
 
     // MARK: The AC: persists + migrates
@@ -82,7 +82,7 @@ final class SessionHistoryTests: XCTestCase {
         _ = try SessionHistoryStore(databaseURL: databaseURL)
         // The migration is a no-op on a database it already wrote (GRDB
         // tracks applied migrations) — a reopen never re-creates or wipes.
-        XCTAssertNoThrow(try Self.migrator.migrate(at: databaseURL))
+        XCTAssertNoThrow(try Self.migrator(at: databaseURL))
         let store = try SessionHistoryStore(databaseURL: databaseURL)
         try store.record(result(), songTitle: "Hymn")
         XCTAssertEqual(try store.count(), 1)
@@ -108,8 +108,8 @@ final class SessionHistoryTests: XCTestCase {
     func testEntriesNewestFirstFilteredAndLimited() throws {
         let store = try SessionHistoryStore(databaseURL: databaseURL)
         try store.record(result(sessionId: "s1", createdAt: "2026-11-27T00:00:00Z"), songTitle: "A")
-        try store.record(result(sessionId: "s2", createdAt: "2026-11-29T00:00:00Z",
-                                bundleId: "bundle-B"), songTitle: "B")
+        try store.record(result(sessionId: "s2", bundleId: "bundle-B",
+                                createdAt: "2026-11-29T00:00:00Z"), songTitle: "B")
         try store.record(result(sessionId: "s3", createdAt: "2026-11-28T00:00:00Z"), songTitle: "A")
 
         let all = try store.entries()
