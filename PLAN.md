@@ -310,7 +310,7 @@ as background prep, never blocks gate. Leto rules D10/D12 early.
 
 ---
 
-## M4 — Learner Mode & Grading — **OPEN 2026-11-27** (at the `m3` tag)
+## M4 — Learner Mode & Grading — **CLOSED 2026-11-29** (the M4 gate run is green; `m4` is tagged)
 
 **Open condition:** ~~M3 merged~~ **MET** (M3 closed, the gate run green, `m3` tagged).
 **CI jobs:** scoring `logic-tests` suite expanded; session
@@ -356,17 +356,23 @@ types are NAMESPACED under `ScoreContract.*` with the IDENTICAL JSON
 | L-403 | Leto | M4 merge + Device Demo; tag `m4`; open M5; seed queue. **AC:** demo logged (sing bass part→grade→history→shift key +2→re-sing→still aligned); `m4` tagged. | all M4 | S |
 
 **Merge Gate M4:** J-401…J-405, P-401…P-403, L-401…L-403 `DONE`; scoring logic-tests green;
-spikes green; build-ipa green; contracts v1.2.
+spikes green; build-ipa green; contracts v1.2. ⇒ **CLOSED (2026-11-29, L-403): every row
+DONE (the +P-404, +J-406, the carried P-304), Leto's review CLEAN, the gate run green,
+`m4` TAGGED.**
 **Device Demo M4:** full learn-a-part loop: pick Bass → focus mix → count-in → sing →
 live hits → grade A–F + heatmap → retry weak phrase → view history trend → shift key +2 →
-re-sing → grade still aligned. Log latency compensation result.
+re-sing → grade still aligned. Log latency compensation result. ⇒ **EXPLICITLY WAIVED at
+the gate close (D-56) — NOT RUN; the human ask stays OUTSTANDING. M2, M3 AND M4 ARE NOT
+DEVICE-VERIFIED; AGENTS §8's device numbers remain UNMEASURED; no device number may ever
+be fabricated (D-51 §5). J-206/J-207/L-205/J-210 + the M4 device legs (P-402's <20 ms/4 min
+drift, P-403's replay leg, J-403's route token) ride the ONE outstanding human trip.**
 **Parallelization M4:** Jess owns the long pole (J-401→J-402). Paul: P-402 key/tempo
 alignment is independent → fire build, continue P-401/P-403. Leto: expand CI fixtures
 while Jess writes scoring tests.
 
 ---
 
-## M5 — Theory & Ear Training
+## M5 — Theory & Ear Training — **OPEN 2026-11-29** (at the `m4` tag, by L-403)
 
 **Open condition:** M4 merged. **CI jobs:** theory `logic-tests`; notation offline check;
 synth logic test (soundfont via HF, not git); `build-ipa`.
