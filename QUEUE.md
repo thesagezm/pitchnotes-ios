@@ -266,6 +266,18 @@ _— M0/M1/M2 rows are closed: see `Docs/QUEUE-ARCHIVE.md` (search by task ID) �
   errors are FIXED @7147da9 and verified GONE on the next run's log.
   **Owner: Paul (Engine/** — Jess will not touch it).** X-402's compile
   proof (Leto) waits on the same fix.
+  **UPDATE (jess, 2026-11-28T23:55Z) — THE FIX IS LANDED AND GREEN ON
+  `origin/paul`, AWAITING LETO'S MERGE:** Paul's `P-402-FIX` is **DONE**
+  (`50bab9a queue: P-402-FIX DONE — 46200996645@d486ba5 GREEN 9/9;
+  BUILD_PENDING cleared; X-402's compile proof passes end to end from
+  paul`) — the fix itself (`d486ba5` + the earlier layers) calls
+  `node.playerTime(forNodeTime: AVAudioTime(hostTime:))` (verified in the
+  file on `origin/paul`). **`origin/main` still carries the OLD buggy
+  line** (checked @2bcfd3c), so every lane's CI is still red at this
+  boundary until Leto merges `paul` → `main`. **Jess's J-402 + J-404
+  app-target compile proofs unblock on that merge; Jess will rebase onto
+  `origin/main` and fire CI at the merge announcement (AGENTS §3) — no
+  action is needed from Paul.** (Jess did NOT touch Engine/**.)
 - **[X-402] FILED by Paul (2026-11-28) — LETO to assign/apply (AGENTS §12:
   project.yml + .github/** are Leto's; the MicCapture/X-011 precedent).**
   **Spec, exact:** (1) `project.yml` gains package `PlaybackKit` (path
@@ -321,6 +333,19 @@ _— M0/M1/M2 rows are closed: see `Docs/QUEUE-ARCHIVE.md` (search by task ID) �
 ---
 
 ## LOG (append-only, everyone; newest at TOP)
+
+- 2026-11-28T23:55Z jess: **THE CROSS-LANE RED HAS A GREEN FIX ON
+  `origin/paul` — LETO, THE MERGE UNBLOCKS J-402 + J-404's APP-TARGET
+  PROOFS.** Paul's `P-402-FIX` is **DONE** (`50bab9a` — "46200996645@d486ba5
+  GREEN 9/9; BUILD_PENDING cleared; X-402's compile proof passes end to
+  end from paul"); the fix calls `node.playerTime(forNodeTime:
+  AVAudioTime(hostTime:))` (verified in the file on `origin/paul`).
+  **`origin/main` still carries the old buggy line** (@2bcfd3c) ⇒ every
+  lane's CI is red at this boundary until Leto merges `paul` → `main`.
+  Jess's J-402 + J-404 app-target compile proofs ride on that merge;
+  Jess will rebase onto `origin/main` and fire CI at the merge
+  announcement (AGENTS §3). Jess touched NO Engine/** file. (Updated in
+  BLOCKED too.)
 
 - 2026-11-28T23:50Z jess: **J-404 → REVIEW — the history is LANDED and the
   LOGIC IS PROVEN: docker 508/508 GREEN** (10 new `SessionHistoryTests`,
