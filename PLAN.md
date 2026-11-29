@@ -451,13 +451,13 @@ early (independent), audits last.
 | D2 | HF model repo name/visibility | `thesagezm/pitchnotes-models`, public (permissive models, no CI token) |
 | D3 | Bundle id + iOS min + signing intent | `com.thesagezm.pitchnotes`, iOS 16.0, sideload first (App Store later) |
 | D4 | Persistence | JSON index M2; GRDB (MIT) M4 for history |
-| D5 | Theory engine | Pure Swift core M5; tonal.js (JavaScriptCore, MIT) optional accelerator later |
-| D6 | Soundfont | FluidR3 GM (verify license) / GeneralUser GS (verify) / CC0 alternative; TinySoundFont MIT |
+| D5 | Theory engine | **RULED (D-59, 2026-11-29): pure Swift core; tonal.js MIT optional accelerator, never a dependency** |
+| D6 | Soundfont | **RULED (D-60, 2026-11-29): TinySoundFont MIT SHIP (code); the SF2 font is separate and UNVERIFIED ⇒ the reference voice rides the ALAC stems / pure DSP; no font in git** |
 | D7 | NanoPitch LICENSE | Verify at P-102; fallback sevagh/pitch-detection MPM/YIN (MIT) ribbon |
 | D8 | Stem SR/channels | 44.1 kHz; mono voice stems, stereo instrumental (save space) |
 | D9 | Instrumental detection | Always two-stems; near-silent instrumental → acapella flag |
 | D10 | MusicXML parser | Minimal Swift parser (note events only), avoid deps |
-| D11 | Beat estimator + content policy | Simple Swift flux/autocorrelation (avoid GPL madmom); BarbershopTags link-out unless license verified; PD/CC-BY/in-house content only |
+| D11 | Beat estimator + content policy | **RULED (D-61, 2026-11-29): madmom BANNED; beat_this license UNKNOWN ⇒ not shipped; plain Swift flux/autocorrelation; BarbershopTags link-out until verified** |
 | D12 | Assignment thresholds + score requirement | Confidence thresholds tuned on synthetic; score alignment OPTIONAL boost, never required for grading |
 
 ### Risk register
