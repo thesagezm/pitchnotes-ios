@@ -35,7 +35,7 @@ import EngineCore
 // render timeline), so the seam is sample-accurate — no completion-callback
 // race, no audible gap. The completion callback only re-primes the NEXT wrap.
 //
-// POSITION: `AVAudioPlayerNode.playerTime(forHostTime:)` anchored to the
+// POSITION: `AVAudioPlayerNode.playerTime(forNodeTime:)` anchored to the
 // render timeline — the UI ribbon and the grader read this clock, not a
 // wall-clock timer (the ticker stays UI-only). `offset_s` reports where the
 // PLAYBACK is in BUNDLE time (untransposed): with rate = tempoScale, the
@@ -108,8 +108,17 @@ public final class PlaybackLane {
     ///   bundle time  = sampleTime / sampleRate                    (the song)
     ///   render time  = sampleTime / (sampleRate × tempoScale)     (the wall)
     public func bundleTime(at hostTime: UInt64) -> Double? {
-        guard let nodeTime = node.playerTime(forHostTime: hostTime) else { return nil }
-        return bundleTime(sampleTime: nodeTime.sampleTime)
+        // THE API (caught by X-402's compile proof, run 46114959956 — the
+        // first time PlaybackKit compiled on a Mac): the method is
+        // `playerTime(forNodeTime:)`, taking an AVAudioTime. A host-time-only
+        // AVAudioTime is the documented way to ask "the player's sample
+        // position AT this host moment" — the player translates it onto its
+        // own timeline.
+        let nodeMoment = AVAudioTime(hostTime: hostTime)
+        guard let playerTime = node.playerTime(forNodeTime: nodeMoment) else { return nil }
+        // `AVAudioTime.sampleTime` is AVAudioFramePosition (Int64) — the
+        // mapping takes Double (run 46195276522's second-layer error).
+        return bundleTime(sampleTime: Double(playerTime.sampleTime))
     }
 
     /// The bundle-time (song) position for a node sample position.
@@ -152,7 +161,12 @@ public final class ReferencePlaybackEngine {
     ///   error — the P-204 lesson: a failed prepare is never masked).
     public init(bundleStems: [Part: URL], environment: PlaybackEnvironment) throws {
         var sawRate: Double?
-        for (part, url) in bundleStems {
+        // DETERMINISTIC ITERATION (layer 5, run 46200444514): a Dictionary's
+        // order is nondeterministic, and the mixedSampleRates error carries
+        // (existing, rate) — its MEANING must not depend on hash order. Keys
+        // sorted by rawValue (stable across runs and platforms); laneOrder
+        // (build order) is therefore deterministic too.
+        for (part, url) in bundleStems.sorted(by: { $0.key.rawValue < $1.key.rawValue }) {
             let file = try AVAudioFile(forReading: url)
             let rate = file.processingFormat.sampleRate
             // C-2.1/D-8: voice stems are 44.1 kHz mono (the instrumental may
@@ -164,7 +178,12 @@ public final class ReferencePlaybackEngine {
             let lane = PlaybackLane(part: part, file: file,
                                     config: PlaybackLaneConfig(sampleRate: rate,
                                                                environment: environment))
+            // EVERY node in a connection must be ATTACHED first (layer 4,
+            // run 46199843485: connect asserted [_nodes containsObject:] —
+            // the TimePitch unit was connected but never attached, which
+            // also pre-empted the mixed-rate refusal below).
             engine.attach(lane.node)
+            engine.attach(lane.timePitch)
             engine.connect(lane.node, to: lane.timePitch, format: file.processingFormat)
             engine.connect(lane.timePitch, to: engine.mainMixerNode,
                            format: file.processingFormat)

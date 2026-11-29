@@ -1,7 +1,7 @@
 {
   "generated_by": "Tests/Spikes/bench_v2.py (P-306)",
   "honesty": "Every number in this report comes from the REAL models on SYNTHETIC fixtures whose truth is known by construction. None of them is a measurement of real acapella music, and none of them is a promise of perfect 5-way separation (AGENTS \u00a711). The committed artifacts were produced by the real models in the spike runs; this job recomputes the METRICS from them.",
-  "methodology": "The part-AGNOSTIC family counts PITCHES and note EVENTS (the part is never consulted); the part-AWARE family counts the PART assignment (only where the truth names one). The two are reported SEPARATELY and are never blended (PLAN P-306 / AGENTS \u00a711). The frame metric matches the candidate pitch SET per frame at the generator's own salience threshold; the event metric matches same-MIDI notes with the onset within 50 ms (one-to-one, greedy); the offset metric additionally requires the offset within 50 ms. The metrics are recomputed HERE from the committed artifacts \u2014 the CI job downloads no weights. The part-aware metrics are recomputed INDEPENDENTLY and checked against the artifact's own expected block, so the Swift engine, the Python mirror and this harness cannot silently disagree.",
+  "methodology": "The part-AGNOSTIC family counts PITCHES and note EVENTS (the part is never consulted); the part-AWARE family counts the PART assignment (only where the truth names one). The two are reported SEPARATELY and are never blended (PLAN P-306 / AGENTS \u00a711). The frame metric matches the candidate pitch SET per frame at the generator's own salience threshold; the event metric matches same-MIDI notes with the onset within 50 ms (one-to-one, greedy); the offset metric additionally requires the offset within 50 ms. The metrics are recomputed HERE from the committed artifacts \u2014 the CI job downloads no weights. The part-aware metrics are recomputed INDEPENDENTLY and checked against the artifact's own expected block, so the Swift engine, the Python mirror and this harness cannot silently disagree. The THIRD family (P-310) adds the score fixture: the harness parses the committed MusicXML itself and recomputes the C-17 Agreement between the RAW score and the synthesis truth \u2014 an INDEPENDENT implementation of the pinned metric, which must MATCH the Swift tests' pins (the aligner itself is cited, never re-implemented). The three families are reported SEPARATELY and are never blended.",
   "part_agnostic": {
     "cross_model_agreement": {
       "bp_mono": {
@@ -610,7 +610,56 @@
         "role": "reference (monophonic tracker)",
         "sha256": "6385e8c2ebc3872e82c9ff5946228de44cd3be77a750ea53698b7dbfe94b0a22"
       }
-    }
+    },
+    "score_fixture": "Tests/Spikes/Fixtures/satb5_prog_score.musicxml (P-304) + satb5_prog_22050_truth.json (the synthesis truth)"
   },
-  "schema": "pitchnotes.bench.v2"
+  "schema": "pitchnotes.bench.v2",
+  "score_alignment": {
+    "agreement_raw_vs_truth": {
+      "detected_note_count": 20,
+      "matched_detected_notes": 20,
+      "matched_score_notes": 20,
+      "metric": "C-17 Agreement (CONTRACTS v1.2) \u2014 same-midi integer, no octave fold, both intervals extended by the tolerance before the overlap test, one-to-one, two-sided Dice",
+      "ratio": 1.0,
+      "reading": "The score is DERIVED from the synthesis truth by gen.py with a DELIBERATE tempo drift (96 BPM 4/4 \u2192 10 s of score vs the recording's 8 s) \u2014 the drift is the alignment problem's standing demonstration. At C-17's \u00b10.25 s both-extended overlap the RAW score already matches the truth one-to-one on every note, which is the measured finding that motivated the v1.2 gate: before = after = 1.000000 refused a score that fixes exactly the 16 transition frames (D-58's corroboration branch now adopts it).",
+      "score_note_count": 20,
+      "tolerance_s": 0.25,
+      "truth_fixture": "Tests/Spikes/Fixtures/satb5_prog_22050_truth.json"
+    },
+    "honesty": "SYNTHETIC ONLY. The score fixture is machine-derived from the same synthesis truth as the audio (gen.py); its agreement numbers say the FIXTURE and the metric implementation are consistent \u2014 they say NOTHING about score alignment on real scanned/engraved scores or real acapella audio. No real acapella recording exists in the repo (licensing). The single-time-scale limitation stands: a tempo-DRIFTING score fails the agreement gate and is not adopted (ENGINE.md \u00a71.7).",
+    "provenance": {
+      "metric_spec": "CONTRACTS.md C-17 (v1.2, D-58)",
+      "score_fixture": "Tests/Spikes/Fixtures/satb5_prog_score.musicxml (P-304, derived by scripts/fixtures/gen.py)",
+      "swift_pins": "EngineCoreTests/ScoreAlignmentTests \u2014 the Swift-pinned numbers above are the contract; this family's recomputation must MATCH the raw agreement (1.000000) and the fixture shape",
+      "truth_fixture": "Tests/Spikes/Fixtures/satb5_prog_22050_truth.json (the P-303 synthesis truth)"
+    },
+    "score_fixture": {
+      "divisions": 4,
+      "measure_count": 4,
+      "note_count": 20,
+      "part_count": 5,
+      "path": "Tests/Spikes/Fixtures/satb5_prog_score.musicxml",
+      "span_s": [
+        0.0,
+        10.0
+      ],
+      "tempo_bpm": 96.0,
+      "time_signature": "4/4"
+    },
+    "swift_pinned_alignment_evidence": {
+      "agreement_after": 1.0,
+      "agreement_before": 1.0,
+      "alignment_confidence": 0.990145,
+      "bar_map_ac_ms": 50.0,
+      "bar_map_max_error_ms": 7.0,
+      "heuristic_frames": 672,
+      "note": "the frame-level delta (688 vs 672 \u2014 exactly the 16 transition frames fixed) is the alignment's real improvement; the C-17 metric cannot see it at its own granularity, which is exactly why the corroboration branch exists (D-58)",
+      "pinned_by": "ScoreAlignmentTests + the P-404 gate flip (run 46080866877@55f3c12)",
+      "score_informed_frames": 688,
+      "source": "EngineCoreTests/ScoreAlignmentTests (EngineCore) on the SAME committed fixtures",
+      "total_frames": 688,
+      "used_decision": "TRUE \u2014 the C-17 CORROBORATION branch (after \u2265 0.90, not degraded)"
+    },
+    "what_it_measures": "Does the committed score fixture SAY what the Swift parser reads, and does the RAW score already corroborate the synthesis truth at the C-17 pinned metric? The harness parses the MusicXML itself and recomputes the Agreement INDEPENDENTLY \u2014 a second implementation that goes red if it ever disagrees with the Swift tests' pins. The ALIGNER is not re-implemented here; the Swift-pinned alignment evidence is cited below with its provenance."
+  }
 }

@@ -17,6 +17,14 @@ models on the **real** committed fixtures:
   - ``Tests/Spikes/Fixtures/crosscheck_swiftf0_vs_basicpitch.json``
         P-305's cross-check artifact: basic-pitch's note events and SwiftF0's
         frames on three fixtures, with the measured agreement.
+  - ``Tests/Spikes/Fixtures/satb5_prog_score.musicxml`` + ``satb5_prog_22050_truth.json``
+        P-304's score fixture (P-310): the harness parses the MusicXML itself
+        and recomputes the C-17 ``Agreement`` metric (CONTRACTS v1.2) between
+        the RAW score notes and the synthesis truth — a SECOND, independent
+        implementation of the pinned metric that goes red if it ever disagrees
+        with the Swift tests' pinned numbers. The aligner itself is NOT
+        re-implemented here: the Swift-pinned alignment evidence (bar map,
+        confidence, the frame-level improvement) is CITED with provenance.
 
 Every number in the report names the artifact it came from and the model
 sha256 that produced it. **These are the real models' measurements on
@@ -58,6 +66,7 @@ from __future__ import annotations
 import argparse
 import json
 import sys
+import xml.etree.ElementTree as ET
 from pathlib import Path
 
 REPO_ROOT = Path(__file__).resolve().parents[2]
@@ -66,6 +75,8 @@ REPORT_PATH = REPO_ROOT / "Tests" / "Spikes" / "bench_report_v2.json"
 
 ASSIGNMENT_ARTIFACT = FIXTURES / "assignment_satb5.json"
 CROSSCHECK_ARTIFACT = FIXTURES / "crosscheck_swiftf0_vs_basicpitch.json"
+SCORE_FIXTURE = FIXTURES / "satb5_prog_score.musicxml"      # P-304/P-310
+TRUTH_FIXTURE = FIXTURES / "satb5_prog_22050_truth.json"    # the synthesis truth
 
 # PLAN P-301/P-306: the onset/offset tolerance is 50 ms.
 EVENT_TOLERANCE_S = 0.050
@@ -427,6 +438,215 @@ def part_aware_family(assignment: dict) -> dict:
 
 
 # --------------------------------------------------------------------------
+# SCORE ALIGNMENT — the P-304 score fixture as a third reported input (P-310,
+# D-57 §3's optional claim)
+# --------------------------------------------------------------------------
+
+# The C-17 pinned metric's tolerance (CONTRACTS v1.2): both intervals are
+# extended by this before the overlap test.
+C17_TOLERANCE_S = 0.25
+
+# THE SWIFT-PINNED ALIGNMENT EVIDENCE — CITED, never re-derived. The DTW
+# aligner stays ONE implementation (the D-33 one-semantic rule); these are the
+# numbers `EngineCoreTests/ScoreAlignmentTests` pins on the same committed
+# fixtures (run 46080866877@55f3c12; the used decision flipped TRUE by P-404's
+# C-17 corroboration branch). If the Swift tests ever change these pins, this
+# block changes WITH them — a mismatch is a defect, not a tolerance.
+SWIFT_PINNED_ALIGNMENT = {
+    "source": "EngineCoreTests/ScoreAlignmentTests (EngineCore) on the SAME committed fixtures",
+    "pinned_by": "ScoreAlignmentTests + the P-404 gate flip (run 46080866877@55f3c12)",
+    "bar_map_max_error_ms": 7.0,
+    "bar_map_ac_ms": 50.0,
+    "alignment_confidence": 0.990145,
+    "score_informed_frames": 688,
+    "heuristic_frames": 672,
+    "total_frames": 688,
+    "agreement_before": 1.000000,
+    "agreement_after": 1.000000,
+    "used_decision": "TRUE — the C-17 CORROBORATION branch (after ≥ 0.90, not degraded)",
+    "note": "the frame-level delta (688 vs 672 — exactly the 16 transition "
+            "frames fixed) is the alignment's real improvement; the C-17 "
+            "metric cannot see it at its own granularity, which is exactly "
+            "why the corroboration branch exists (D-58)",
+}
+
+# The step→semitone table (the MusicXML pitch spelling).
+_STEP_SEMITONES = {"C": 0, "D": 2, "E": 4, "F": 5, "G": 7, "A": 9, "B": 11}
+
+
+def parse_musicxml_notes(path: Path) -> dict:
+    """Parse the score fixture the note-events-only way (the Swift parser's
+    semantics, minimal for THIS fixture class): rests advance the timeline;
+    `<divisions>`/`<sound tempo>`/`<time>` are honoured per measure; `<alter>`
+    shifts the semitone. This is the harness's INDEPENDENT reader — its whole
+    value is that it is a second implementation: if it ever disagrees with
+    what the Swift parser reads from the same file, the report goes red.
+    """
+    root = ET.parse(path).getroot()
+    per_part = []
+    tempo_bpm = None
+    divisions = None
+    beats = None
+    beat_type = None
+    for part in root.findall("part"):
+        position = 0.0  # in divisions
+        notes = []
+        for measure in part.findall("measure"):
+            attributes = measure.find("attributes")
+            if attributes is not None:
+                if attributes.find("divisions") is not None:
+                    divisions = int(attributes.find("divisions").text)
+                if attributes.find("time") is not None:
+                    beats = int(attributes.find("time/beats").text)
+                    beat_type = int(attributes.find("time/beat-type").text)
+            sound = measure.find("sound")
+            if sound is not None and sound.get("tempo") is not None:
+                tempo_bpm = float(sound.get("tempo"))
+            for note in measure.findall("note"):
+                duration = int(note.find("duration").text)
+                if note.find("rest") is not None:
+                    position += duration
+                    continue
+                pitch = note.find("pitch")
+                alter = pitch.find("alter")
+                midi = ((int(pitch.find("octave").text) + 1) * 12
+                        + _STEP_SEMITONES[pitch.find("step").text]
+                        + (int(float(alter.text)) if alter is not None else 0))
+                seconds_per_division = (60.0 / tempo_bpm) / divisions
+                notes.append({
+                    "midi": midi,
+                    "start_s": position * seconds_per_division,
+                    "end_s": (position + duration) * seconds_per_division,
+                })
+                position += duration
+        per_part.append({"part_id": part.get("id"), "notes": notes})
+    all_notes = [note for part in per_part for note in part["notes"]]
+    all_notes.sort(key=lambda note: (note["start_s"], note["midi"]))
+    return {
+        "path": str(path.relative_to(REPO_ROOT)),
+        "parts": per_part,
+        "part_count": len(per_part),
+        "measure_count": max(len(part.findall("measure")) for part in root.findall("part")),
+        "tempo_bpm": tempo_bpm,
+        "divisions": divisions,
+        "time_signature": f"{beats}/{beat_type}" if beats and beat_type else None,
+        "notes": all_notes,
+        "note_count": len(all_notes),
+        "span_s": [all_notes[0]["start_s"], all_notes[-1]["end_s"]] if all_notes else [],
+    }
+
+
+def c17_agreement(score_notes: list, detected_notes: list,
+                  tolerance_s: float = C17_TOLERANCE_S) -> dict:
+    """CONTRACTS v1.2 C-17's pinned ``Agreement`` metric, implemented
+    INDEPENDENTLY of the Swift engine (the harness's own cross-check
+    discipline, the P-303 precedent):
+
+    - a match is: same ``midi`` (integer equality — NO octave fold) AND the
+      two intervals overlap once BOTH are extended by ``tolerance_s``
+      (``scoreStart − tol < detectedEnd && detectedStart − tol < scoreEnd``);
+    - matching is ONE-TO-ONE (an index may be claimed once per side), greedy
+      over the smallest onset delta first;
+    - ``ratio = (matchedScoreNotes + matchedDetectedNotes) /
+      (scoreNoteCount + detectedNoteCount)`` — a two-sided Dice;
+      **0 when there is nothing to compare** (either side empty).
+    """
+    used = set()
+    matched_score = 0
+    matched_detected = 0
+    for score_note in score_notes:
+        best = None
+        for index, detected in enumerate(detected_notes):
+            if index in used:
+                continue
+            if int(score_note["midi"]) != int(detected["midi"]):
+                continue
+            if not (float(score_note["start_s"]) - tolerance_s < float(detected["end_s"])
+                    and float(detected["start_s"]) - tolerance_s < float(score_note["end_s"])):
+                continue
+            delta = abs(float(score_note["start_s"]) - float(detected["start_s"]))
+            if best is None or delta < best[0]:
+                best = (delta, index)
+        if best is not None:
+            used.add(best[1])
+            matched_score += 1
+            matched_detected += 1
+    denominator = len(score_notes) + len(detected_notes)
+    ratio = ((matched_score + matched_detected) / denominator) if denominator else 0.0
+    return {
+        "metric": "C-17 Agreement (CONTRACTS v1.2) — same-midi integer, no octave "
+                  "fold, both intervals extended by the tolerance before the "
+                  "overlap test, one-to-one, two-sided Dice",
+        "tolerance_s": tolerance_s,
+        "ratio": round(ratio, 6),
+        "matched_score_notes": matched_score,
+        "matched_detected_notes": matched_detected,
+        "score_note_count": len(score_notes),
+        "detected_note_count": len(detected_notes),
+    }
+
+
+def score_alignment_family() -> dict:
+    score = parse_musicxml_notes(SCORE_FIXTURE)
+    truth = load_json(TRUTH_FIXTURE)["notes"]
+    raw = c17_agreement(score["notes"], truth)
+
+    return {
+        "what_it_measures": (
+            "Does the committed score fixture SAY what the Swift parser reads, "
+            "and does the RAW score already corroborate the synthesis truth at "
+            "the C-17 pinned metric? The harness parses the MusicXML itself and "
+            "recomputes the Agreement INDEPENDENTLY — a second implementation "
+            "that goes red if it ever disagrees with the Swift tests' pins. The "
+            "ALIGNER is not re-implemented here; the Swift-pinned alignment "
+            "evidence is cited below with its provenance."
+        ),
+        "score_fixture": {
+            "path": score["path"],
+            "part_count": score["part_count"],
+            "measure_count": score["measure_count"],
+            "tempo_bpm": score["tempo_bpm"],
+            "divisions": score["divisions"],
+            "time_signature": score["time_signature"],
+            "note_count": score["note_count"],
+            "span_s": score["span_s"],
+        },
+        "agreement_raw_vs_truth": {
+            **raw,
+            "truth_fixture": str(TRUTH_FIXTURE.relative_to(REPO_ROOT)),
+            "reading": (
+                "The score is DERIVED from the synthesis truth by gen.py with a "
+                "DELIBERATE tempo drift (96 BPM 4/4 → 10 s of score vs the "
+                "recording's 8 s) — the drift is the alignment problem's "
+                "standing demonstration. At C-17's ±0.25 s both-extended "
+                "overlap the RAW score already matches the truth one-to-one on "
+                "every note, which is the measured finding that motivated the "
+                "v1.2 gate: before = after = 1.000000 refused a score that "
+                "fixes exactly the 16 transition frames (D-58's corroboration "
+                "branch now adopts it)."
+            ),
+        },
+        "swift_pinned_alignment_evidence": SWIFT_PINNED_ALIGNMENT,
+        "honesty": (
+            "SYNTHETIC ONLY. The score fixture is machine-derived from the same "
+            "synthesis truth as the audio (gen.py); its agreement numbers say "
+            "the FIXTURE and the metric implementation are consistent — they "
+            "say NOTHING about score alignment on real scanned/engraved scores "
+            "or real acapella audio. No real acapella recording exists in the "
+            "repo (licensing). The single-time-scale limitation stands: a "
+            "tempo-DRIFTING score fails the agreement gate and is not adopted "
+            "(ENGINE.md §1.7)."
+        ),
+        "provenance": {
+            "score_fixture": str(SCORE_FIXTURE.relative_to(REPO_ROOT)) + " (P-304, derived by scripts/fixtures/gen.py)",
+            "truth_fixture": str(TRUTH_FIXTURE.relative_to(REPO_ROOT)) + " (the P-303 synthesis truth)",
+            "metric_spec": "CONTRACTS.md C-17 (v1.2, D-58)",
+            "swift_pins": "EngineCoreTests/ScoreAlignmentTests — the Swift-pinned numbers above are the contract; this family's recomputation must MATCH the raw agreement (1.000000) and the fixture shape",
+        },
+    }
+
+
+# --------------------------------------------------------------------------
 
 def build_report() -> dict:
     assignment = load_json(ASSIGNMENT_ARTIFACT)
@@ -447,7 +667,13 @@ def build_report() -> dict:
             "the committed artifacts — the CI job downloads no weights. The "
             "part-aware metrics are recomputed INDEPENDENTLY and checked against "
             "the artifact's own expected block, so the Swift engine, the Python "
-            "mirror and this harness cannot silently disagree."
+            "mirror and this harness cannot silently disagree. The THIRD family "
+            "(P-310) adds the score fixture: the harness parses the committed "
+            "MusicXML itself and recomputes the C-17 Agreement between the RAW "
+            "score and the synthesis truth — an INDEPENDENT implementation of "
+            "the pinned metric, which must MATCH the Swift tests' pins (the "
+            "aligner itself is cited, never re-implemented). The three families "
+            "are reported SEPARATELY and are never blended."
         ),
         "honesty": (
             "Every number in this report comes from the REAL models on SYNTHETIC "
@@ -460,11 +686,13 @@ def build_report() -> dict:
         "provenance": {
             "assignment_artifact": "Tests/Spikes/Fixtures/assignment_satb5.json (P-303)",
             "crosscheck_artifact": "Tests/Spikes/Fixtures/crosscheck_swiftf0_vs_basicpitch.json (P-305)",
+            "score_fixture": "Tests/Spikes/Fixtures/satb5_prog_score.musicxml (P-304) + satb5_prog_22050_truth.json (the synthesis truth)",
             "model": assignment["model"],
             "models": crosscheck["models"],
         },
         "part_agnostic": part_agnostic_family(assignment, crosscheck),
         "part_aware": part_aware_family(assignment),
+        "score_alignment": score_alignment_family(),
     }
 
 
@@ -490,8 +718,9 @@ def main() -> int:
 
     failures = []
 
-    # 1. Both families present and non-empty (the CI job checks this too).
-    for family in ("part_agnostic", "part_aware"):
+    # 1. All three families present and non-empty (the CI job checks the two
+    #    original ones too).
+    for family in ("part_agnostic", "part_aware", "score_alignment"):
         if not report.get(family):
             failures.append(f"the {family} family is missing or empty")
 
@@ -515,7 +744,38 @@ def main() -> int:
         failures.append(f"the part-aware macro accuracy {macro} on the clean "
                         "synthetic fixture is below P-303's 70% acceptance floor")
 
-    # 5. The report must be deterministic: the committed bytes are the canonical
+    # 5. The SCORE family (P-310): the harness's independent recomputation of
+    #    the C-17 metric must agree with the SWIFT-PINNED numbers, and the
+    #    fixture shape must be the committed one. A second implementation that
+    #    silently disagreed with the Swift engine is exactly the defect this
+    #    catches.
+    score = report.get("score_alignment", {})
+    agreement = score.get("agreement_raw_vs_truth", {})
+    if abs(float(agreement.get("ratio", 0.0)) - 1.0) > 1e-9:
+        failures.append(f"the recomputed C-17 agreement {agreement.get('ratio')} "
+                        "disagrees with the Swift-pinned raw agreement 1.000000 "
+                        "(the Python and Swift metric implementations drifted)")
+    if int(agreement.get("matched_score_notes", 0)) != 20 or \
+            int(agreement.get("matched_detected_notes", 0)) != 20:
+        failures.append("the recomputed C-17 agreement does not match all 20 "
+                        "notes on both sides of the committed fixture")
+    fixture = score.get("score_fixture", {})
+    for key, expected in (("note_count", 20), ("part_count", 5),
+                          ("measure_count", 4), ("tempo_bpm", 96.0)):
+        if fixture.get(key) != expected:
+            failures.append(f"the parsed score fixture's {key} is "
+                            f"{fixture.get(key)}, expected {expected} — the "
+                            "harness's MusicXML reader and the committed "
+                            "fixture disagree")
+    pinned = score.get("swift_pinned_alignment_evidence", {})
+    if float(pinned.get("bar_map_max_error_ms", 999.0)) > float(pinned.get("bar_map_ac_ms", 0.0)):
+        failures.append("the cited Swift-pinned bar-map error is not within "
+                        "its own acceptance bound")
+    if int(pinned.get("score_informed_frames", 0)) <= int(pinned.get("heuristic_frames", 0)):
+        failures.append("the cited Swift-pinned frame counts do not show the "
+                        "score-informed improvement")
+
+    # 6. The report must be deterministic: the committed bytes are the canonical
     #    ones. A mismatch means the metrics changed and the committed report was
     #    not regenerated.
     if previous is not None and previous != text:
@@ -540,6 +800,13 @@ def main() -> int:
           f"{moving.get('macro_part_accuracy')} — the moving case's STEADY frames "
           f"{boundary.get('steady_accuracy')} vs its TRANSITION frames "
           f"{boundary.get('transition_accuracy')}")
+    score_agreement = report["score_alignment"]["agreement_raw_vs_truth"]
+    print(f"   score alignment (P-310): the recomputed C-17 agreement of the RAW "
+          f"score vs the truth = {score_agreement['ratio']} "
+          f"({score_agreement['matched_score_notes']}/{score_agreement['score_note_count']} "
+          f"score notes, {score_agreement['matched_detected_notes']}/"
+          f"{score_agreement['detected_note_count']} truth notes) — matching the "
+          "Swift-pinned 1.000000")
     return 0
 
 
