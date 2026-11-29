@@ -191,17 +191,21 @@ jobs:
 
       # L-402: the M4 SCORING-SUITE gate. J-401's pure-Swift scoring engine
       # (>= 30 unit tests, J-401's AC) must land under
-      # Tests/Logic/Tests/PitchLogicTests/Scoring/. UNTIL IT LANDS this step
-      # is RED BY DESIGN and continue-on-error keeps the job green (the
-      # L-302/L-304 precedent: the designed dependency signal, never a fix
-      # task). The gate FLIPS TO BLOCKING at the M4 close (L-403).
+      # Tests/Logic/Tests/PitchLogicTests/Scoring/.
+      #
+      # **FLIPPED TO BLOCKING at L-403 (the M4 close, 2026-11-29).** The gate
+      # was RED BY DESIGN until J-401 landed, with `continue-on-error` keeping
+      # the job green (the L-302/L-304 precedent: the designed dependency
+      # signal, never a fix task). J-401's suite IS on `main` now (77 `func
+      # test` declarations in the Scoring directory — the AC is >= 30), so the
+      # step is a REAL gate: the suite must EXIST and carry its tests, and the
+      # job goes RED if it does not.
       # NOTE: the suite's presence here is a static count of `func test`
       # declarations; the suite actually EXECUTING green is the PitchLogic
       # step above, and the APP-TARGET compile proof is build-ipa (macOS) —
       # a green Linux/docker loop alone is NOT an app-target green (the M2
       # ManifestV1 seam-bug lesson).
-      - name: M4 scoring-suite gate (L-402 — RED BY DESIGN until J-401 lands)
-        continue-on-error: true
+      - name: M4 scoring-suite gate (L-402 — BLOCKING since the L-403 flip)
         run: |
           SUITE_DIR="Tests/Logic/Tests/PitchLogicTests/Scoring"
           if [ ! -d "$SUITE_DIR" ]; then
