@@ -209,12 +209,26 @@ _— M0/M1/M2 rows are closed: see `Docs/QUEUE-ARCHIVE.md` (search by task ID) �
 - [J-207] REVIEW (the runtime model download) | The URLSession fetch of the manifest entry → SHA256-verify → the cache under the existing scheme | branch:jess | dep:P-104 | ac:the download verifies and the offline path works | note:closes on the device demo (the airplane-mode leg)
 - [J-208] REVIEW (the real-engine swap seam) | The REAL engine behind a factory; the mock retained for the previews; ZERO UI change (the J-105 precedent) | branch:jess | dep:P-204 | ac:the import flow runs the real engine | note:the binding was rewritten per D-36 and it now compiles (the green build-ipa)
 - [J-210] TODO (HUMAN — rides with L-205's ONE device trip; **NOT RUN — EXPLICITLY WAIVED (D-51)**) | **THE M3 DEVICE DEMO CHECKLIST — the same device, the same weights, one trip.** The human runs it on an iPhone 12 Pro Max with the `htdemucs` weights and logs the result IN THIS ROW, verbatim: real SDA FLAC import → staged progress → cancel leaves NO partial bundle → re-import → VOCALS/INSTRUMENTAL → mixer (solo / focus mix / mute / fader glide) → seek + region loop → a detuned recording shows the tuning offset AND the ribbon reference adjusts → the 5-part roll with confidence shading → correct a note → import a hymn MusicXML → alignment improves → export UltraStar `.txt` → **play it in an external UltraStar-family player** → storage + delete → airplane mode AFTER the one-time model download. **LOG THE DEVICE RTF / PEAK RSS / THERMAL.** | ac:the checklist is walked end-to-end ON THE DEVICE, the honest assignment quality is recorded, and the device numbers are in the row | note:**NOT RUN — explicitly waived by D-51. M2 is NOT device-verified, M3 is NOT device-verified, and neither may ever be described as such. AGENTS §8's device RTF / peak RSS / thermal remain UNMEASURED.** The row STAYS OPEN so a human with the device can still run it; **no device number may ever be fabricated (D-51 §5).**
-- [J-401] TODO (M4) | Scoring engine (pure Swift): cents deviation; tolerance ±50 default (±25/±10 presets); octave-equivalence fold; onset grace 80–120 ms; sustain (continuous in-tune ms); vibrato tolerance (mean-centered ±extent); breath gate (loudness_db/RMS); per-note {hit,coverage,sustain,centsDev}; phrase aggregation; golden-note bonus; A–F grade + heatmap; configurable weights | branch:jess | dep:P-305,J-101 | ac:≥30 unit tests (silence, octave error, vibrato, late onset, breath); deterministic; a property test that closer pitch→higher score; grading MUST consume `tuning_cents` (D-22) — including a detuned-recording unit test proving a faithful singer is never marked flat | note:**THE M4 LONG POLE.** Jess's withdrawn premature J-401 claim stands — the row was opened by L-304 at the `m3` tag; **pure Swift, unit-testable, no UI** (AGENTS §1: scoring belongs to Jess)
-- [J-402] TODO (M4) | Learner session flow: select song+part → focus mix → count-in → live ribbon over the scrolling reference → real-time hit feedback → the post-session grade (per-phrase, heatmap, sustain) → retry/loop the weak phrases | branch:jess | dep:J-401,P-401,J-203 | ac:end-to-end with the real engine; interrupt/resume works; the weak-phrase loop works | note:depends on J-401 + P-401 — the first session the user can actually sing against
-- [J-403] TODO (M4) | Latency compensation: loopback calibration (play click→mic detect→offset) + a manual slider; the offset applies to the grading alignment | branch:jess | dep:P-104,J-401 | ac:the synthetic loopback offset is within ±10 ms; the slider persists per device | note:the offset feeds BOTH P-401 (the grading pitch path) and J-401 (the scoring alignment) — agree the sign convention early
-- [J-404] TODO (M4) | History & progress: a GRDB (MIT, per D4) sessions table (song/part/date/grade/metrics), the trends chart, the best/worst phrases, the session JSON export | branch:jess | dep:J-402,L-201 | ac:it persists+migrates; the trends render; a session can be deleted | note:D4's ruling — the JSON index is M2, GRDB is M4; **the history is local-only**
-- [J-405] TODO (M4) | Customization settings: tolerance, octave equivalence, vibrato, onset grace, the grade weights, the guide level, the count-in, the metronome | branch:jess | dep:J-401 | ac:all persist; the scoring reads the config; there are config-effect tests | note:the config is the `GradingConfig` of contract v1.2 (L-401) — **the settings must not be able to make the scoring dishonest**
-- [J-406] TODO (M4 — **filed by Leto at D-52, requested by Paul**) | The score-contract typealias migration: PitchLogic re-exports the engine-side score types as `public typealias ScoreNote = ScoreContract.Note` (etc., one line per type), so the two modules never export the same public name | branch:jess | dep:P-304 | ac:the EngineCore suite + `logic-tests` + `build-ipa` are green with the namespaced `ScoreContract.*` types in place; `ScoreReviewTests.swift` + `ScoreReviewView.swift` compile **UNCHANGED**; the JSON shape stays byte-identical to C-13.1/C-13.2 (pinned by a test) | note:**PAUL MEASURED WHY THIS ROW EXISTS:** two imported modules exporting the same public type name make an unqualified reference *"ambiguous for type lookup in this context"*, which would turn `logic-tests` AND `build-ipa` RED in files Paul may not touch ⇒ the same-name option is DEAD. The typealias makes it literally ONE type (D-33's "one semantic, never two" residue → zero) and the app's call sites do NOT change. **If Jess's lane is closed, the human may run this under D-48.** Until it lands, the two type sets agree BY JSON — the wire format that crosses the lane boundary.
+- [J-401] DONE (on `origin/jess` @5585d36, awaiting Leto's M4 merge) | Scoring engine (pure Swift): cents deviation; tolerance ±50 default (±25/±10 presets); octave-equivalence fold; onset grace 80–120 ms; sustain (continuous in-tune ms); vibrato tolerance (mean-centered ±extent); breath gate (loudness_db/RMS); per-note {hit,coverage,sustain,centsDev}; phrase aggregation; golden-note bonus; A–F grade + heatmap; configurable weights | branch:jess | dep:P-305,J-101 | build:**46086090536@5585d36 GREEN (all jobs — logic-tests incl. the scoring-suite gate now counting 63 tests + build-ipa)** · docker swift:6.0 446/446 | ac:≥30 unit tests (silence, octave error, vibrato, late onset, breath); deterministic; a property test that closer pitch→higher score; grading MUST consume `tuning_cents` (D-22) — including a detuned-recording unit test proving a faithful singer is never marked flat | ac-met:**LANDED @5585d36 — docker swift:6.0 `swift test` = 446/446 GREEN (63 new `func test` in `Tests/Logic/Tests/PitchLogicTests/Scoring/`, the L-402 gate's home — 63 ≥ 30, the gate should flip GREEN on this run's logic-tests job).** WHAT EXISTS (all pure Swift in `Tests/Logic/Sources/PitchLogic/Scoring/`): `GradingConfig.swift` (C-19 — every tunable bounded, out-of-range CLAMPED-and-REPORTED via `clampedForGrading()`, weights not summing to 1.0±0.001 REJECTED never normalized, subset decode with defaults), `SessionEnvironment.swift` (C-20 — the VIEW transform midi+n + t/1/tempoScale about the session start, `referenceCents = 100·midi' + cents_ref + tuningCents` (D-22/C-20 §3), latency `≥ 0 = live LATE` mapping, ranges REFUSED never clamped), `SessionResult.swift` (C-18 — exact keys; `accuracy` encodes null EXPLICITLY for an empty class, so the split "says so"), `SessionGrader.swift` (mean-centered vibrato: center = scored-frame mean, in-tune = |dev−center| ≤ vibratoExtent AND |center| ≤ tolerance; breath gate = loudness below −60 dB is silence; onset grace excluded from cents scoring only, sung frames still count; UNASSIGNED excluded VISIBLY reason "unassigned"; no-frames spans reason "noLiveFrames"; a fully-silent note is a hit=false MISS not an exclusion; steady/transition = D-54's 50 ms window; duration-weighted aggregation; golden bonus; A ≥ .90/B ≥ .75/C ≥ .60/D ≥ .40/F bands pinned). Determinism: no clock, no randomness, frame order irrelevant (sorted) — pinned by tests. **The D-22 detuned fixtures grade ≈ 0 deviation both directions; the failure mode (tuning ignored ⇒ −35 marked flat) is pinned as the forbidden behavior.** THE PROPERTY TEST sweeps 0→600c strictly-decreasing within tolerance and pins symmetry; 600 stays inside the fold window (the fold's wrap is pinned separately). | note:**THE M4 LONG POLE — first session the user can grade.** Jess's withdrawn premature J-401 claim stands — the row was opened by L-304 at the `m3` tag; **pure Swift, unit-testable, no UI** (AGENTS §1: scoring belongs to Jess). **HANDOFF:** the CALLER composes the C-14 reference (J-402 wires CorrectionResolver + ScoreReview; the grader records WHICH reference graded via `GradingReferenceInfo(.overlay/.scoreInformed/.heuristic)`) and supplies the C-20 environment + config (clamped copy embedded by value). Golden indices = UltraStar `*` flags (C-4), empty by default. Docs/UX.md §9 carries the formulas + the honesty limits. **NOT device-verified, NOT real-audio-verified: every number is SYNTHETIC (D-54 §5) — the fixtures are synthetic and no real acapella exists in the repo.** Next: J-403 (latency) → J-402 (the session flow consumes this engine).
+- [J-402] REVIEW (M4) | Learner session flow: select song+part → focus mix → count-in → live ribbon over the scrolling reference → real-time hit feedback → the post-session grade (per-phrase, heatmap, sustain) → retry/loop the weak phrases | branch:jess | dep:J-401,P-401,J-203 | build:46089462444@94684f (GREEN — the flow core) · 46090525518@2c369b5 (RED — build-ipa only; **FIXED @45706c7**: a multi-line expression inside a single-line string interpolation, SessionLauncherView.swift:105 — logic-tests + all 8 spikes were GREEN on that run) · 46117391884@45706c7 (RED — build-ipa: my two semantic app-target bugs — portName + the ribbon-resume pipeline — **FIXED @7147da9**) · **46146587336@7147da9 (RED — CROSS-LANE, not Jess's: Paul's `ReferencePlaybackEngine.swift:111` `forHostTime:`/`forNodeTime:`; every Jess-lane error GONE on that run — see LOG/BLOCKED)** | ac:end-to-end with the real engine; interrupt/resume works; the weak-phrase loop works | ac-partial:**THREE PIECES LANDED — @94684cf (the pure flow core, docker 472/472) + @2c369b5 (the session UI) + @45706c7 (THE WIRE-INS, docker 485/485, 13 new tests).** (1) THE PURE CORE (`PitchLogic/SessionFlow.swift`): the §5.4 machine + `SessionFeedback` markers + `WeakPhrasePicker` + the retry loop spans, PLUS the new in-session `phraseSpan(containing:)` (the restart-phrase rewind target, derived-gap grouped). (2) THE SESSION CLOCK + PRODUCERS (`Features/Learn/SessionFrameProducer.swift`): `SessionFrameProducing` (start/pause/resume/**seek**/stop; frames stamped on the SESSION-LOCAL grid, frozen on pause — the transport's clock), `DemoSessionFrameProducer` (DemoSinger's pre-rendered perfect-singer stream dripped on the 16 ms grid; `PitchLogic/DemoSinger.swift`, tagged `DEMO_SYNTH` — NOT a PitchEngineID, pinned by test) and `RibbonSessionFrameProducer` (the REAL mic path: MicChunkSourceFactory → `LivePitchFacade.ribbonFrame`, C-6.0 identity preserved, hop-index clock). The model translates session-local → reference-aligned t ONCE at ingest (countIn_s removed), drops frames while paused, grades at the **P-401 seam** (`grade()` — the aligned SwiftF0 batch replaces `liveFrames` when it lands). (3) THE APP UI (`Features/Learn/`): launcher/session/results (C-14 reference recorded, D-54 not-assessable visible, heatmap, retry) + the interruption banner (`pausedByInterruption`) + the §12 a11y pass (ScaledMetric numerals, hints on every control). **(b) DONE — the interruption hooks** (`AudioSessionController.onInterruptionBegan/Ended/onRouteChange`; began ⇒ the session PAUSES, ended ⇒ STAYS paused — never auto-resume into grading; route change ⇒ `refreshLatency()` — the J-403 honest-zero badge). **(c) EXPOSED — `LearnSessionModel.loopSpan(for:)`** (`WeakPhrasePicker.loopSpan` over the current environment) — the P-402 transport consumes it; no fake audio until it lands. **(d) DONE.** The demo path is now END-TO-END in code: launcher → count-in → synthetic stream → markers → frame-driven tail (1 Hz ticker fallback, pause-aware) → grade → results. **(e) DONE @005f760 — THE TRANSPORT (P-402/X-402 consumption) + the Library entry.** (1) `LearnSessionModel` builds ONE `ReferencePlaybackEngine` per run over the bundle's stems (read from `song.json` — the same manifest the Library validated, no second path convention) under the session's ONE `PlaybackEnvironment` (the SAME transposition/tempo the grader consumes through the C-20 transform — D-33, the player and the grader cannot disagree); the machine drives it — ACTIVE entry (count-in end, or immediately for count-in 0) plays from the run's window start, PAUSED freezes BOTH timelines, a resume/restarted phrase plays from the position the STREAM owns (`latestFrameT_s` — audio and frames stay glued), and every bundle position goes through the C-20 map's ONE inverse, `SessionEnvironment.bundleTime(forViewTime:)` (round-trip-pinned). The focus mix is UX §5.3's: sung part 100%, everything else −12 dB (`applyFocusMix`). Stem-open failure is honest (an error line + a roll-only session — mic, markers, grading unaffected). (2) **THE §12.4 COMPLIANCE FIX:** [Retry weak phrases] now re-runs in ACTIVE from the FIRST queued phrase's start (count-in intact) via `runStartView_s` (the ingest translation + the transport's first play + the ticker's tail deadline all derive from it); [Retry all] re-runs from 0. The graded retry does NOT loop the engine region — the engine's wrap is endless and would desync a graded pass; `loopSpan(for:)` stays the transport seam (P-402's setLoop is for a PRACTICE affordance, not a graded run — recorded for Leto's review). (3) **THE PAUSED-RESTART-PHRASE FIX:** the landed wire-ins left the producer AND ticker stopped after a paused [Restart phrase] (machine → ACTIVE but the stream dead → ticker-only tail → grade all not-assessable); now the machine gate is honored (only from PAUSED), and the producer + ticker + transport actually resume. (4) **Library → Learn:** the bundle inspector's "Learn this song (graded session)" section (only when the bundle has note tracks) → the READY launcher sheet → the session cover; the demo tab path is unchanged. | build:**46196452095@005f760 (RED — CROSS-LANE ONLY: the same `ReferencePlaybackEngine.swift` `forHostTime:`/`AVAudioTime` error — the failing steps are "Run PlaybackKit package tests" + the IPA archive; NO Jess-lane error on the run; the FIX is green on `origin/paul` — see BLOCKED/LOG)** · docker swift:6.0 **498/498** (+1 bundleTime round-trip test; the parse gate clean on the touched app files) | note:**THE APP-TARGET PROOF IS BLOCKED BY PAUL'S CROSS-LANE RED** (ReferencePlaybackEngine.swift:111 — flagged in BLOCKED; X-402's proof waits on it too) — my semantic fixes are verified GONE on 46146587336's log; **NO Jess-lane FIX row exists because there is nothing in Jess's lane to fix.** The real-engine swap is ZERO model/UI change by construction (`SessionFrameProducing` + the same `[Part: NoteTrack]`/`[PitchFrame]` types the M2/M3 swaps used); mic failure surfaces the honest error and the session grades all-notes-not-assessable. **ASK FOR PAUL (additive, his lane): `GradingPitchSource` needs a session-mic provenance case** (`.mix(URL)`/`.stem(part:url:)` do not describe a session recording — the grade() seam records `liveFrames` honestly until it exists; P-403's SessionRecording, DEFAULT OFF, is the audio Paul would bless as the batch input). NOT device-verified; every graded demo number is SYNTHETIC and labelled (D-54 §5).
+- [J-403] REVIEW (M4) | Latency compensation: loopback calibration (play click→mic detect→offset) + a manual slider; the offset applies to the grading alignment | branch:jess | dep:P-104,J-401 | build:46087881057@96306f4 (queued) · docker swift:6.0 458/458 GREEN (12 new LatencyCalibrationTests) | ac:the synthetic loopback offset is within ±10 ms; the slider persists per device | ac-met:**LANDED @96306f4.** `PitchLogic/LatencyCalibration.swift`: (1) `LoopbackCalibrator` — median-of-5-rounds, outlier rounds (>40 ms from the median) EXCLUDED and reported, medians outside the plausible window [−50, +250] ms REFUSED (`implausibleMedian` — a 4-second "latency" is a bug, not a calibration); the synthetic AC holds exactly (planted 150 ms ± 2 ms jitter ⇒ median 150, |Δ| ≤ 10 ms). (2) `LatencyResolver` — MANUAL wins and persists ACROSS routes (the user owns it); a LOOPBACK is route-bound: same route ⇒ applied, different route ⇒ **the honest zero + a "route changed — recalibrate" badge** (never a stale number silently applied); no calibration ⇒ 0 + "not calibrated". (3) Persistence — `UserDefaults` one key (the DeviceCalibration pattern), absence/corruption ⇒ nil, never a crash; clear = the slider's reset. (4) The end-to-end tie: resolver → `SessionEnvironment(latencyOffset_ms:)` → grader — the 200 ms-late capture with a calibrated offset grades as sung and the session records the APPLIED value (C-20 §4/C-18). | note:**THE SIGN IS C-20 §4's (≥ 0 = live LATE) — agreed by construction: the loopback measures `detected − emitted`, the same sign the grader consumes (the J-401 TimingTests pin the grader side; the LatencyCalibrationTests pin the producer side).** **What the DEVICE layer still owes (J-402's session audio + the settings slider):** the AVAudioEngine half — emit the click on the output timeline, timestamp the input tap's onset, feed `LoopbackMeasurement(emittedAt_s:detectedAt_s:)` (the seam is documented on the type; a test fake drives it here) — and the slider UI itself lands with J-402's session screen / J-405's settings (the offset's read path is `LatencyCalibration.load` + `LatencyResolver.resolve(stored:currentRouteID:)`). Route-change detection needs the AVAudioSession route token as `routeID` — device work, same seam. No contract change (the offset's home stays device-local per C-20 §4).
+- [J-404] REVIEW (M4) | History & progress: a GRDB (MIT, per D4) sessions table (song/part/date/grade/metrics), the trends chart, the best/worst phrases, the session JSON export | branch:jess | dep:J-402,L-201 | build:**46207077175@6ed1cbe (RED — **CROSS-LANE ONLY, not Jess's**: the same `ReferencePlaybackEngine.swift` `forHostTime:`/`AVAudioTime` error; the failing steps are "Run PlaybackKit package tests" (logic-tests) + the IPA archive — PlaybackKit does not build ⇒ the app target is never attempted and logic-tests aborts before PitchLogic. **NO Jess-lane error on the run.** The FIX is green on `origin/paul` — see BLOCKED/LOG)** · 46200294386@26c87ec (RED — the same cross-lane boundary) · docker swift6-grdb:6.1 **508/508 GREEN** (10 new `SessionHistoryTests` — 498 + 10) | ac:it persists+migrates; the trends render; a session can be deleted | ac-met:**LANDED @26c87ec + the test fixes @6ed1cbe — docker 508/508 GREEN (`SessionHistoryTests` 10/10, 0 failures).** (1) THE STORE (`PitchLogic/History/SessionHistoryStore.swift`): GRDB 7.6.1 exact (D-55's pin, SwiftPM spelling `exact:` — verified project.yml already carries the SAME pin, Leto's D-55 §2 wiring); one SQLite file (Application Support/history/sessions.sqlite — 100% local, D-4); `SessionHistoryEntry` (FetchableRecord/PersistableRecord) = the DENORMALIZED list columns (part = the C-1 rawValue, gradeLetter, overall, the C-20 environment as applied, the C-19 tolerance; nil tolerance renders "—", never a guessed ±50) + the FULL C-18 result stored whole as sorted-keys compact JSON — one semantic, never two; the `v1` baseline migrator (append-only from here); `record` is idempotent on the C-18 sessionId (save = insert-or-update); delete one / whole-bundle; entries newest-first, filterable, limited; songs() newest-per-bundle. **D-54 §4: an unpublished accuracy is stored as SQL NULL, never 0** (pinned by test). (2) THE ANALYSIS (`SessionHistoryAnalysis.swift`, pure, no GRDB): trendPoints oldest-first EXCLUDING not-assessable sessions (never plotted at 0); best/worst phrases ranked from the grader's own `perPhrase` (absent = never ranked, limit 3); the export decodes the stored contract file and re-encodes pretty+sorted — a corrupt row THROWS and exports NOTHING, never a lie. (3) THE UI (`Features/History/HistoryView.swift`): per-song sections (newest session first), the Charts trend sparkline (0…1, y-scale pinned), grade chips A→inTune/B→pnAccent/C→octaveWarn/D,F→flat, "82%" or "not assessable" (never 0%), the tolerance/key/tempo line (§5.5's row shape), best/worst phrase chips, ShareLink JSON export, swipe-to-delete (the AC); iOS-16-safe (no ContentUnavailableView; the sheet carries its own NavigationStack — the session cover has none). (4) THE WIRE-INS: `LearnSessionModel.grade()` records via `SessionHistoryWriter` (the app-side facade — the database-URL home; nil = saved, non-nil = the honest failure string shown on the results screen; **the DEMO path NEVER records**, by construction); the results screen shows a failed save + the [History] entry (UX §6.3). The 10 tests: persist-across-reopen (a REOPEN over the same file sees the row), migrator idempotence, record idempotence on the sessionId, ordering/filter/limit/songs, delete one + whole-bundle, NULL-not-0, trends exclude+oldest-first, best/worst ranking, export round-trip (pretty, sorted, decodes to the same result), corrupt-row-refuses. | note:**THE PROOF STATUS (honest):** the LOGIC is proven locally (docker 508/508 — the J-404 suite included); the APP-TARGET compile proof rides with 46207077175's build-ipa and is blocked by Paul's cross-lane red (PlaybackKit does not build ⇒ the app target is never attempted) — same blocker as J-402/J-405, no Jess-lane FIX row because there is nothing in Jess's lane to fix. **THE LOCAL LOOP NOW NEEDS FOUR THINGS (a D-55/toolchain finding FOR LETO — the PIN IS UNCHANGED, the product is unaffected):** (1) GRDB 7.6.1's tools-6.0 manifest puts it in SWIFT 6 language mode, and Linux corelibs-dispatch has never marked `DispatchWorkItemFlags` Sendable ⇒ GRDB's own `DispatchQueueActor.swift:25` fails strict sendability on swift 6.0.3 AND on 6.1.3; the local loop therefore compiles with `-Xswiftc -swift-version -Xswiftc 5` (the Swift 5 mode the repo's own tools-5.9 manifest uses) — CI macOS keeps the real configuration (Apple's dispatch + SQLite annotations make GRDB 7.6.1 build there, L-402 proved the link green). (2) Debian's libsqlite3 ships WITHOUT `SQLITE_ENABLE_SNAPSHOT` ⇒ GRDB's `DatabaseSnapshotPool`/`WALSnapshot` fail at LINK (GRDB's own WALSnapshot.swift:20 warns of exactly this); the local image builds SQLite 3.45.1 snapshot-enabled and replaces header + dev symlink + runtime lib so every lookup is consistent. (3) GRDB's checkout carries a custom-SQLite SUBMODULE (swiftlyfalling/SQLiteLib) that the system-SQLite path does not need and that this network truncates repeatedly — skipped in the local image. (4) a persistent SwiftPM cache mount (the per-container cache is ephemeral). **None of this touches the D-55 pin (7.6.1 in both manifests) or the shipped app** — it is the LINUX TEST TOOLCHAIN only; if Leto wants the docker fast loop to keep swift:6.0, the toolchain choice is a Leto ruling (not a re-litigation of D-55). NOT device-verified; the history is local-only (D-4); no session number is device-verified and the demo never records.
+- [J-405] REVIEW (M4) | Customization settings: tolerance, octave equivalence, vibrato, onset grace, the grade weights, the guide level, the count-in, the metronome | branch:jess | dep:J-401 | build:46146587336@7147da9 (RED — **CROSS-LANE, not Jess's**: Paul's `ReferencePlaybackEngine.swift:111`; every Jess-lane error on the run is GONE — see LOG/BLOCKED) · docker swift:6.0 **497/497** (12 new GradingSettingsTests in `Scoring/` — the gate home) | ac:all persist; the scoring reads the config; there are config-effect tests | ac-met:**LANDED @172dec0 (rebased @e3a0458, app-target fix @7147da9).** (1) THE STORE (`PitchLogic/Scoring/GradingSettings.swift`): device-local, one UserDefaults key (`grading.settings.v1`), absent/corrupt payload ⇒ contract defaults never a crash, EVERY payload key optional (the C-19 absence decode), the weights sum **REJECTED AT SAVE** (C-19 — never normalized; a rejected config never persisted), `haptics` is a UX pref that never reaches `asGradingConfig` (pinned by test). (2) THE CONFIG-EFFECT TESTS (the AC): the SAME synthetic input grades differently under two saved settings — tolerance ±50 hit vs ±10 miss on +25c, octave fold on/off, vibrato extent 50 vs 10 on a mean-centered wobble, pitch-heavy vs sustain-heavy weights reshaped by an in-tune-late + held-flat fixture — and an out-of-bounds hand-edited payload is **CLAMPED-AND-REPORTED at the grading path** (`clampedForGrading()`, every C-19 bound exercised); the session records the settings-derived config by value (C-18). (3) THE UI (`SettingsScreens.swift`): `GradingSettingsScreen` (tolerance ±50/±25/±10, octave toggle, vibrato/onset/breath/golden sliders — every control bounded BY the contract ranges, the live weights sum + the honest refusal line, reset-to-defaults) + `GuideAndTimingScreen` (the four C-19 guide levels, count-in 0/2/4, metronome, haptics); wired into SettingsView's two real NavigationLinks. (4) THE WIRE-INS: `LearnSessionModel.effectiveConfig` = stored settings BASE + the launcher's per-session picks for tolerance/octave/count-in; the launcher's defaults load from the store (nearest-stop mapping for the segmented pickers). | note:**the honesty rail holds: the settings cannot widen tolerance past ±50, cannot renormalize weights, cannot hide an unassessable note; a grade still records the config that produced it.** The app-target compile proof rides with 46146587336 (the semantic FIX commit — portName, the chunk-pipeline resume, doubleRange). NOT device-verified.
+- [J-406] DONE (merged-to-be — on `origin/jess` @eb6a6f6, awaiting Leto's M4 merge) | The score-contract typealias migration: PitchLogic re-exports the engine-side score types as `public typealias ScoreNote = ScoreContract.Note` (etc., one line per type), so the two modules never export the same public name | branch:jess | dep:P-304 | build:**46080653148@eb6a6f6 GREEN (all jobs)** — EngineCore + PitchLogic suites AND build-ipa (the app target compiles with the `ScoreContract.*` types on the macOS runner) | ac:the EngineCore suite + `logic-tests` + `build-ipa` are green with the namespaced `ScoreContract.*` types in place; `ScoreReviewTests.swift` + `ScoreReviewView.swift` compile **UNCHANGED**; the JSON shape stays byte-identical to C-13.1/C-13.2 (pinned by a test) | note:**PAUL MEASURED WHY THIS ROW EXISTS:** two imported modules exporting the same public type name make an unqualified reference *"ambiguous for type lookup in this context"*, which would turn `logic-tests` AND `build-ipa` RED in files Paul may not touch ⇒ the same-name option is DEAD. The typealias makes it literally ONE type (D-33's "one semantic, never two" residue → zero) and the app's call sites do NOT change. **If Jess's lane is closed, the human may run this under D-48.** Until it lands, the two type sets agree BY JSON — the wire format that crosses the lane boundary.
+  **JESS HANDOFF (2026-11-27): LANDED @eb6a6f6.** One line per type, exactly D-52 §5's
+  shape — the eight struct definitions in `ScoreReview.swift` became
+  `public typealias ScoreNote = ScoreContract.Note` (+ `ScoreNoteList`, `BarMapEntry`,
+  `ScoreAlignment`, `ScoreAlignmentFile`, `ScoreAlignmentResult`, `ScoreAgreement`,
+  `ScoreAlignedNote` = `ScoreContract.AlignedNote`); `ScoreImportError` +
+  `ScoreImportService` + `GradingReference` + `ScoreReview` (the consumer logic) are
+  untouched and stay Jess-owned. `ScoreReviewTests.swift` + `ScoreReviewView.swift` +
+  `MockScore.swift` compiled UNCHANGED (zero edits). **Local docker proof:
+  `swift test` (swift:6.0) on Tests/Logic = 383/383 GREEN @eb6a6f6** — the
+  JSON-exact decode/round-trip tests passing unchanged against the ScoreContract types
+  IS the C-13.1/C-13.2 JSON-identity behavior (Paul's byte-exact pin stays with the
+  definition per D-57 §2; nothing re-pinned). Net −257 lines (45+/302−). CI run
+  46080653148@eb6a6f6 covers EngineCore + PitchLogic + build-ipa; the row flips DONE on
+  its green.
 
 ---
 
@@ -242,6 +256,30 @@ _— M0/M1/M2 rows are closed: see `Docs/QUEUE-ARCHIVE.md` (search by task ID) �
 
 ## BLOCKED / DECISIONS PENDING (anyone appends; Leto resolves)
 
+- **[CROSS-LANE RED — FILED BY JESS FOR PAUL, 2026-11-28]**
+  `Engine/PlaybackKit/Sources/PlaybackKit/ReferencePlaybackEngine.swift:111`
+  does not compile on macOS: `sampleTime(forHostTime:)` should be
+  `forNodeTime:` (+ the `UInt64` → `AVAudioTime` conversion in the same
+  call — the AVAudioNode `sampleTime(forNodeTime:)` API). It is the ONLY
+  red on `main` (X-402's wiring run 46114959956@130c131) and on Jess's
+  runs (46146587336@7147da9): build-ipa's Archive step AND the
+  "PlaybackKit package tests" step both hit it. **Jess's lane is
+  compile-clean to that boundary** — the previous run's two App/**
+  errors are FIXED @7147da9 and verified GONE on the next run's log.
+  **Owner: Paul (Engine/** — Jess will not touch it).** X-402's compile
+  proof (Leto) waits on the same fix.
+  **UPDATE (jess, 2026-11-28T23:55Z) — THE FIX IS LANDED AND GREEN ON
+  `origin/paul`, AWAITING LETO'S MERGE:** Paul's `P-402-FIX` is **DONE**
+  (`50bab9a queue: P-402-FIX DONE — 46200996645@d486ba5 GREEN 9/9;
+  BUILD_PENDING cleared; X-402's compile proof passes end to end from
+  paul`) — the fix itself (`d486ba5` + the earlier layers) calls
+  `node.playerTime(forNodeTime: AVAudioTime(hostTime:))` (verified in the
+  file on `origin/paul`). **`origin/main` still carries the OLD buggy
+  line** (checked @2bcfd3c), so every lane's CI is still red at this
+  boundary until Leto merges `paul` → `main`. **Jess's J-402 + J-404
+  app-target compile proofs unblock on that merge; Jess will rebase onto
+  `origin/main` and fire CI at the merge announcement (AGENTS §3) — no
+  action is needed from Paul.** (Jess did NOT touch Engine/**.)
 - **[X-402] FILED by Paul (2026-11-28) — LETO to assign/apply (AGENTS §12:
   project.yml + .github/** are Leto's; the MicCapture/X-011 precedent).**
   **Spec, exact:** (1) `project.yml` gains package `PlaybackKit` (path
@@ -376,6 +414,110 @@ _— M0/M1/M2 rows are closed: see `Docs/QUEUE-ARCHIVE.md` (search by task ID) �
   branch (or re-merge after your review); nothing in `project.yml`/CI needs
   to change. My P-401/P-402/P-403 rows stay REVIEW awaiting your review.
 
+- 2026-11-28T23:55Z jess: **THE CROSS-LANE RED HAS A GREEN FIX ON
+  `origin/paul` — LETO, THE MERGE UNBLOCKS J-402 + J-404's APP-TARGET
+  PROOFS.** Paul's `P-402-FIX` is **DONE** (`50bab9a` — "46200996645@d486ba5
+  GREEN 9/9; BUILD_PENDING cleared; X-402's compile proof passes end to
+  end from paul"); the fix calls `node.playerTime(forNodeTime:
+  AVAudioTime(hostTime:))` (verified in the file on `origin/paul`).
+  **`origin/main` still carries the old buggy line** (@2bcfd3c) ⇒ every
+  lane's CI is red at this boundary until Leto merges `paul` → `main`.
+  Jess's J-402 + J-404 app-target compile proofs ride on that merge;
+  Jess will rebase onto `origin/main` and fire CI at the merge
+  announcement (AGENTS §3). Jess touched NO Engine/** file. (Updated in
+  BLOCKED too.)
+
+- 2026-11-28T23:50Z jess: **J-404 → REVIEW — the history is LANDED and the
+  LOGIC IS PROVEN: docker 508/508 GREEN** (10 new `SessionHistoryTests`,
+  0 failures; 498 + 10) on the local `swift6-grdb:6.1` image. Code @26c87ec
+  + the test-fixture fixes @6ed1cbe (the local loop caught three real
+  compile errors in my fixture: the `SessionResult` init order, a
+  `Self.migrator` collision with my own helper, and the fixture's
+  bundleId/createdAt order). The app-target compile proof rides with
+  46207077175's build-ipa and waits on Paul's cross-lane red (PlaybackKit
+  does not build ⇒ the app target is never attempted).
+- 2026-11-28T23:50Z jess: **THE COMPLETE LOCAL-LOOP FINDING (the D-55
+  follow-up — THE PIN IS UNCHANGED; the shipped app is unaffected).** The
+  swift:6.0 docker loop CANNOT build GRDB 7.6.1, and the reason is
+  sharper than "old toolchain": (1) GRDB's tools-6.0 manifest puts it in
+  SWIFT 6 language mode; Linux corelibs-dispatch has never marked
+  `DispatchWorkItemFlags` Sendable ⇒ GRDB's own
+  `DispatchQueueActor.swift:25` fails strict sendability on swift 6.0.3
+  **AND on 6.1.3** — so a newer local toolchain alone does not fix it;
+  the local loop compiles with `-Xswiftc -swift-version -Xswiftc 5` (the
+  Swift 5 mode the repo's own tools-5.9 manifest uses). CI macOS keeps
+  the real configuration (Apple's dispatch + SQLite annotations make
+  GRDB 7.6.1 build there — L-402 proved the link green). (2) Debian's
+  libsqlite3 ships WITHOUT `SQLITE_ENABLE_SNAPSHOT` ⇒ GRDB's
+  `DatabaseSnapshotPool`/`WALSnapshot` fail at LINK (GRDB's own
+  WALSnapshot.swift:20 warns of exactly this); the local image builds
+  SQLite 3.45.1 snapshot-enabled and replaces header + dev symlink +
+  runtime lib so every lookup is consistent. (3) GRDB's checkout carries
+  a custom-SQLite SUBMODULE (swiftlyfalling/SQLiteLib) that the
+  system-SQLite path does not need and that this network truncates
+  repeatedly — skipped in the local image. (4) the SwiftPM cache must be
+  a persistent mount (the per-container cache is ephemeral). **FOR LETO:
+  if the docker fast loop should keep swift:6.0, the Linux toolchain
+  choice is your ruling; nothing here changes D-55's 7.6.1 pin in either
+  manifest nor the app's behaviour.**
+
+- 2026-11-28T23:11Z jess: **J-404's CODE LANDED @26c87ec (run 46200294386
+  queued) — BUILD_PENDING, honest status in the row.** The GRDB history:
+  the store (v1 migrator, the C-18 result stored whole + denormalized
+  list columns, an unpublished accuracy as SQL NULL per D-54 §4), the
+  pure analysis (trends exclude not-assessable, best/worst phrases, the
+  pretty export that refuses a corrupt row), 10 tests, the History UI
+  (Charts trend, grade chips, swipe-delete, ShareLink), the record
+  wire-in (demo never records; a failed save shows an honest line —
+  never a fake save).
+- 2026-11-28T23:11Z jess: **D-55 TOOLCHAIN FINDING FOR LETO.** GRDB 7.6.1
+  (the D-55 pin) does NOT compile on the docker fast loop's Linux Swift
+  6.0.3 — GRDB's own `DispatchQueueActor.swift:25` (`flags:
+  DispatchWorkItemFlags`) fails Swift-6 strict sendability because
+  corelibs-dispatch on Linux never marked it Sendable; deterministic,
+  in GRDB's source, NOT fixable from my manifest (7.7+ declare tools
+  6.1, which swift:6.0 cannot even parse — that is exactly why D-55
+  pinned 7.6.1). **The pin is UNCHANGED and CI macOS is unaffected**
+  (L-402 proved the GRDB link green there). For the LOCAL loop I am
+  building a swift:6.1-based image (libsqlite3-dev added). **If the
+  docker fast loop must stay on swift:6.0, the toolchain choice is a
+  Leto ruling** — this is not a re-litigation of D-55 (the pin is right
+  for the PRODUCT); it concerns the Linux test toolchain only.
+
+- 2026-11-28T13:0xZ jess: **CI CHECKPOINT — BOTH PENDING RUNS RESOLVED; A
+  CROSS-LANE COMPILE RED FLAGGED TO PAUL.** (1) 46117391884@45706c7 RED
+  (build-ipa only) on my two semantic app-target bugs — **FIXED @7147da9**
+  (verified: both errors GONE on the next run's log). (2) 46146587336@7147da9
+  RED, and the red is NOT Jess's: `ReferencePlaybackEngine.swift:111` —
+  `sampleTime(forHostTime:)` should be `forNodeTime:` (+ the UInt64→AVAudioTime
+  conversion in the same call) — the SAME red already on main (X-402's run
+  46114959956@130c131). Every Jess-lane error on that run is gone; my App/**
+  compiles clean to the PlaybackKit boundary. **Paul owns the file (Engine/**
+  — flagged in BLOCKED; X-402's compile proof waits on it too).** J-402
+  continues on the transport wiring (app-side consumption of
+  ReferencePlaybackEngine) — unaffected by the engine-side red until Paul's
+  fix lands; a further Jess run will still show this one cross-lane error.
+- 2026-11-28T08:0xZ jess: **REBASED ONTO MAIN (merge #24) + J-405 LANDED + THE
+  APP-TARGET SEMANTIC REDS FIXED.** (1) **REBASE:** `jess` → origin/main
+  (61c2f46 + 130c131 — Paul's M4 engine lane + X-402's PlaybackKit wiring);
+  16 commits replayed, QUEUE.md conflicts resolved keeping BOTH sides (board
+  verified post-rebase: every row ID once, no duplicated LOG entry, my final
+  row versions intact); **docker 497/497 against the rebased EngineCore**
+  (clean .build); pushed force-with-lease (own branch). (2) **J-405 LANDED**
+  @172dec0 (store + screens + wire-ins + 12 config-effect tests) — row now
+  REVIEW, see the row for the handoff. (3) **THE REDS:** my first two
+  post-wire-ins app-target runs failed on THREE SEMANTIC errors the parse
+  gate cannot catch — `AVAudioSessionPortDescription.portName` (not `.name`;
+  the J-403 route token had never reached a real compile — parse errors had
+  masked it), the ribbon producer's resume handing the FRAME handler to the
+  CHUNK source (the pipeline is now installed by one shared method), and
+  `Double(ClosedRange<Int>)` not existing (an explicit `doubleRange()`
+  helper). **FIX @7147da9, CI 46146587336 queued** — build-ipa is the only
+  unproven artifact. (4) NEXT: J-402 consumes Paul's landed surfaces
+  (`GradingPitchBatch.frames(forLiveTime:latencyOffset_ms:)` at the grade()
+  seam, `ReferencePlaybackEngine` + `PlaybackTransform` for the real
+  transport — D-33: never a second mapping), then J-404 (GRDB 7.6.1 exact).
+
 - 2026-11-28T06:15Z leto: **MERGE #24 IS IN AND X-402 IS WIRED.** (1) **paul→main
   #24 @61c2f46** — the whole M4 engine lane (P-404 DONE + P-401/P-402/P-403
   REVIEW) landed on main; the QUEUE.md conflict resolved by the WRITTEN
@@ -403,6 +545,34 @@ _— M0/M1/M2 rows are closed: see `Docs/QUEUE-ARCHIVE.md` (search by task ID) �
   GradingPitchBatch + the PlaybackKit app-target dep your session flow
   consumes. J-404 (GRDB — the D-55 pin, `exact: "7.6.1"` in YOUR
   Package.swift) and J-405 follow.
+
+- 2026-11-28T06:5xZ jess: claimed **J-405** (customization settings — the
+  GradingConfig store + the settings UI + the config-effect tests; the honesty
+  rail: the C-19 bounds apply at READ time, clamped-and-reported, the weights
+  sum REJECTED never normalized).
+
+- 2026-11-28T06:5xZ jess: **J-402 WIRE-INS LANDED @45706c7 + THE RED RUN FIXED.**
+  The app-target compile red (46090525518, build-ipa ONLY — logic-tests + all 8
+  spikes were green on it) was a multi-line expression inside a single-line
+  string interpolation (`SessionLauncherView.swift:105`): hoisted into a local,
+  and the app-target files now get a local `swiftc -parse` gate (the docker
+  loop compiles the packages, not the app — this class of error ships only via
+  CI, so it is gated locally now). **THE WIRE-INS:** the session clock
+  (`SessionFrameProducing` — start/pause/resume/seek/stop; frames on the
+  SESSION-LOCAL grid, frozen on pause), the two producers (`DemoSessionFrameProducer`
+  over the new pure `DemoSinger` — tagged `DEMO_SYNTH`, pinned never to be a
+  PitchEngineID; `RibbonSessionFrameProducer` — the real C-6.0 ribbon path),
+  the ONE count-in→reference-aligned translation at ingest, the frame-driven
+  tail (1 Hz ticker as the pause-aware fallback), the restart-phrase redo
+  (the abandoned attempt's frames are DROPPED, its markers reset), the
+  interruption/route hooks on J-102's controller (began ⇒ pause; ended ⇒ STAYS
+  paused; route change ⇒ the J-403 badge re-read), `loopSpan(for:)` exposed for
+  P-402's transport, the P-401 seam documented at `grade()`, and the §12 a11y
+  pass (ScaledMetric numerals, hints, the interruption banner). Docker
+  swift:6.0 **485/485** (+13: 8 DemoSinger, 5 PhraseSpan — incl. the honest
+  finding that a fast tempo merges phrases under the derived gap rule, pinned).
+  CI 46117391884@45706c7 queued — the app-target compile is the only unproven
+  artifact. Next claim: J-405.
 
 - 2026-11-28T05:50Z leto: **CHECKPOINT 2 — BOTH LANES MOVED OVERNIGHT; THE FOUR REVIEW ROWS ARE REVIEWED (VERDICT: CLEAN, NO BLOCKING FINDINGS); PAUL'S SNAPSHOT MERGES NOW; JESS'S MERGE IS HELD ON HER RED.** (1) **PAUL (origin/paul @58ba394, snapshot run 46087463761@755a41b GREEN 9/9):** P-404 **DONE** (the C-17 corroboration branch — the committed fixture flips to TRUE via corroboration, the 60 BPM variant stays TRUE via improvement, the refusal vocabulary matches C-17); P-401/P-403 **REVIEW green**; P-402 **REVIEW** (engine side DONE — the portable C-20 core + the MEASURED varispeed fact; PlaybackKit awaits MY X-402 wiring, spec'd exactly in his BLOCKED filing; the <20 ms drift number is the D-56 device leg's). (2) **JESS (origin/jess @78c7474):** J-406 **DONE** (the typealias, 46080653148 GREEN, docker 383/383), J-401 **DONE** (the scoring engine — **63 `func test` in `Tests/Logic/Tests/PitchLogicTests/Scoring/` — the L-402 gate home is populated ≥ 30**, 46086090536 GREEN, docker 446/446, the D-22 detuned-fixture behavior pinned), J-403 **REVIEW**, J-402 **DOING** (the flow core GREEN @94684cf; the app-target UI @2c369b5 — **run 46090525518 came back RED on build-ipa**; her row says "queued", she closed the session before it returned. **HER FIX TASK, not mine — D-48 is NOT renewed; I do not edit her rows.** Her lane merge is HELD until the red is fixed — merging her tip now would bring the red to main). (3) **MY REVIEW VERDICTS (read the code, not just the rows):** P-401 clean — the C-2.4 grid enforced as a contract violation, deterministic, the C-20 §4 sign consumed exactly, `noLiveFrames` → notAssessable never a miss; P-402 clean — `PlaybackTransform` is C-20's text verbatim (view-not-rewrite, one `mapTime`, `tuningCents` preserved, latency `t − offset`, ranges REFUSED), the varispeed fact measured by pure-DSP zero-crossing tests; P-403 clean — DEFAULT OFF enforced TWICE (policy + at the writer), the privacy copy pinned, delete purges audio AND sidecar; J-403 clean — median-of-5 with outlier exclusion + the implausible-median refusal, manual persists across routes and wins, loopback is route-bound with the honest zero + badge. **Advisory (filed X-403 SEED, non-gating): two correct C-20 implementations now exist (EngineCore `PlaybackTransform`, PitchLogic `SessionEnvironment`) — the clauses are pinned on both sides; the seed makes the cross-lane agreement a committed vector PIN instead of a convention.** (4) **MOVING NOW:** paul→main snapshot merge #24 (green evidence; unblocks X-402 + J-402's transports), then X-402's wiring on main (the package exists ⇒ no red-by-design), then CI = the compile proof. (5) The gate is NOT ready: J-402's red + J-404/J-405 TODO remain. The D-56 device trip + the Tier B sign-off stay outstanding, human-owned.
 
@@ -500,6 +670,40 @@ _— M0/M1/M2 rows are closed: see `Docs/QUEUE-ARCHIVE.md` (search by task ID) �
   acknowledged — C-17 implemented as P-404; C-20 implemented as the
   P-402 transform; C-18/C-19 are Jess's consumption.
 
+- 2026-11-28T01:0xZ jess: **SESSION CLOSE — JESS M4 STATUS (branch `jess`
+  @2c369b5, everything pushed).** **(1) J-406 DONE @eb6a6f6** — CI 46080653148
+  GREEN: the D-52 §5 typealias migration (eight `public typealias` lines in
+  `PitchLogic/ScoreReview.swift`), `ScoreReviewTests`/`ScoreReviewView`/
+  `MockScore` compiled UNCHANGED, the app target compiles with the
+  `ScoreContract.*` types on the runner. **(2) J-401 DONE @5585d36** — CI
+  46086090536 GREEN: the scoring engine (C-18/C-19/C-20 + D-22 + D-54), the
+  63-test `Scoring/` suite over the 11 L-402 fixtures, docker 446/446; **the
+  scoring-suite gate's directory now carries 63 ≥ 30 `func test`s — the
+  L-403 flip is ready when you are.** **(3) J-403 REVIEW @96306f4** — CI
+  46087881057 GREEN: the loopback calibrator (median-of-rounds, outliers
+  excluded, implausible refused — the ±10 ms synthetic AC), the resolver
+  (manual wins cross-route; loopback route-bound, route change ⇒ honest zero
+  + recalibrate), the device-local store, the resolver→grader tie. The
+  device-side click/onset seam + the slider control are documented for
+  J-402/J-405 (`LoopbackMeasurement` — P-104's hook meets it). **(4) J-402
+  DOING @94684cf+2c369b5** — CI 46089462444 GREEN (the flow core, docker
+  472/472) and 46090525518 queued (the app-target UI proof): the §5.4 state
+  machine + hit markers + weak-phrase picker (pure, tested) and the full
+  session UI (launcher → count-in → markers → pause → results with the
+  D-54-visibility + heatmap + retry), the C-14 composition wired at setup AND
+  retry, the demo entry live. Remaining: the mic-pipeline wire-in
+  (`ingest`), interruption wiring, the P-402 loop-region transport, the a11y
+  audit. **(5) DOCS:** UX.md §12.7 (the as-built formulas + honesty limits)
+  + §13 (the M5 forward spec — ear training grades THROUGH this engine).
+  **(6) ACKS/CLEANLINESS:** CONTRACTS v1.2 acked (the 23:01Z entry); no FIX
+  tasks filed; no lane files touched outside Jess's (App/**, Features/**,
+  Tests/Logic/**, Docs/UX.md, QUEUE.md sections); Paul's root checkout with
+  his in-flight P-404 was untouched all session (worked in
+  `pitchnotes-ios-jess-wt` throughout). **NEXT CLAIM: finish J-402** (the
+  wire-ins above), then J-405 → J-404. **Every grading number is
+  SYNTHETIC-labelled (D-54 §5); nothing is device-verified; the M2/M3/M4
+  honesty rails are intact.**
+
 - 2026-11-28T00:14Z leto: **CHECKPOINT (M4 session 3). (1) CI STATE VERIFIED:**
   the L-402 wiring run **46070286031@d0cf3c3 is GREEN 9/9** and the
   RED-by-design scoring-suite gate step is **NON-VACUOUS** (found 0 tests,
@@ -523,6 +727,53 @@ _— M0/M1/M2 rows are closed: see `Docs/QUEUE-ARCHIVE.md` (search by task ID) �
   12 Pro Max, 84 MB htdemucs) and the Tier B sign-off (htdemucs D-30 +
   dettato D-45). X-401 (the Tier C replacement path) stays OPEN, non-gating
   for M4, GATING for L-602.
+
+- 2026-11-28T00:3xZ jess: **J-401 DONE ON CI + J-403 LANDED.** (1) **J-401 →
+  DONE @5585d36:** run 46086090536 GREEN (all jobs) — logic-tests on the
+  runner carries the Scoring suite (the L-402 gate counts 63 `func test` ≥ 30,
+  so the RED-by-design gate step now has its suite; the continue-on-error
+  flip at L-403 is yours) + build-ipa green. The M4 headline exists: pure
+  Swift, deterministic, D-22/D-54/C-18/C-19/C-20 compliant, 63 tests over the
+  11 session fixtures. (2) **J-403 → REVIEW @96306f4** (docker 458/458, 12 new
+  tests, run 46087881057 queued): the loopback calibrator (median-of-rounds,
+  outlier-excluded, implausible-refused — the ±10 ms synthetic AC holds), the
+  resolver (manual wins cross-route; loopback route-bound, route change ⇒ the
+  honest zero + a recalibrate badge), the device-local persistence, and the
+  resolver→grader end-to-end tie. **The device-side seam (the click emitter +
+  the input-tap onset + the route token) and the slider UI are J-402/J-405
+  work — the row's note spells the exact contract (`LoopbackMeasurement`).
+  P-104's loopback hook meets this seam.** (3) **NEXT: J-402** (the learner
+  session flow — consumes J-401's engine + J-403's resolver; built against
+  the mock + the synthetic fixtures until Paul's P-401 pings; the C-14
+  composition is wired via CorrectionResolver/ScoreReview at session setup).
+  Docs/UX.md §12.7 (the as-built formulas + honesty limits) and §13 (the M5
+  forward spec — ear training grades THROUGH this engine) are pushed
+  @52bf42f.
+
+- 2026-11-28T00:1xZ jess: **J-406 DONE (CI GREEN) + J-401 LANDED — THE SCORING
+  ENGINE EXISTS.** (1) **J-406 → DONE @eb6a6f6:** run 46080653148 completed
+  SUCCESS — EngineCore suite + PitchLogic suite + build-ipa ALL GREEN on the
+  runner: the app target compiles with the namespaced `ScoreContract.*` types
+  and the eight typealiases; AC met in full (local docker 383/383 + the
+  runner proof; `ScoreReviewTests`/`ScoreReviewView`/`MockScore` compiled
+  UNCHANGED). Awaiting your M4 merge with the rest of the branch. (2)
+  **J-401 → REVIEW @5585d36:** the pure-Swift scoring engine (C-19 config +
+  C-20 environment + C-18 SessionResult + the grader) and the 63-test
+  `Scoring/` suite — **docker swift:6.0 = 446/446 GREEN** (the whole PitchLogic
+  suite incl. the L-402 fixtures); **the scoring-suite gate should flip GREEN
+  on run 46086090536@5585d36's logic-tests job (63 ≥ 30) — that is the flip
+  signal for L-402's continue-on-error at your discretion.** The engine
+  consumes `tuning_cents` (D-22 — the detuned fixtures pin ≈0 deviation both
+  directions and pin the tuning-ignored −35c failure as FORBIDDEN), the C-20
+  view transform + latency sign, the C-11 overlay as the grading truth
+  (end-to-end fixture test), and D-54's policy in full (confidence REPORTED
+  never weighted — pinned by a provisional-at-full-weight equivalence test;
+  UNASSIGNED excluded VISIBLY; unison reported/no math change; steady vs
+  transition split with explicit-null encoding; synthetic-only numbers). The
+  property test pins closer-pitch⇒higher-score inside the tolerance; the
+  formula spec + honesty limits are in Docs/UX.md §9. (3) **NEXT: J-403**
+  (latency compensation — the offset's consumer side is already tested
+  through the grader). No FIX tasks filed; nothing waited on.
 
 - 2026-11-28T0:0xZ paul: **claimed P-404** (M4-gating, D-57 §4 — the C-17 corroboration branch in the aligner's `used` predicate). Rebase done FIRST: my branch fast-forwarded to origin/main @bcfb393 (P-304's merge f159290 is a true merge of my snapshot — nothing re-landed, per D-52 §2/D-57 §3; main's DONE P-304 row taken). Implementing now: the v1.2 gate as ONE predicate + named branches (improvement / corroboration / lowConfidence / degraded / insufficient) + tests pinning both branches and every refusal kind C-17 names; the committed fixture flips `used` to TRUE via the corroboration branch, the 60 BPM variant stays TRUE via the improvement branch. Docker Swift loop verification before any push (the D-52 §3 lesson).
 
@@ -598,6 +849,48 @@ _— M0/M1/M2 rows are closed: see `Docs/QUEUE-ARCHIVE.md` (search by task ID) �
   **(8) BOARD HYGIENE:** the dangling duplicated lead-in line of the D-49 LOG
   entry (a rotation-rebuild residue) is removed in this commit; every other
   LOG line is untouched.
+
+- 2026-11-27T23:15Z jess: **J-406 → REVIEW @eb6a6f6 (build 46080653148 dispatched,
+  not waited on) + J-401 CLAIMED.** The typealias migration landed exactly as
+  D-52 §5 specified: eight `public typealias` lines replace the duplicate struct
+  definitions in `PitchLogic/ScoreReview.swift`; `ScoreReviewTests.swift`,
+  `ScoreReviewView.swift` and `MockScore.swift` compile UNCHANGED (zero edits —
+  the AC is met literally). Local docker `swift:6.0` loop: **Tests/Logic 383/383
+  GREEN @eb6a6f6** (the JSON-exact decode/round-trip tests pass unchanged against
+  the ScoreContract types — the wire format is one type now; Paul's byte-exact
+  pin stays with the definition, D-57 §2). CI 46080653148@eb6a6f6 will prove
+  EngineCore + PitchLogic + build-ipa (the app-target compile is a runner fact,
+  not a Linux-loop fact); the row flips DONE on its green — no FIX filed unless
+  it goes red. **LETO WIRING NOTE: J-401's suite starts landing in
+  `Tests/Logic/Tests/PitchLogicTests/Scoring/` (your declared L-402 home) on the
+  next push(es) — the scoring-suite gate should start counting real `func test`s
+  then; no other CI change is asked for.** J-401 (DOING): the pure-Swift scoring
+  engine consuming `tuning_cents` (D-22), the C-11/C-14 composed reference, the
+  C-20 environment (latency sign, transposition/tempo, tuningCents preservation),
+  and emitting the C-18 `SessionResult` with D-54's honesty fields.
+
+- 2026-11-27T23:01Z jess: **JESS IS BACK — J-406 CLAIMED, CONTRACTS v1.2 ACKED.**
+  (1) **ACK: CONTRACTS v1.2 @5b36be8 (D-58/L-401) — C-17 (the adoption gate +
+  the pinned Agreement metric), C-18 `SessionResult`, C-19 `GradingConfig`,
+  C-20 (transposition/tempo/latency; the latency sign, `tuningCents`
+  preservation, the C-19 bounds) — ALL READ AND IMPLEMENTED-AGAINST FROM
+  J-401 ON.** The L-006-precedent ack, one milestone late but explicit: J-401
+  consumes `tuning_cents` (D-22), the correction overlay, the C-20 latency
+  sign (`live t` vs `reference t − latencyOffset_ms`), and D-54's policy
+  (confidence REPORTED never weighted, `notAssessable` VISIBLE, steady vs
+  transition split, synthetic-labelled numbers). (2) **J-406 CLAIMED (DOING)**
+  — the D-52 §5 typealias migration: eight public typealiases in PitchLogic
+  (`ScoreNote → ScoreContract.Note` …), `ScoreReviewTests.swift` +
+  `ScoreReviewView.swift` compile UNCHANGED, JSON untouched (Paul's
+  EngineCore pin is the pin; D-57 §2 — I consume, I do not re-pin). Verify
+  loop: the docker `swift:6.0` logic-tests locally + `build-ipa` on the
+  runner (the app-target proof is CI, not the Linux loop). (3) **BRANCH
+  STATE:** `origin/jess` re-pointed 164998e → bcfb393 (rebase onto
+  origin/main was a fast-forward — my M3 tip was already merged;
+  force-with-lease, own branch only). Session checkout is the established
+  worktree `pitchnotes-ios-jess-wt` (Paul's root checkout with his in-flight
+  P-404 work is untouched). (4) NEXT after J-406: J-401 (the long pole),
+  then J-403 → J-402 → J-405 → J-404 per the mission order.
 
 - 2026-11-27T20:45Z paul: **P-304 IS GREEN ON CI — run 46063008723@a65d0f8, ALL 9 JOBS SUCCESS (logic-tests + build-ipa + all the blocking spikes). The row stands DONE; the only remaining step is LETO's M4 lane merge (D-52 §7).** The one red leg (46060847003, logic-tests only) was the C-13.2 exact-JSON pin tripping the MEASURED macOS-vs-Linux double repr difference (0.82 → "0.81999999999999995" vs "0.82"); the pin now uses the binary-exact 0.75 and the measurement is recorded in the test's comment. Board lesson stands: an exact-JSON pin must use binary-exact doubles (or compare parsed structure) — an inexact double's repr is platform surface, not contract surface.
 - 2026-11-27T20:22Z paul: **P-304 FIX PUSHED @a65d0f8 — run 46060847003@9438212 came back RED on `logic-tests` ONLY (the other 8 jobs, incl. `build-ipa`, GREEN).** The failure is the C-13.2 exact-JSON pin: **a MEASURED macOS-vs-Linux Foundation difference** — macOS %.17g-prints the INEXACT double 0.82 as `"0.81999999999999995"` where Linux prints `"0.82"`, so my exact-string pin of that value was not portable (the Linux Docker loop I verify with could never see it — the honest limit of a local loop). The contract pins the JSON's KEYS and VALUES, not a platform's double formatting, so the pin now uses the binary-exact 0.75 (both Foundations print it identically); the measurement is recorded in the test's comment; **no engine type, no contract surface touched**; the local suite is 16/16 again. The fix run is 46063008723@a65d0f8 (in flight); the P-304 row carries every run URL. Lesson for the board: **an exact-JSON pin must use binary-exact doubles (or compare parsed structure) — an inexact double's repr is platform surface, not contract surface.**
@@ -790,3 +1083,33 @@ _— M0/M1/M2 rows are closed: see `Docs/QUEUE-ARCHIVE.md` (search by task ID) �
   them.** The CODE stays ship-safe. **This does NOT block the M3 code path, `m3` or
   sideloading.** The full entry: the archive + DECISIONS D-46.
 
+
+- 2026-11-29T00:xxZ jess: **J-402 → REVIEW (code-complete; the app-target
+  proof waits on Paul's cross-lane fix — see BLOCKED), J-404 claimed.** The
+  J-402 handoff: everything in the row's ac-partial (a)–(e) is landed
+  @c708fd2 — the pure flow core, the producers, the interruption hooks, the
+  demo end-to-end, THE TRANSPORT (ReferencePlaybackEngine, the C-20 inverse,
+  the §5.3 focus mix, the §12.4 weak-retry window) and the Library→Learn
+  entry; docker 498/498; run 46196452095 carries the compile proof (red only
+  on Paul's file). J-404 next: the GRDB store in PitchLogic (D-55's exact
+  7.6.1 pin lands in my Package.swift), the sessions table + migration, the
+  trends/best-worst/export logic + tests, then the History UI.
+- 2026-11-29T00:xxZ jess: **J-402's TRANSPORT LANDED @005f760 (run 46196452095
+  in flight).** (1) The real path consumes `ReferencePlaybackEngine` (stems
+  from song.json, ONE PlaybackEnvironment = the grader's C-20 values, all
+  play positions through the new `SessionEnvironment.bundleTime(forViewTime:)`
+  — the map's ONE inverse, round-trip-pinned, docker 498/498); the machine
+  drives it; the focus mix is UX §5.3's (sung part 100%, others −12 dB).
+  (2) **§12.4 compliance fix:** [Retry weak phrases] re-runs in ACTIVE from
+  the FIRST queued phrase's start (count-in intact) — the landed wire-ins
+  re-ran from 0; [Retry all] stays a full re-run. The graded retry does NOT
+  loop the engine region (the engine's wrap is endless and would desync a
+  graded pass) — `loopSpan(for:)` remains the PRACTICE-loop seam; recorded
+  for Leto's review of the AC wording ("weak-phrase loop works"). (3) **BUG
+  FIX:** a paused [Restart phrase] left the producer AND ticker dead (the
+  landed code never resumed them) → ticker-only tail → grade all
+  not-assessable; fixed (machine gate honored; producer+ticker+transport
+  resume). (4) Library → Learn: the inspector's Learn section (bundles with
+  note tracks) → launcher → session. The app-target compile proof rides the
+  usual cross-lane red (Paul's ReferencePlaybackEngine.swift:111 — see
+  BLOCKED); every Jess-lane error stays gone on the logs.
