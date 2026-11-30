@@ -69,6 +69,20 @@ public struct MixerModel: Equatable, Sendable {
         applyFocus(to: focusTarget)
     }
 
+    /// The lane the mixer should focus by DEFAULT.
+    ///
+    /// The singer cares about the VOICE, not the accompaniment. The old
+    /// default was simply `parts.first` — and for a two-stem bundle (D-9:
+    /// INSTRUMENTAL + VOCALS, ordered by C-1's sortOrder) that is the
+    /// INSTRUMENTAL, so the app opened with the accompaniment at full level
+    /// and the voice 12 dB back. The order below is: a singable voice part,
+    /// then the VOCALS stem, then the first lane.
+    public static func preferredFocusTarget(_ parts: [Part]) -> Part? {
+        if let voice = parts.first(where: { $0.isSingableVoice }) { return voice }
+        if let vocals = parts.first(where: { $0 == .vocals }) { return vocals }
+        return parts.first
+    }
+
     // MARK: - Presets
 
     /// Applies the focus preset (DEFAULT on open): target unity, others
@@ -99,7 +113,12 @@ public struct MixerModel: Equatable, Sendable {
     public mutating func setFader(_ value: Double, for part: Part) {
         if let index = lanes.firstIndex(where: { $0.part == part }) {
             lanes[index].fader = min(max(value, 0), 1)
-            lanes[index].isMuted = false
+            // The fader NEVER clears the mute (the user's report: "the S and
+            // M... are able to change well based on what is pressed"). Moving
+            // a fader is a VOLUME change; muting is a separate, explicit
+            // decision — silently unmuting a lane the user muted is a lie
+            // about what they asked for. The mute button is the only thing
+            // that unmutes.
             preset = .custom
         }
     }
@@ -126,15 +145,28 @@ public struct MixerModel: Equatable, Sendable {
     // MARK: - Gain resolution
 
     /// The linear amplitude gain ONE lane renders at right now.
-    /// Solo active anywhere → non-soloed lanes are 0 (explicit-solo honesty).
-    /// Otherwise mute → 0; else the fader position.
+    ///
+    /// THE ORDER MATTERS, and it was wrong (the human's report: "make sure
+    /// the S and M... do what they are supposed to"):
+    ///   · **MUTE WINS OVER SOLO.** A lane the user explicitly muted is
+    ///     silent, solo or not. The old code checked `anySolo` FIRST and
+    ///     returned `lane.fader` for a soloed lane without ever consulting
+    ///     `isMuted` — so a muted lane still played while something else was
+    ///     soloed.
+    ///   · **THEN SOLO.** With any lane soloed, the soloed lanes play and
+    ///     every other lane is silent (explicit-solo honesty).
+    ///   · **THEN THE FADER.** Otherwise the lane renders at its fader
+    ///     position.
     public func resolvedGain(for part: Part) -> Double {
-        let anySolo = lanes.contains { $0.isSoloed }
         guard let lane = lanes.first(where: { $0.part == part }) else { return 0 }
+        // Mute first — it is the strongest explicit statement the user made
+        // about this lane.
+        if lane.isMuted { return 0 }
+        let anySolo = lanes.contains { $0.isSoloed }
         if anySolo {
             return lane.isSoloed ? lane.fader : 0
         }
-        return lane.isMuted ? 0 : lane.fader
+        return lane.fader
     }
 
     /// dB readout for a lane's resolved gain (−∞ rendered as "muted" upstream).
@@ -220,6 +252,32 @@ public struct TransportModel: Equatable, Sendable {
             // Seeking outside the region releases the loop (predictable).
             loop = nil
         }
+    }
+
+    /// Publishes a position MEASURED FROM THE AUDIO (the player node's
+    /// render timeline), replacing the old wall-clock `tick(dt:)`.
+    ///
+    /// WHY (the human's report: "the song continues playing but the seeker
+    /// does not move well"): the old path advanced the position by a FIXED
+    /// `dt` per timer fire, so every late timer fire LOST time — the seeker
+    /// fell behind the song and then jumped. The position now comes from the
+    /// audio clock, so it cannot drift.
+    ///
+    /// The loop wrap lives HERE (the same rule as `tick`): the position never
+    /// leaves the armed region.
+    public mutating func setPosition(_ seconds: Double) {
+        guard state == .playing else { return }
+        var position = min(max(seconds, 0), duration_s)
+        if let loop {
+            if position >= loop.upperBound || position < loop.lowerBound {
+                position = loop.lowerBound + (position - loop.upperBound)
+                    .truncatingRemainder(dividingBy: loop.length)
+            }
+        } else if position >= duration_s {
+            position = duration_s
+            state = .stopped
+        }
+        position_s = position
     }
 }
 

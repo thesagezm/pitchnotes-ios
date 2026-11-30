@@ -14,9 +14,19 @@ import PitchLogic
 struct MixerView: View {
     @StateObject private var player: MixerPlayer
     @Environment(\.dismiss) private var dismiss
+    /// The DRAG position (nil = not dragging). While the finger is down the
+    /// slider shows THIS, not the audio clock's position — otherwise the
+    /// thumb fights the incoming position updates and the drag feels sticky.
+    @State private var scrubPosition_s: Double?
 
     init(song: LibrarySong) {
         _player = StateObject(wrappedValue: MixerPlayer(song: song))
+    }
+
+    /// The position the UI shows: the drag's position while dragging, the
+    /// audio clock's position otherwise.
+    private var displayedPosition_s: Double {
+        scrubPosition_s ?? player.transport.position_s
     }
 
     var body: some View {
@@ -40,7 +50,7 @@ struct MixerView: View {
         Section {
             VStack(spacing: Token.Spacing.s2) {
                 HStack {
-                    Text(player.transport.position_s, format: .number.precision(.fractionLength(1)))
+                    Text(displayedPosition_s, format: .number.precision(.fractionLength(1)))
                         .font(Token.Fonts.numeric)
                     Spacer()
                     Text(player.resolvedDuration, format: .number.precision(.fractionLength(1)))
@@ -49,13 +59,26 @@ struct MixerView: View {
                 }
                 Slider(
                     value: Binding(
-                        get: { player.transport.position_s },
-                        set: { player.seek(to: $0) }
+                        get: { displayedPosition_s },
+                        set: { newValue in
+                            // THE DRAG PREVIEW: the playhead follows the
+                            // finger, the AUDIO does not move yet. The old
+                            // path re-scheduled every lane on every drag
+                            // frame — the audible restart the user reported.
+                            scrubPosition_s = newValue
+                            player.scrub(to: newValue)
+                        }
                     ),
-                    in: 0...max(player.resolvedDuration, 0.001)
+                    in: 0...max(player.resolvedDuration, 0.001),
+                    onEditingChanged: { editing in
+                        guard !editing else { return }
+                        // THE FINGER LIFTED: jump the audio ONCE.
+                        player.commitScrub()
+                        scrubPosition_s = nil
+                    }
                 )
                 .accessibilityLabel("Song position")
-                .accessibilityValue("\(Int(player.transport.position_s)) of \(Int(player.resolvedDuration)) seconds")
+                .accessibilityValue("\(Int(displayedPosition_s)) of \(Int(player.resolvedDuration)) seconds")
 
                 HStack(spacing: Token.Spacing.s3) {
                     Button {
@@ -115,6 +138,7 @@ struct MixerView: View {
             Picker("Preset", selection: presetBinding) {
                 Text(MixerPreset.focus.label).tag(0)
                 Text(MixerPreset.allVoices.label).tag(1)
+                Text(MixerPreset.custom.label).tag(2)
             }
             .pickerStyle(.segmented)
             .accessibilityLabel("Mix preset")
@@ -122,15 +146,33 @@ struct MixerView: View {
         }
     }
 
+    /// The picker's selection.
+    ///
+    /// The OLD mapping was `preset == .focus ? 0 : 1` — so a CUSTOM mix (any
+    /// S/M press or fader move) showed "All voices" as selected, which is a
+    /// LIE about the state (the human's "make sure the S and M... are able to
+    /// change well based on what is pressed"). The custom state now has its
+    /// own segment, so the picker always shows what is actually in effect.
     private var presetBinding: Binding<Int> {
         Binding(
-            get: { player.mixer.preset == .focus ? 0 : 1 },
+            get: {
+                switch player.mixer.preset {
+                case .focus: return 0
+                case .allVoices: return 1
+                case .custom: return 2
+                }
+            },
             set: { tag in
-                if tag == 0 {
+                switch tag {
+                case 0:
                     player.applyFocus(to: player.mixer.focusTarget
-                        ?? player.mixer.lanes.first?.part)
-                } else {
+                        ?? MixerModel.preferredFocusTarget(player.mixer.lanes.map(\.part)))
+                case 1:
                     player.applyAllVoices()
+                default:
+                    // "Custom" is a STATE, not an action — selecting it must
+                    // not change the mix.
+                    break
                 }
             })
     }
@@ -143,6 +185,7 @@ struct MixerView: View {
                 LaneRow(
                     lane: lane,
                     isFocusTarget: player.mixer.focusTarget == lane.part,
+                    isEffectivelySoloed: isEffectivelySoloed(lane),
                     resolvedGain: player.mixer.resolvedGain(for: lane.part)) { intent in
                     switch intent {
                     case .fader(let value):
@@ -159,9 +202,24 @@ struct MixerView: View {
         }
     }
 
+    /// The SOLO state of the WHOLE mixer — a lane is only highlighted as
+    /// soloed when it is REALLY the one that plays alone.
+    ///
+    /// The old code highlighted the button from `lane.isSoloed` alone, so a
+    /// muted-but-soloed lane showed a lit S while it was silent (mute wins
+    /// over solo — the resolution rule). The lane row now shows the state
+    /// that is actually in effect.
+    private func isEffectivelySoloed(_ lane: MixerLane) -> Bool {
+        guard lane.isSoloed, !lane.isMuted else { return false }
+        return player.mixer.lanes.contains { $0.isSoloed && !$0.isMuted }
+    }
+
     private var honestyFooter: some View {
         Section {
             Text("Focus keeps every other stem audible at −12 dB — separated stems bleed into each other, so no preset promises isolation. Solo does mute the other lanes, but bleed into the soloed stem remains. Audio is never retuned (D-22).")
+                .font(Token.Fonts.caption)
+                .foregroundStyle(Color.pnTextSecondary)
+            Text("M silences one stem. S plays one stem alone and silences the rest; if you silence a stem with M while it is soloed, M wins and that stem stays silent. Moving a fader never unmutes a stem — use M for that.")
                 .font(Token.Fonts.caption)
                 .foregroundStyle(Color.pnTextSecondary)
         }
@@ -180,6 +238,9 @@ private struct LaneRow: View {
 
     let lane: MixerLane
     let isFocusTarget: Bool
+    /// Whether the lane REALLY plays alone right now (the mute wins over
+    /// the solo in the resolution, so a muted soloed lane is not "soloed").
+    let isEffectivelySoloed: Bool
     let resolvedGain: Double
     let onIntent: (Intent) -> Void
 
@@ -208,10 +269,14 @@ private struct LaneRow: View {
                     Text("S")
                         .fontWeight(.bold)
                         .frame(width: 32, height: 32)
-                        .background(lane.isSoloed ? Color.pnAccent : Color.pnTrack, in: Circle())
+                        .background(isEffectivelySoloed ? Color.pnAccent : Color.pnTrack, in: Circle())
                 }
                 .accessibilityLabel("\(lane.part.displayName) solo — mutes the other lanes; stems still bleed")
-                .accessibilityAddTraits(lane.isSoloed ? [.isSelected] : [])
+                .accessibilityAddTraits(isEffectivelySoloed ? [.isSelected] : [])
+                .accessibilityValue(lane.isSoloed
+                    ? (lane.isMuted ? "soloed but muted — muted wins, this lane is silent"
+                                    : "soloed")
+                    : "not soloed")
 
                 Button {
                     onIntent(.mute(!lane.isMuted))
@@ -223,6 +288,7 @@ private struct LaneRow: View {
                 }
                 .accessibilityLabel("\(lane.part.displayName) mute")
                 .accessibilityAddTraits(lane.isMuted ? [.isSelected] : [])
+                .accessibilityValue(lane.isMuted ? "muted" : "not muted")
             }
 
             Slider(value: Binding(

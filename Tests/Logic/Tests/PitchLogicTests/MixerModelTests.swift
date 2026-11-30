@@ -97,6 +97,76 @@ final class MixerModelTests: XCTestCase {
         XCTAssertEqual(model.resolvedGain(for: .instrumental), 0.5, accuracy: 1e-9)
     }
 
+    // MARK: - The S/M rules (the human's report, 2026-11-30)
+
+    /// MUTE WINS OVER SOLO. The old code checked `anySolo` FIRST and never
+    /// consulted `isMuted` inside that branch — so a muted lane still played
+    /// while anything else was soloed.
+    func testMuteWinsOverSolo() {
+        var model = mixer(focus: nil)
+        model.setMuted(true, for: .t1)
+        model.setSoloed(true, for: .instrumental)
+        XCTAssertEqual(model.resolvedGain(for: .t1), 0,
+                       "a muted lane stays silent even when another lane is soloed")
+        XCTAssertEqual(model.resolvedGain(for: .instrumental), 1.0, accuracy: 1e-9)
+    }
+
+    func testMutedSoloedLaneIsSilent() {
+        var model = mixer(focus: nil)
+        model.setSoloed(true, for: .t1)
+        model.setMuted(true, for: .t1)
+        XCTAssertEqual(model.resolvedGain(for: .t1), 0,
+                       "muting a soloed lane silences it (mute wins)")
+        XCTAssertEqual(model.resolvedGain(for: .instrumental), 0,
+                       "the other lanes are still muted by the solo")
+    }
+
+    /// A fader move NEVER unmutes. The old `setFader` cleared `isMuted`
+    /// silently, so nudging a slider on a muted lane brought it back —
+    /// exactly the "not able to change well based on what is pressed".
+    func testFaderMoveDoesNotUnmute() {
+        var model = mixer(focus: nil)
+        model.setMuted(true, for: .instrumental)
+        model.setFader(0.8, for: .instrumental)
+        XCTAssertTrue(model.lanes.first { $0.part == .instrumental }!.isMuted,
+                      "moving the fader must not clear the mute")
+        XCTAssertEqual(model.resolvedGain(for: .instrumental), 0)
+    }
+
+    /// Unmuting is EXPLICIT — the mute button, nothing else.
+    func testExplicitUnmuteRestoresTheLane() {
+        var model = mixer(focus: nil)
+        model.setMuted(true, for: .instrumental)
+        model.setFader(0.8, for: .instrumental)
+        model.setMuted(false, for: .instrumental)
+        XCTAssertEqual(model.resolvedGain(for: .instrumental), 0.8, accuracy: 1e-9)
+    }
+
+    /// The DEFAULT focus is the lane the singer cares about — a voice part,
+    /// else the VOCALS stem. The old default was `parts.first`, which for a
+    /// two-stem bundle is the INSTRUMENTAL (C-1's sortOrder), so the app
+    /// opened with the accompaniment forward and the voice 12 dB back.
+    func testPreferredFocusTargetPrefersTheVoice() {
+        XCTAssertEqual(MixerModel.preferredFocusTarget([.instrumental, .vocals]), .vocals)
+        XCTAssertEqual(MixerModel.preferredFocusTarget([.bass, .t1]), .t1,
+                       "a singable voice part wins")
+        XCTAssertEqual(MixerModel.preferredFocusTarget([.instrumental]), .instrumental,
+                       "with nothing else, the first lane")
+        XCTAssertNil(MixerModel.preferredFocusTarget([]))
+    }
+
+    /// The focus preset applies to the PREFERRED lane, and the voice ends up
+    /// forward — the D-12 rule (attenuate, never hard-mute) intact.
+    func testTwoStemBundleOpensWithTheVoiceForward() {
+        let parts: [Part] = [.instrumental, .vocals]
+        let model = MixerModel(parts: parts, focusTarget: MixerModel.preferredFocusTarget(parts))
+        XCTAssertEqual(model.focusTarget, .vocals)
+        XCTAssertEqual(model.resolvedGain(for: .vocals), 1.0, accuracy: 1e-9)
+        XCTAssertEqual(model.resolvedGain(for: .instrumental),
+                       MixerModel.focusFaderPosition, accuracy: 1e-9,
+                       "the accompaniment sits back at −12 dB, never silent")
+    }
+
     func testFaderClampsToUnitInterval() {
         var model = mixer(focus: nil)
         model.setFader(1.7, for: .t1)
@@ -165,5 +235,44 @@ final class MixerModelTests: XCTestCase {
         t.tick(dt: 6.0)
         XCTAssertEqual(t.position_s, 5, accuracy: 1e-9)
         XCTAssertEqual(t.state, .stopped)
+    }
+
+    // MARK: - The audio-clock position (the human's seeker report)
+
+    /// The position is PUBLISHED from the audio clock — it is not advanced
+    /// by a wall-clock step. A late timer fire used to LOSE time (the seeker
+    /// fell behind the song and then jumped).
+    func testSetPositionPublishesTheMeasuredPosition() {
+        var t = TransportModel(duration_s: 100)
+        t.state = .playing
+        t.setPosition(12.5)
+        XCTAssertEqual(t.position_s, 12.5, accuracy: 1e-9)
+    }
+
+    func testSetPositionStopsAtTheEndOfTheSong() {
+        var t = TransportModel(duration_s: 5)
+        t.state = .playing
+        t.setPosition(6.0)
+        XCTAssertEqual(t.position_s, 5, accuracy: 1e-9)
+        XCTAssertEqual(t.state, .stopped)
+    }
+
+    func testSetPositionWrapsInsideAnArmedLoop() {
+        var t = TransportModel(duration_s: 100)
+        t.state = .playing
+        t.setLoop(start_s: 10, end_s: 20)
+        t.setPosition(22.0)
+        XCTAssertEqual(t.position_s, 12.0, accuracy: 1e-9,
+                       "the position wraps back into the region — the loop stays stable")
+        t.setPosition(19.5)
+        XCTAssertEqual(t.position_s, 19.5, accuracy: 1e-9,
+                       "inside the region the position is the measured one")
+    }
+
+    func testSetPositionIsIgnoredWhenNotPlaying() {
+        var t = TransportModel(duration_s: 100)
+        t.setPosition(30.0)
+        XCTAssertEqual(t.position_s, 0, accuracy: 1e-9,
+                       "a paused transport does not move")
     }
 }
