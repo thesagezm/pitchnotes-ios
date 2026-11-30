@@ -184,11 +184,28 @@ final class ImportModel: ObservableObject {
         guard case .setup(let info) = phase, let store else { return }
 
         // Pre-flight: disk budget (fail BEFORE the long job, not at first
-        // write). Volume query failure → proceed and let write errors surface.
-        if let values = try? info.url.resourceValues(forKeys: [.volumeAvailableCapacityForOpportunisticUsageKey]),
-           let available = values.volumeAvailableCapacityForOpportunisticUsage {
-            if case .short(let needed, let avail) =
-                ImportDiskBudget.verdict(sourceBytes: info.sizeBytes, availableBytes: available) {
+        // write).
+        //
+        // THE VOLUME THAT MATTERS IS THE APP'S OWN CONTAINER (the bundle is
+        // written into Application Support/PitchNotes/Bundles). The previous
+        // code asked the PICKED FILE's volume how much space was free — a
+        // Files/iCloud/external provider reports ITS OWN quota there, not
+        // the phone's, so the import refused with "Not enough storage" on a
+        // device with gigabytes free (the human's report, 2026-11-30). It
+        // also used the OPPORTUNISTIC capacity key, which is a low-water
+        // mark the system reserves for purgeable data and can read as near
+        // zero on a healthy device. `volumeAvailableCapacityForImportantUsage`
+        // is the key that describes what a real import can use.
+        //
+        // A failed/unknown capacity query → PROCEED (the pre-flight exists
+        // to avoid a long job that cannot finish, not to guess); the pure
+        // decision (and the source-file rule) lives in PitchLogic's
+        // ImportDiskBudget so it is unit-tested.
+        if let available = Self.availableCapacityBytes(at: store.root) {
+            if case .short(let needed, let avail) = ImportDiskBudget.verdict(
+                sourceBytes: info.sizeBytes,
+                availableBytes: available,
+                measuredOn: .appContainer) {
                 phase = .failed(.diskFull(neededBytes: needed, availableBytes: avail))
                 stopSecurityScope()
                 return
@@ -351,6 +368,25 @@ final class ImportModel: ObservableObject {
     }
 
     // MARK: - Scene phase (interruption safety)
+
+    /// The free space on the volume that holds the APP's data — the volume
+    /// the bundle is written to.
+    ///
+    /// `volumeAvailableCapacityForImportantUsage` is the honest key here: the
+    /// OPPORTUNISTIC key is a low-water value the system keeps for
+    /// purgeable data and can read as (near) zero on a device with plenty of
+    /// room — which is exactly how the human's import refused with "Not
+    /// enough storage" on a phone with free space.
+    ///
+    /// nil when the query fails — the caller then proceeds and a real write
+    /// error surfaces honestly instead of a guessed refusal.
+    static func availableCapacityBytes(at url: URL) -> Int64? {
+        guard let values = try? url.resourceValues(
+            forKeys: [.volumeAvailableCapacityForImportantUsageKey]),
+              let available = values.volumeAvailableCapacityForImportantUsage,
+              available >= 0 else { return nil }
+        return available
+    }
 
     func scenePhaseChanged(_ scene: ScenePhase) {
         importContinuesInBackground = (scene == .background) && isImportInFlight

@@ -143,6 +143,25 @@ public enum ImportFailure {
 
 // MARK: - Disk budget (pre-flight check before any engine work)
 
+/// WHERE a free-space reading was taken.
+///
+/// THE RULE (the false "storage full" the human hit on 2026-11-30): a bundle
+/// is written into the APP's own container (Application Support), so only the
+/// APP CONTAINER's volume can say whether the import fits. The picked file's
+/// volume is a DIFFERENT volume — a Files/iCloud/external provider reports
+/// its OWN quota, and that quota read as "full" on a phone with gigabytes
+/// free, so the import refused before it started.
+public enum ImportCapacitySource: Equatable, Sendable {
+    /// The app's own container (Application Support/PitchNotes/Bundles) — the
+    /// volume the bundle is actually written to. THE ONLY valid basis for
+    /// refusing an import.
+    case appContainer
+    /// The picked source file's volume (Files app, iCloud Drive, an external
+    /// card). It describes a different volume and may report a provider
+    /// quota, so it is NEVER a valid basis for refusing an import.
+    case sourceFile
+}
+
 /// Import writes a decoded mix + stems; the pre-flight refuses to start when
 /// the volume clearly cannot hold the result (J-201 error state: disk full —
 /// checked BEFORE the long job, not at first write failure).
@@ -167,6 +186,23 @@ public enum ImportDiskBudget {
         return availableBytes >= needed
             ? .ok
             : .short(neededBytes: needed, availableBytes: max(availableBytes, 0))
+    }
+
+    /// The pre-flight verdict, with the volume the reading came from.
+    ///
+    /// TWO RULES, both from the false "storage full" report:
+    ///   · a reading taken on the SOURCE FILE's volume is never a basis for
+    ///     refusing an import (it describes another volume / a provider
+    ///     quota) — it is treated as UNKNOWN, and an unknown capacity lets
+    ///     the import proceed so a real write error surfaces honestly;
+    ///   · an UNKNOWN capacity (the query failed) likewise lets the import
+    ///     proceed — the pre-flight exists to avoid a LONG job that cannot
+    ///     finish, not to guess.
+    public static func verdict(sourceBytes: Int64,
+                               availableBytes: Int64?,
+                               measuredOn source: ImportCapacitySource) -> Verdict {
+        guard source == .appContainer, let availableBytes else { return .ok }
+        return verdict(sourceBytes: sourceBytes, availableBytes: availableBytes)
     }
 }
 

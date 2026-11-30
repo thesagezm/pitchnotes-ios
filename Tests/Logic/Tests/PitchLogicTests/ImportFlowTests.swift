@@ -218,6 +218,54 @@ final class ImportDiskBudgetTests: XCTestCase {
             ImportDiskBudget.verdict(sourceBytes: 100, availableBytes: -1),
             .short(neededBytes: 300, availableBytes: 0), "negative available clamps")
     }
+
+    /// THE FALSE "STORAGE FULL" (the human's report, 2026-11-30): the
+    /// pre-flight asked the PICKED FILE's volume (a Files/iCloud provider
+    /// reports ITS quota, not the phone's free space) and refused an import
+    /// on a device with gigabytes free. Only the APP CONTAINER's volume may
+    /// refuse an import.
+    func testSourceFileVolumeNeverRefusesAnImport() {
+        XCTAssertEqual(
+            ImportDiskBudget.verdict(sourceBytes: 10_000_000,
+                                     availableBytes: 0,
+                                     measuredOn: .sourceFile),
+            .ok,
+            "a source-file volume reading (0 bytes) must never refuse the import")
+        XCTAssertEqual(
+            ImportDiskBudget.verdict(sourceBytes: 10_000_000,
+                                     availableBytes: 1,
+                                     measuredOn: .sourceFile),
+            .ok,
+            "a source-file volume reading must never refuse the import")
+    }
+
+    /// The app container's volume DOES refuse when it genuinely cannot hold
+    /// the result — the pre-flight's original purpose (fail before the long
+    /// job, not at the first write).
+    func testAppContainerVolumeRefusesWhenGenuinelyShort() {
+        XCTAssertEqual(
+            ImportDiskBudget.verdict(sourceBytes: 100,
+                                     availableBytes: 299,
+                                     measuredOn: .appContainer),
+            .short(neededBytes: 300, availableBytes: 299))
+        XCTAssertEqual(
+            ImportDiskBudget.verdict(sourceBytes: 100,
+                                     availableBytes: 300,
+                                     measuredOn: .appContainer),
+            .ok)
+    }
+
+    /// An UNKNOWN capacity (the query failed) lets the import proceed — the
+    /// pre-flight exists to avoid a long job that cannot finish, not to
+    /// guess. A real write error surfaces honestly instead.
+    func testUnknownCapacityLetsTheImportProceed() {
+        XCTAssertEqual(
+            ImportDiskBudget.verdict(sourceBytes: 100,
+                                     availableBytes: nil,
+                                     measuredOn: .appContainer),
+            .ok,
+            "an unknown capacity must not refuse the import")
+    }
 }
 
 final class ImportThermalGateTests: XCTestCase {
