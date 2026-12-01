@@ -9,6 +9,10 @@ import PitchLogic
 //
 // The M2 real-import swap (J-201/J-202) keeps this row shape: manifest + disk
 // truth + honest verdicts. Only the producer changes.
+//
+// L-617: the DEMO producer is GONE. The catalog no longer generates mock
+// songs for the shipped library — it only ASSEMBLES the real imported
+// bundles that BundleStore.scan() found, and validates what is on disk.
 
 /// Validation verdict for one bundle file, displayed by the inspector.
 struct BundleFileReport: Identifiable, Equatable {
@@ -25,14 +29,10 @@ struct LibrarySong: Identifiable {
     let noteTracks: [Part: NoteTrack]
     let unisonPairs: [UnisonPair]
     let reports: [BundleFileReport]
-    /// Provenance caption ("perfect", "breathy", "tampered — must FAIL").
-    /// Demo rows only; real imports render their own provenance via `record`.
-    let scenarioCaption: String
     /// J-202: non-nil for a REAL imported bundle (BundleStore disk truth) —
-    /// delete/storage/provenance UI applies; nil for the demo catalog.
+    /// delete/storage/provenance UI applies.
     let record: BundleRecord?
-    /// J-202: bytes this bundle occupies on disk (0 for demo rows — their
-    /// temporary-directory size is meaningless and would mislead).
+    /// J-202: bytes this bundle occupies on disk.
     let bytesOnDisk: Int64
     /// J-205/D-22: the manifest's `tuning_cents` when the bundle carries a
     /// VALID estimate (nil = no estimate — a v0-era manifest without one, or
@@ -58,24 +58,24 @@ struct LibrarySong: Identifiable {
 enum LibraryCatalog {
 
     // MARK: - Catalog assembly (call OFF main; CPU + tmp-file I/O only)
-
-    /// Four deterministic MockEngine bundles: three clean scenarios + one
-    /// deliberately tampered on disk, so the inspector demonstrably catches
-    /// real contract violations (J-002 AC, now via EngineCore).
-    static func makeCatalog() -> [LibrarySong] {
-        var songs: [LibrarySong] = []
-        songs.append(song(scenario: .perfect, seed: 0x5017, caption: "perfect"))
-        songs.append(song(scenario: .breathy, seed: 0x5018, caption: "breathy"))
-        songs.append(song(scenario: .vibrato, seed: 0x5019, caption: "vibrato"))
-        songs.append(tamperedSong(seed: 0x5020))
-        return songs
-    }
+    //
+    // L-617 (the human's list): THE DEMO CATALOG IS GONE. This used to
+    // generate four deterministic MockEngine bundles (perfect / breathy /
+    // vibrato / tampered) and the library merged them into EVERY load, so
+    // the tab was never empty and the human's own songs were mixed with
+    // songs they had never imported (and could not delete). The generators
+    // are REMOVED, not merely unused — a demo row cannot creep back in
+    // silently.
+    //
+    // The MockEngine itself is untouched: it is the ENGINE-lanes' test
+    // fixture (EngineCoreTests) and the mock import engine's source. Only
+    // the shipped library's demo ROWS are gone.
 
     // MARK: - One song: materialize → read back → validate
 
     /// J-202: assemble a LibrarySong from a REAL imported bundle directory
-    /// (BundleStore.scan() record). Same disk-truth validation as the demo
-    /// rows — the only difference is provenance and the on-disk size.
+    /// (BundleStore.scan() record). Disk-truth validation — the inspector
+    /// shows what is really on disk.
     /// `scan()` guarantees a parseable song.json, but a vanished/corrupted
     /// bundle between scan and read still renders as a failed row, not a crash.
     static func importedSong(at dir: URL, record: BundleRecord, bytesOnDisk: Int64) -> LibrarySong {
@@ -92,44 +92,14 @@ enum LibraryCatalog {
         // estimate is never clamped into a plausible-looking number (D-12).
         let tuning = manifest.validTuningCents
         return assemble(manifest: manifest, in: dir,
-                        caption: "", record: record, bytesOnDisk: bytesOnDisk,
+                        record: record, bytesOnDisk: bytesOnDisk,
                         tuningCents: tuning)
-    }
-
-    private static func song(scenario: MockScenario, seed: UInt64, caption: String) -> LibrarySong {
-        let engine = MockEngine(scenario: scenario, seed: seed, referencePart: .bass)
-        do {
-            let manifest = try engine.makeBundle()
-            return assemble(manifest: manifest, in: engine.bundleDirectory, caption: caption)
-        } catch {
-            // A mock bundle that fails to materialize is itself a red report —
-            // never a crash, never a silent row.
-            return failedSong(id: "mock-\(scenario.rawValue)-\(seed)", error: error, caption: caption)
-        }
-    }
-
-    /// Materializes a VALID MockEngine bundle, then corrupts a note on disk
-    /// (midi 120 → V9). The inspector must show FAIL against the real validator.
-    private static func tamperedSong(seed: UInt64) -> LibrarySong {
-        let engine = MockEngine(scenario: .perfect, seed: seed, referencePart: .bass)
-        do {
-            _ = try engine.makeBundle()
-            let notesURL = engine.bundleDirectory.appendingPathComponent("notes/T1.json")
-            var track = try JSONDecoder().decode(NoteTrack.self, from: Data(contentsOf: notesURL))
-            track.notes[0].midi = 120
-            try JSONEncoder().encode(track).write(to: notesURL)
-            let manifest = try JSONDecoder().decode(
-                SongManifest.self, from: Data(contentsOf: engine.bundleDirectory.appendingPathComponent("song.json")))
-            return assemble(manifest: manifest, in: engine.bundleDirectory, caption: "tampered — must FAIL")
-        } catch {
-            return failedSong(id: "mock-tampered-\(seed)", error: error, caption: "tampered — must FAIL")
-        }
     }
 
     /// Reads song.json + notes/* + pitch/* FROM DISK and validates each with
     /// EngineCore validators (per-file reports) plus the file-level bundle pass
     /// (V1/V2/V3 stem reality/V10). This is the honesty layer: disk truth.
-    private static func assemble(manifest: SongManifest, in dir: URL, caption: String,
+    private static func assemble(manifest: SongManifest, in dir: URL,
                                  record: BundleRecord? = nil, bytesOnDisk: Int64 = 0,
                                  tuningCents: Int? = nil) -> LibrarySong {
         var reports: [BundleFileReport] = []
@@ -214,7 +184,6 @@ enum LibraryCatalog {
             noteTracks: tracks,
             unisonPairs: UnisonDetector.pairs(in: tracks),
             reports: reports,
-            scenarioCaption: caption,
             record: record,
             bytesOnDisk: bytesOnDisk,
             tuningCents: tuningCents,
@@ -222,9 +191,10 @@ enum LibraryCatalog {
     }
 
     /// Materialization itself failed — one red report row, no crash.
-    /// `caption` doubles as the honest reason ("tampered — must FAIL" for the
-    /// demo, "bundle no longer readable" for a real import that went bad).
-    private static func failedSong(id: String, error: Error, caption: String = "",
+    /// The reason is IN the report's violation text (the row says exactly why
+    /// the bundle could not be read), so nothing is lost by dropping the old
+    /// demo caption.
+    private static func failedSong(id: String, error: Error,
                                    record: BundleRecord? = nil, bytesOnDisk: Int64 = 0,
                                    tuningCents: Int? = nil,
                                    bundleDirectory: URL? = nil) -> LibrarySong {
@@ -244,7 +214,6 @@ enum LibraryCatalog {
             reports: [BundleFileReport(
                 fileName: "bundle",
                 violations: [ContractViolation("V1", "load error: \(error)")])],
-            scenarioCaption: caption,
             record: record,
             bytesOnDisk: bytesOnDisk,
             tuningCents: tuningCents,
