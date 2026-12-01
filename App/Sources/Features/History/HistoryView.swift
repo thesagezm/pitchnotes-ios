@@ -20,25 +20,59 @@ final class HistoryModel: ObservableObject {
 
     @Published private(set) var entries: [SessionHistoryEntry] = []
     @Published private(set) var loadError: String?
+    /// L-618: the ONE progress state. Reading the local database and
+    /// deleting a row are disk operations — they show an indicator, and the
+    /// delete action is disabled while one runs.
+    @Published private(set) var operation: LongOperationProgress?
+
+    /// True while an operation runs (the screen disables the delete).
+    var isBusy: Bool { operation?.isRunning == true }
 
     func load() {
-        do {
-            let store = try SessionHistoryStore(databaseURL: SessionHistoryWriter.databaseURL)
-            entries = try store.entries()
-            loadError = nil
-        } catch {
-            loadError = "The history could not be read: \(error.localizedDescription)"
+        guard !isBusy else { return }
+        var progress = LongOperationProgress()
+        progress.begin(title: LongOperationCopy.loadingHistory)
+        operation = progress
+        Task {
+            let outcome = await Task.detached(priority: .userInitiated) { () -> ([SessionHistoryEntry]?, String?) in
+                do {
+                    let store = try SessionHistoryStore(databaseURL: SessionHistoryWriter.databaseURL)
+                    return (try store.entries(), nil)
+                } catch {
+                    return (nil, "The history could not be read: \(error.localizedDescription)")
+                }
+            }.value
+            if let loaded = outcome.0 {
+                entries = loaded
+                loadError = nil
+            } else {
+                loadError = outcome.1
+            }
+            operation = nil
         }
     }
 
     func delete(_ entry: SessionHistoryEntry) {
-        do {
-            let store = try SessionHistoryStore(databaseURL: SessionHistoryWriter.databaseURL)
-            try store.delete(id: entry.id)
-        } catch {
-            loadError = "The session could not be deleted: \(error.localizedDescription)"
+        guard !isBusy else { return }
+        var progress = LongOperationProgress()
+        progress.begin(title: LongOperationCopy.deletingSession)
+        operation = progress
+        Task {
+            let outcome = await Task.detached(priority: .userInitiated) { () -> String? in
+                do {
+                    let store = try SessionHistoryStore(databaseURL: SessionHistoryWriter.databaseURL)
+                    try store.delete(id: entry.id)
+                    return nil
+                } catch {
+                    return "The session could not be deleted: \(error.localizedDescription)"
+                }
+            }.value
+            operation = nil
+            if let message = outcome {
+                loadError = message
+            }
+            load()
         }
-        load()
     }
 
     /// The bundle ids that have history, newest session first (the screen's
@@ -91,7 +125,12 @@ struct HistoryView: View {
     var body: some View {
         NavigationStack {
             Group {
-                if let error = model.loadError {
+                // L-618: the history load is a database read — the screen
+                // shows its indicator instead of flashing the empty state.
+                if model.isBusy {
+                    ProgressView(model.operation?.title ?? LongOperationCopy.loadingHistory)
+                        .frame(maxWidth: .infinity, maxHeight: .infinity)
+                } else if let error = model.loadError {
                     simpleState("History unavailable", systemImage: "externaldrive.badge.exclamationmark",
                                 detail: error)
                 } else if model.entries.isEmpty {
@@ -167,6 +206,8 @@ struct HistoryView: View {
                     } label: {
                         Label("Delete", systemImage: "trash")
                     }
+                    // L-618: disabled while an operation runs.
+                    .disabled(model.isBusy)
                     .accessibilityLabel("Delete the \(entry.songTitle) session from \(Self.rowDate(entry.createdAt))")
                 }
         }

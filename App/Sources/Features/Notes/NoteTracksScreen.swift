@@ -57,6 +57,9 @@ final class NoteTracksModel: ObservableObject {
     /// Set when a save failed (the corrections stay in memory and the user
     /// is told they were NOT saved).
     @Published private(set) var saveError: String?
+    /// L-618: the ONE progress state. Reading the stored corrections is a
+    /// disk operation — the screen shows its indicator while it runs.
+    @Published private(set) var operation: LongOperationProgress?
 
     private let rawTracks: [Part: NoteTrack]
     private var store: CorrectionStore?
@@ -154,10 +157,15 @@ final class NoteTracksModel: ObservableObject {
     private func load(bundleDirectory: URL) async {
         let store = CorrectionStore(bundleDirectory: bundleDirectory)
         self.store = store
+        // L-618: the corrections are read from disk — the screen shows the
+        // indicator until they are in.
+        var progress = LongOperationProgress()
+        progress.begin(title: LongOperationCopy.loadingCorrections)
+        operation = progress
         let result = await Task.detached(priority: .userInitiated) {
             store.loadResult()
         }.value
-
+        operation = nil
         switch result {
         case let .loaded(stored):
             // An EMPTY overlay is "no corrections" — it is dropped, so the
@@ -382,6 +390,11 @@ struct NoteTracksScreen: View {
     var body: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: Token.Spacing.s3) {
+                // L-618: the corrections are read from disk — the indicator
+                // shows while they load.
+                if let operation = model.operation {
+                    LongOperationProgressView(progress: operation)
+                }
                 correctionHeader
 
                 PianoRollView(

@@ -14,6 +14,11 @@ final class StorageModel: ObservableObject {
     @Published private(set) var totalBytes: Int64 = 0
     @Published private(set) var strayStagingCount: Int = 0
     @Published private(set) var isLoading = true
+    /// L-618: the ONE progress state — nil when nothing is running. The
+    /// delete-all and the clean-up are long operations (each one walks the
+    /// disk), so they run ON this state and the screen renders
+    /// `LongOperationProgressView` over it.
+    @Published private(set) var operation: LongOperationProgress?
     @Published var statusMessage: String?
 
     struct StorageRow: Identifiable {
@@ -25,8 +30,20 @@ final class StorageModel: ObservableObject {
 
     private var store: BundleStore?
 
+    /// True while an operation runs — the screen disables the buttons.
+    var isBusy: Bool { operation?.isRunning == true }
+
     func load() {
         isLoading = rows.isEmpty
+        // A load that runs WHILE another operation owns the indicator does
+        // not steal it (the delete's bar stays the one on screen) — and it
+        // never clears an indicator it did not start.
+        let ownsIndicator = !isBusy
+        if ownsIndicator {
+            var progress = LongOperationProgress()
+            progress.begin(title: LongOperationCopy.loadingStorage)
+            operation = progress
+        }
         Task {
             let result = await Task.detached(priority: .userInitiated) { () -> (BundleStore?, [StorageRow], Int64, Int) in
                 guard let store = try? BundleStore.makeDefault() else { return (nil, [], 0, 0) }
@@ -42,30 +59,75 @@ final class StorageModel: ObservableObject {
             totalBytes = result.2
             strayStagingCount = result.3
             isLoading = false
+            if ownsIndicator { operation = nil }
         }
     }
 
-    /// Deletes every imported bundle (demo catalog is untouched — tmp only).
+    /// Deletes every imported bundle (the imported songs only — the engine's
+    /// own files are untouched).
+    ///
+    /// L-618: this is a LONG operation (it walks every bundle on disk), so it
+    /// shows a DETERMINATE progress bar ("Deleted 3 of 12 songs…") and the
+    /// buttons stay disabled while it runs.
     func deleteAll() {
         guard let store else { return }
+        guard !isBusy else { return }
+        var progress = LongOperationProgress()
+        progress.begin(title: LongOperationCopy.deletingAllSongs, determinate: true)
+        operation = progress
+
         Task {
-            let outcome = await Task.detached(priority: .userInitiated) { () -> String? in
+            let outcome = await Task.detached(priority: .userInitiated) { () -> (String?, Int) in
                 do {
-                    for record in store.scan() {
+                    let records = store.scan()
+                    let total = records.count
+                    for (index, record) in records.enumerated() {
                         try store.delete(id: record.id)
+                        let done = index + 1
+                        await MainActor.run {
+                            self.reportDeleteProgress(done: done, total: total)
+                        }
                     }
-                    return nil
+                    return (nil, total)
                 } catch {
-                    return "Delete-all stopped at an error: \(error)"
+                    return ("Delete-all stopped at an error: \(error)", 0)
                 }
             }.value
-            statusMessage = outcome ?? "All imported songs deleted."
+            statusMessage = outcome.0 ?? deletedAllMessage(outcome.1)
+            operation = nil
             load()
         }
     }
 
+    /// The delete-all's per-bundle progress (the main actor owns the state).
+    private func reportDeleteProgress(done: Int, total: Int) {
+        guard var progress = operation else { return }
+        guard progress.isRunning else { return }
+        let fraction = total > 0 ? Double(done) / Double(total) : 1
+        progress.advance(to: fraction,
+                         detail: LongOperationCopy.deletedSongs(done, of: total))
+        operation = progress
+    }
+
+    /// The outcome line — the honest count (0 songs is not "all deleted").
+    private func deletedAllMessage(_ total: Int) -> String {
+        total == 0
+            ? "There were no imported songs to delete."
+            : "All \(total) imported song\(total == 1 ? "" : "s") deleted."
+    }
+
+    /// Removes the staging directories of interrupted imports.
+    ///
+    /// L-618: a long operation too (it walks the staging root) — it shows an
+    /// INDETERMINATE indicator, because the count of directories it will
+    /// find is only known once the walk is over.
     func clearStrayStaging() {
         guard let store else { return }
+        guard !isBusy else { return }
+        var progress = LongOperationProgress()
+        progress.begin(title: LongOperationCopy.cleaningUpInterrupts)
+        operation = progress
+
         Task {
             let removed = await Task.detached(priority: .userInitiated) {
                 store.clearStrayStagingDirectories()
@@ -73,6 +135,7 @@ final class StorageModel: ObservableObject {
             statusMessage = removed == 0
                 ? "No interrupted imports to clean up."
                 : "Removed \(removed) interrupted import\(removed == 1 ? "" : "s")."
+            operation = nil
             load()
         }
     }
@@ -97,7 +160,7 @@ struct StorageScreen: View {
                 } label: {
                     Label("Clean up interrupted imports", systemImage: "arrow.triangle.2.circlepath.trash")
                 }
-                .disabled(model.strayStagingCount == 0)
+                .disabled(model.strayStagingCount == 0 || model.isBusy)
                 .accessibilityHint(model.strayStagingCount == 0
                     ? "Nothing to clean up"
                     : "\(model.strayStagingCount) interrupted import(s) on disk")
@@ -107,9 +170,18 @@ struct StorageScreen: View {
                 } label: {
                     Label("Delete all imported songs", systemImage: "trash")
                 }
-                .disabled(model.rows.isEmpty)
+                .disabled(model.rows.isEmpty || model.isBusy)
             } footer: {
                 Text("Bundles are deletable cache — your original files in Files/ Music are never touched. Re-importing costs minutes, so nothing is evicted automatically (LRU policy copy: derived caches only).")
+            }
+
+            // L-618: EVERY long operation on this screen shows its progress
+            // (the load, the delete-all, the clean-up) and the buttons above
+            // stay disabled while one runs.
+            if let operation = model.operation {
+                Section {
+                    LongOperationProgressView(progress: operation)
+                }
             }
 
             if let message = model.statusMessage {
@@ -231,7 +303,11 @@ final class ModelsScreenModel: ObservableObject {
         var statusText: String
         var isCached: Bool
         var isBusy: Bool
-        var progress: Double
+        /// L-618: the fraction of a DOWNLOAD. **nil = indeterminate** — the
+        /// "use the file from Files" path cannot say how far along it is
+        /// (it reads and checksums the file), so it shows a spinner, never a
+        /// bar frozen at 0%.
+        var progress: Double?
     }
 
     @Published private(set) var downloadRows: [DownloadRow] = []
@@ -280,9 +356,14 @@ final class ModelsScreenModel: ObservableObject {
 
     /// The gate's fallback: the human placed the file in the app's Files
     /// container — adopt it, but ONLY after the checksum matches.
+    ///
+    /// L-618: this path cannot report a fraction (it reads and checksums the
+    /// file), so its indicator is INDETERMINATE — a spinner, not a bar
+    /// frozen at 0%.
     func adoptFromFiles(_ name: String) {
         guard let entry = entries.first(where: { $0.name == name }) else { return }
-        setBusy(name, busy: true, progress: 0)
+        setBusy(name, busy: true, progress: nil)
+        setStatusText(name, LongOperationCopy.readingModelFile)
         statusMessage = nil
         Task {
             let outcome = await service.adoptFromDocuments(entry: entry)
@@ -290,10 +371,16 @@ final class ModelsScreenModel: ObservableObject {
         }
     }
 
-    private func setBusy(_ name: String, busy: Bool, progress: Double) {
+    private func setBusy(_ name: String, busy: Bool, progress: Double?) {
         guard let index = downloadRows.firstIndex(where: { $0.id == name }) else { return }
         downloadRows[index].isBusy = busy
         downloadRows[index].progress = progress
+    }
+
+    /// The row's status line (what the row says while it works).
+    private func setStatusText(_ name: String, _ text: String) {
+        guard let index = downloadRows.firstIndex(where: { $0.id == name }) else { return }
+        downloadRows[index].statusText = text
     }
 
     private func setProgress(_ name: String, _ fraction: Double) {
@@ -303,7 +390,7 @@ final class ModelsScreenModel: ObservableObject {
     }
 
     private func finish(name: String, outcome: ModelDownloadService.Outcome) {
-        setBusy(name, busy: false, progress: 0)
+        setBusy(name, busy: false, progress: nil)
         guard let index = downloadRows.firstIndex(where: { $0.id == name }) else { return }
         switch outcome {
         case .alreadyCached:
@@ -382,10 +469,19 @@ struct ModelsScreen: View {
                                 .foregroundStyle(Color.pnTextSecondary)
                         }
                         if row.isBusy {
-                            ProgressView(value: row.progress)
-                                .progressViewStyle(.linear)
-                                .accessibilityLabel("Downloading \(row.name)")
-                                .accessibilityValue("\(Int(row.progress * 100)) percent")
+                            // L-618: a DOWNLOAD reports its fraction (a
+                            // determinate bar); the "file from Files" path
+                            // cannot, so it gets the honest SPINNER.
+                            if let fraction = row.progress {
+                                ProgressView(value: fraction)
+                                    .progressViewStyle(.linear)
+                                    .accessibilityLabel("Downloading \(row.name)")
+                                    .accessibilityValue("\(Int(fraction * 100)) percent")
+                            } else {
+                                ProgressView()
+                                    .accessibilityLabel("Working on \(row.name)")
+                                    .accessibilityValue("in progress")
+                            }
                         }
                         if !row.isCached {
                             HStack(spacing: Token.Spacing.s3) {

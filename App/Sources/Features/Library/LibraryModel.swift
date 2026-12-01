@@ -21,6 +21,12 @@ final class LibraryModel: ObservableObject {
     /// Set on store/scan/delete failures — rendered as an honest error banner
     /// with a retry, never a silent empty list.
     @Published private(set) var loadErrorMessage: String?
+    /// L-618: the ONE progress state. A delete walks the bundle's files, so
+    /// it shows an indicator (and the delete action is disabled while it
+    /// runs — a second tap cannot start a second delete).
+    @Published private(set) var operation: LongOperationProgress?
+    /// The bundle currently being deleted (its row shows the indicator).
+    @Published private(set) var deletingSongID: String?
 
     private var store: BundleStore?
 
@@ -77,10 +83,18 @@ final class LibraryModel: ObservableObject {
         ByteCountFormatter.string(fromByteCount: totalBytesOnDisk, countStyle: .file)
     }
 
-    /// Deletes a REAL imported bundle (demo rows are regenerated mocks and
-    /// have nothing on the bundle root to delete). Reloads disk truth after.
+    /// Deletes a REAL imported bundle. Reloads disk truth after.
+    ///
+    /// L-618: the delete walks the bundle's files, so it is a LONG
+    /// operation — it shows an indicator on the row while it runs, and the
+    /// delete action is disabled until it finishes.
     func delete(_ song: LibrarySong) {
         guard let store, let record = song.record else { return }
+        guard operation?.isRunning != true else { return }
+        var progress = LongOperationProgress()
+        progress.begin(title: LongOperationCopy.deletingSong(record.title))
+        operation = progress
+        deletingSongID = record.id
         Task {
             let outcome = await Task.detached(priority: .userInitiated) { () -> String? in
                 do {
@@ -90,6 +104,8 @@ final class LibraryModel: ObservableObject {
                     return "Could not delete “\(record.title)” (\(String(describing: error)))."
                 }
             }.value
+            operation = nil
+            deletingSongID = nil
             if let message = outcome {
                 loadErrorMessage = message
             } else {

@@ -16,7 +16,9 @@ struct LibraryView: View {
     var body: some View {
         Group {
             if model.isLoading {
-                ProgressView("Loading library…")
+                // L-618: the library load is a disk walk — it shows its
+                // indicator (the copy is the tested one).
+                ProgressView(LongOperationCopy.loadingLibrary)
                     .frame(maxWidth: .infinity, maxHeight: .infinity)
                     .background(Color.pnBackground)
             } else {
@@ -109,10 +111,19 @@ struct LibraryView: View {
                                 } label: {
                                     Label("Delete", systemImage: "trash")
                                 }
+                                // L-618: the delete action is disabled while a
+                                // delete runs — a second tap cannot start a
+                                // second one.
+                                .disabled(model.operation?.isRunning == true)
                                 .accessibilityLabel("Delete \(song.manifest.title)")
                             }
                         }
                         .accessibilityLabel(songRowLabel(song))
+                        // L-618: the row being deleted shows the indicator.
+                        if model.deletingSongID == song.record?.id,
+                           let operation = model.operation {
+                            LongOperationProgressView(progress: operation)
+                        }
                     }
                 }
             }
