@@ -1,4 +1,4 @@
-# HANDOFF — the human's 10-item issue list (Leto, 2026-12-01, SECOND REWRITE)
+# HANDOFF — the human's 10-item issue list (Leto, 2026-12-01, THIRD REWRITE)
 
 **You are Leto.** Continue the human's 10-item list in this chat. The human is
 moving to a NEW chat — start by reading this file, then `QUEUE.md`'s Leto
@@ -9,7 +9,7 @@ section + the LOG top, then `git log`.
 ## 0. THE STANDING RULES (UNCHANGED — they outrank this file)
 
 - **NO SUBAGENTS. NO DELEGATION TO SUB-CHATS.** Every read, every search,
-  every line of code is YOUR work, in YOUR tools. No `Agent` calls, no helper
+  every line of code is YOUR work, in your tools. No `Agent` calls, no helper
   sessions, no background explorers.
 - **Work ONLY in `/home/sagestation/code/pitchnotes-ios-main-wt`** (the `main`
   worktree, currently on branch `main`). **NEVER write into Paul's worktree**
@@ -21,9 +21,9 @@ section + the LOG top, then `git log`.
   JESS ARE DONE... SO DO EVERYTHING YOURSELF"), and then "Solve these issues
   yourself before we continue with m5". This IS the written authorization for
   the lane deviation: Paul/Jess's code is yours to edit for these ten items.
-  **IT IS NOW RECORDED AS `D-62` in DECISIONS.md** (the scope, the worktree
-  rule, and what does NOT move: CONTRACTS, the M5 lane rows, the Tier C rail,
-  the no-fabrication rail, the no-subagents rule).
+  **IT IS RECORDED AS `D-62` in DECISIONS.md** (the scope, the worktree rule,
+  and what does NOT move: CONTRACTS, the M5 lane rows, the Tier C rail, the
+  no-fabrication rail, the no-subagents rule).
 - **THE LOCAL DOCKER LOOP EXISTS AND WORKS** (this is NEW and it matters):
   there is no local Swift toolchain, BUT the `swift:6.1` IMAGE is on this
   machine, so the Linux EngineCore job runs locally:
@@ -32,10 +32,13 @@ section + the LOG top, then `git log`.
   docker run --rm -v "$PWD":/w -w /w/Engine swift:6.1 swift test --scratch-path /tmp/enginebuild
   ```
   (add `--filter <Suite>` to narrow). It caught a REAL compile error before
-  the last push. **The full `Tests/Logic` package needs GRDB, whose clone
-  keeps dying on network resets — for PitchLogic-only changes, build a
-  scratch package in /tmp with `.package(path: "/w/Engine")` and copy the
-  changed files in (that is how the 8 new settings tests were run locally).**
+  an earlier push. **The full `Tests/Logic` package needs GRDB, whose clone
+  keeps dying on network resets — re-confirmed AGAIN this session (`curl 56
+  Recv failure`) ⇒ the full PitchLogic suite stays CI-only.** For PitchLogic
+  changes that do NOT need GRDB, build a scratch package in /tmp with
+  `.package(path: "/w/Engine")` (or with NO dependency at all when the new
+  file only needs Foundation) and copy the changed files in — that is how the
+  17 L-618 progress tests were run locally (17/17 green).
 - **D-51 §5: no device number may ever be fabricated.** M2/M3/M4 are NOT
   device-verified. Every benchmark number is RUNNER/dev-box labelled.
 - **D-46 / D-53: the basic-pitch `nmp.onnx` weights are TIER C** (MAESTRO +
@@ -44,9 +47,11 @@ section + the LOG top, then `git log`.
   COMMERCIAL build must exclude or replace them (X-401 is the open file).
 - **Commit and push after every commit.** Docs-only pushes fire no CI
   (`paths-ignore: Docs/**`, `**/*.md`). **The QUEUE.md LOG is rebuilt
-  programmatically, never hand-spliced.** Fire-and-continue: never wait on CI;
-  check pending runs at natural checkpoints only. **One main push per gate
-  attempt.**
+  PROGRAMMATICALLY, never hand-spliced** — the script used this session is
+  `/tmp/queue_log.py` (it replaces the row by EXACT id and inserts the LOG
+  block under the LOG header, then verifies newest-first + no duplicate
+  lead-in). Fire-and-continue: never wait on CI; check pending runs at natural
+  checkpoints only. **One main push per gate attempt.**
 - The basic-pitch CODE stays Apache-2.0/MIT. No copyleft. No network at
   runtime beyond the one-time model download.
 
@@ -97,21 +102,26 @@ final answer to the human AND in `Docs/VERIFICATION-CHECKLIST.md`.
 | #2 instrument bypass | L-611 | **DONE — GREEN 9/9 (46645294953@f7e216f).** |
 | #3 thermal optional | L-612 | **DONE — GREEN 9/9 (46645294953@f7e216f).** |
 | #8 demo rows | L-617 | **DONE — GREEN 9/9 (46649136369@13b12f0).** |
-| #9 progress indicators | L-618 | **DOING — the root cause is READ (see §4).** |
+| #9 progress indicators | L-618 | **DONE — GREEN 9/9 (46662794213@a2b93aa).** |
 | #4 note-tracker pipeline | L-613 | TODO — root cause READ (see §4). |
 | #10 graded-session UI | L-619 | TODO — root cause READ (see §4). |
 | master verification list | — | **NOT DELIVERED YET — the human is waiting for it.** |
 
+**EIGHT of the ten are DONE and GREEN 9/9** (every one of them includes
+`build-ipa` ⇒ the IPA the human installs). The two that remain are #4 and
+#10, plus the checklist.
+
 **Commits on `main` (all pushed):**
+- `a2b93aa` progress: L-618 — every long operation shows a progress indicator
+- `9df553c` queue: L-618 → REVIEW (+ the LOG)
 - `13b12f0` library: L-617 — the demo rows are GONE
 - `f7e216f` import: L-611 + L-612 — the bypass + the optional regulator
-- `6a35ba4` decisions: D-62 + this handoff
+- `6a35ba4` decisions: D-62 + the handoff
 - `467a259` mixer: the RED was my own test's expectation (the code was right)
 - `1a29b54` queue: the board state for the human's 10-item list
 
 **RUN HISTORY (the reds were READ, not assumed):**
-- `46535096294@49d78af` — **GREEN 9/9** (the #1 fix; build-ipa green ⇒ the IPA
-  artifact the human installs)
+- `46535096294@49d78af` — **GREEN 9/9** (the #1 fix; build-ipa green)
 - `46539091767@8179ac6` — **RED on `logic-tests` only** (build-ipa GREEN):
   two of MY OWN new assertions failed and exposed a REAL flaw (setMuted /
   setSoloed silently cleared each other) ⇒ the fix at `433414c` is a
@@ -124,6 +134,7 @@ final answer to the human AND in `Docs/VERIFICATION-CHECKLIST.md`.
 - `46633261854@467a259` — **GREEN 9/9** (the mixer three).
 - `46645294953@f7e216f` — **GREEN 9/9** (the bypass + the regulator).
 - `46649136369@13b12f0` — **GREEN 9/9** (the demo-row removal).
+- `46662794213@a2b93aa` — **GREEN 9/9** (the progress indicators).
 
 ---
 
@@ -192,7 +203,7 @@ final answer to the human AND in `Docs/VERIFICATION-CHECKLIST.md`.
   and **NEW `Tests/Logic/Tests/PitchLogicTests/ImportSettingsTests.swift`**
   (8 tests).
 
-### #8 — the demo rows (DONE, code pushed)
+### #8 — the demo rows (DONE)
 
 - `App/Sources/Features/Library/LibraryCatalog.swift` — `makeCatalog()` and
   the mock generators are REMOVED (not merely unused).
@@ -204,25 +215,30 @@ final answer to the human AND in `Docs/VERIFICATION-CHECKLIST.md`.
   replaced by "This bundle could not be read…".
 - `LibrarySong.scenarioCaption` is GONE (the field and its two uses).
 
+### #9 — the progress indicators (DONE, green)
+
+- **NEW `Tests/Logic/Sources/PitchLogic/LongOperationProgress.swift`** — the
+  ONE state every long operation runs on, with FOUR guarantees enforced IN
+  LOGIC: (1) an operation CANNOT start twice; (2) the fraction NEVER goes
+  backwards (clamped 0...1); (3) an operation that cannot say how far along it
+  is is INDETERMINATE (`fraction == nil` ⇒ a SPINNER, never a bar frozen at
+  0%); (4) only a RUNNING operation changes. It also carries the COPY
+  (`LongOperationCopy`).
+- **NEW `App/Sources/Design/LongOperationProgressView.swift`** — the one
+  shared affordance (a determinate linear bar with its percentage, or the
+  honest spinner) with the title, the detail line and the accessibility
+  label/value.
+- Wired to: the storage LOAD + DELETE-ALL (determinate, "Deleted 3 of 12
+  songs…") + CLEAN-UP (indeterminate); the LIBRARY delete (the indicator sits
+  on the row; the swipe action is disabled while it runs); the HISTORY load
+  (moved off the main actor) + delete; the NOTE-TRACKS corrections read; and
+  the MODELS "use the file from Files" path (now indeterminate).
+- **NEW `Tests/Logic/Tests/PitchLogicTests/LongOperationProgressTests.swift`**
+  — 17 tests (run green locally in the Docker loop).
+
 ---
 
-## 4. THE FOUR REMAINING — ROOT CAUSES ALREADY READ (do not re-diagnose)
-
-### #9 (L-618) — the progress indicators — **START HERE**
-
-- `App/Sources/Features/Settings/SettingsScreens.swift` — `StorageModel`
-  has `isLoading`, but the **delete-all / clean-up only set a
-  `statusMessage`** ⇒ **no progress indicator for a long operation.**
-- `ModelsScreenModel` (same file) IS the precedent to copy: it has
-  `progress` + a linear `ProgressView` (see `setBusy` / `setProgress` /
-  `finish`).
-- The import flow already has the C-8 stage list + a linear bar
-  (`App/Sources/Features/Import/ImportView.swift`).
-- **THE RULE THE HUMAN STATED: everything that is not a toggle and takes
-  time shows a progress indicator — download, import, processing, delete,
-  cleanup, export, grading.** Walk the app for every long operation and
-  make sure each one has a determinate (or at least an indeterminate)
-  indicator + a disabled control while it runs.
+## 4. THE TWO REMAINING — ROOT CAUSES ALREADY READ (do not re-diagnose)
 
 ### #4 (L-613) — the note-tracker pipeline
 
@@ -242,19 +258,39 @@ final answer to the human AND in `Docs/VERIFICATION-CHECKLIST.md`.
   compiled into the app target; `SongBundleImportEngine.noteTrack(_:part:)`
   THROWS `unsupportedFormat("noteTrack lands in M3 (P-301/P-303)")`; and
   `ImportOrchestrator` writes NO `notes/<PART>.json` at all.
-- `project.yml` is **LET'S lane** — you own it. The vendored basicpitch
-  lives in `vendor/basicpitch/src/{basicpitch.hpp,midi_notes.cpp,
-  ort_inference.cpp}` and the app already links the ONE ORT
-  (D-39, exact 1.24.2).
+- **THE WIRING PRECEDENT IS READ (the DemucsShim pattern):**
+  - `Engine/Separation/module.modulemap` → `module DemucsShim { header
+    "DemucsShim.h" export * }`, and `project.yml` lists the bridge + the
+    vendored `.cpp` files under the app target's `sources:`, with
+    `HEADER_SEARCH_PATHS: $(SRCROOT)/Engine/Separation …` and
+    `SWIFT_INCLUDE_PATHS: $(SRCROOT)/Engine/Separation` so `import DemucsShim`
+    resolves.
+  - The basic-pitch equivalents: `Engine/Transcription/{BasicPitchBridge.h,
+    BasicPitchBridge.cpp, BasicPitchNotes.hpp}` +
+    `vendor/basicpitch/src/{basicpitch.hpp,midi_notes.cpp,ort_inference.cpp}`.
+    The vendor needs **Eigen** (`vendor/demucs.cpp/third_party/eigen` is
+    already on the header search path) and the **ORT C++ API**
+    (`<onnxruntime_cxx_api.h>` — the SPM ORT pod is already a dependency).
+  - So the app target needs: a NEW `Engine/Transcription/module.modulemap`, the
+    three Engine/Transcription + two vendor/basicpitch sources, the header
+    search paths (`Engine/Transcription`, `vendor/basicpitch/src`) and
+    `SWIFT_INCLUDE_PATHS` for the new module.
+- **THE SHAPE OF THE REAL PIPELINE (what "working" means):** separate → the
+  VOCALS stem → resample to 22.05 kHz mono → `pitchnotes_basicpitch_transcribe`
+  → `NoteTrackBuilder.build(part: .vocals, notes:)` → write
+  `notes/VOCALS.json` into the bundle + set the manifest's `notesFile` and
+  `meanNoteConfidence` (C-2.1). The TWO-STEM bundle (D-9) has ONE singable
+  part (VOCALS) plus INSTRUMENTAL — the per-VOICE parts (T1/T2/…) are the
+  M3 voice-assignment work (P-303) and must NOT be faked.
 - **HONESTY (read this before you wire it):** the weights are TIER C (D-46).
   Sideloading/study is EXPLICITLY ALLOWED; a commercial build must exclude
   or replace them (X-401). The in-app licenses screen must state the NC
   provenance and NEVER say "clean". If you wire it, the note-track step must
   be HONEST about the tier in the manifest/engineVersion and the UI.
-- If full wiring is too large for the remaining time, the ACCEPTABLE
-  outcome is a **honest, tested seam** (the bridge compiled into the app
-  target + a Swift wrapper + a unit-tested call path) plus a written
-  statement of exactly what is still missing — NOT a silent no-op.
+- If full wiring is too large for the remaining time, the ACCEPTABLE outcome
+  is a **honest, tested seam** (the bridge compiled into the app target + a
+  Swift wrapper + a unit-tested call path) plus a written statement of
+  exactly what is still missing — NOT a silent no-op.
 
 ### #10 (L-619) — the graded-session interface
 
@@ -289,16 +325,15 @@ and the OFFLINE/airplane-mode promise.
 ## 5. THE ORDER TO WORK IN
 
 1. **Nothing is in flight: every push so far is GREEN 9/9** (the latest,
-   46649136369@13b12f0, is the demo-row removal). Start #9 below.
-2. **#9 (L-618)** — the progress indicators. App-layer, quick, and it makes
-   the app honest for the human's next test. DOING — the root cause is read.
-3. **#4 (L-613)** — the note-tracker pipeline. The biggest. Do the honest
+   46662794213@a2b93aa, is the progress indicators). Start **#4 (L-613)**.
+2. **#4 (L-613)** — the note-tracker pipeline. The biggest. Do the honest
    seam + the wiring; state plainly what remains.
-4. **#10 (L-619)** — the session highway. The visible "Smule/Simply Sing" gap.
-5. **THE MASTER VERIFICATION LIST** — the human asked for it explicitly.
+3. **#10 (L-619)** — the session highway. The visible "Smule/Simply Sing"
+   gap.
+4. **THE MASTER VERIFICATION LIST** — the human asked for it explicitly.
    Deliver it in `Docs/VERIFICATION-CHECKLIST.md` AND in the final chat
    answer.
-6. **THE FINAL ANSWER** must also carry: the file ask (which formats, how to
+5. **THE FINAL ANSWER** must also carry: the file ask (which formats, how to
    get them onto the device — the app has `UIFileSharingEnabled` +
    `LSSupportsOpeningDocumentsInPlace`, so dropping a file into the app's
    Documents folder over USB/Finder works), the honest answer to "is that
@@ -309,15 +344,17 @@ and the OFFLINE/airplane-mode promise.
 ## 6. THE QUEUE PROTOCOL (unchanged, but the rows are already there)
 
 - `QUEUE.md` Leto section: **L-601 (DONE), L-611/L-612 (DONE), L-614/L-615/
-  L-616 (DONE), L-617 (DONE), L-618 (DOING), L-613 + L-619 (TODO).**
+  L-616 (DONE), L-617 (DONE), L-618 (DONE), L-613 + L-619 (TODO).**
   **L-602 is the pre-existing APP STORE MEMO row — DO NOT touch it.** The
-  ID gap is deliberate. (The previous session's DUPLICATE `L-614`/`L-616`
-  TODO rows have been deleted — each item has exactly ONE row now.)
+  ID gap is deliberate. Each item has exactly ONE row (the stale duplicates
+  were deleted in the previous session).
 - Claim ⇒ set `DOING` + a LOG line + commit `queue: claim <id>` + push
   (queue edits are their own tiny commits).
 - Finish ⇒ set `REVIEW`/`DONE` + the handoff note + LOG + commit + push.
 - **The LOG is append-only, newest at TOP, and is REBUILT PROGRAMMATICALLY
-  (never hand-spliced).**
+  (never hand-spliced)** — the script this session used is `/tmp/queue_log.py`
+  (it replaces the row by EXACT id — one row per task, no duplicates —
+  inserts the LOG block under the LOG header, and verifies newest-first).
 - **One main push per gate attempt** — for these hotfixes, one push per
   logical fix is correct (each push is its own CI attempt), but never push a
   known-red tree.
