@@ -16,12 +16,18 @@ import EngineCore
 // (`ImportOrchestrator.SeparationRun`) lives in the portable EngineCore, and
 // the app wires `DemucsEngine` into it (J-207/J-208's real-engine swap).
 //
-// The engine is deliberately honest about M2 scope: no note tracks (M3), no
-// live pitch (that is LivePitchEngine/P-104), no per-voice stems (M3).
+// The engine is deliberately honest about M2 scope: no live pitch (that is
+// LivePitchEngine/P-104), no per-voice stems (M3). The NOTE TRACKS are an
+// INJECTED seam (L-613): nil ⇒ the bundle carries no `notes/<PART>.json`
+// (the M2 shape); a conformer ⇒ each singable part's track is written into
+// the bundle before the manifest, and the manifest declares it (C-2.1).
 
 public final class SongBundleImportEngine: ProgressReportingEngine, BundleProducingEngine, @unchecked Sendable {
 
     private let separator: ImportOrchestrator.SeparationRun
+    /// L-613: the note-track seam (nil ⇒ no note tracks are written — the
+    /// M2 two-stem shape).
+    private let noteTrackProduction: ImportOrchestrator.NoteTrackProduction?
     private let emitter = ImportProgressEmitter()
     private let lock = NSLock()
     private var publishedBundleID: String?
@@ -63,9 +69,15 @@ public final class SongBundleImportEngine: ProgressReportingEngine, BundleProduc
     ///   - libraryRoot: the directory that holds the published bundles.
     ///   - separator: the chunked separation seam (the app injects
     ///     `DemucsEngine`'s implementation).
-    public init(libraryRoot: URL, separator: @escaping ImportOrchestrator.SeparationRun) {
+    ///   - noteTrackProduction: L-613's note-track seam (the app injects the
+    ///     basic-pitch bridge). nil ⇒ no `notes/<PART>.json` is written, which
+    ///     is the honest "this build/device cannot transcribe" shape.
+    public init(libraryRoot: URL,
+                separator: @escaping ImportOrchestrator.SeparationRun,
+                noteTrackProduction: ImportOrchestrator.NoteTrackProduction? = nil) {
         self.libraryRoot = libraryRoot
         self.separator = separator
+        self.noteTrackProduction = noteTrackProduction
         self.workDir = libraryRoot.appendingPathComponent(".work", isDirectory: true)
     }
 
@@ -116,7 +128,8 @@ public final class SongBundleImportEngine: ProgressReportingEngine, BundleProduc
             emitter: emitter,
             config: .init(title: title,
                           engineVersion: ImportPipeline.engineVersion,
-                          instrumentalPresence: InstrumentalPresenceHeuristic.presence))
+                          instrumentalPresence: InstrumentalPresenceHeuristic.presence,
+                          noteTrackProduction: noteTrackProduction))
 
         // C-9 rule 1: the id is published only after the bundle is complete
         // and visible at its final path.

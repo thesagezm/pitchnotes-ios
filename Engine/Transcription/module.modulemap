@@ -1,0 +1,4 @@
+module BasicPitchShim {
+    header "BasicPitchBridge.h"
+    export *
+}

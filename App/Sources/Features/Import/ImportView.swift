@@ -353,6 +353,13 @@ struct ImportFlowSheet: View {
                 .font(Token.Fonts.caption)
                 .foregroundStyle(Color.pnTextSecondary)
                 .multilineTextAlignment(.center)
+            // L-613: say whether the bundle carries reference notes — and
+            // say WHY when it does not (the basic-pitch weights were not on
+            // this device). Never a silent absence (D-12 honesty).
+            Text(model.lastImportNoteTracks.resultLine)
+                .font(Token.Fonts.caption)
+                .foregroundStyle(Color.pnTextSecondary)
+                .multilineTextAlignment(.center)
             // J-206: the import-pass numbers the M2 gate records (separation
             // RTF, peak footprint, thermal). Copyable so the demo script can
             // paste them into the QUEUE LOG verbatim.

@@ -1,5 +1,21 @@
 #include <Eigen/Dense>
+// PITCHNOTES PATCH (L-613, Leto's lane per D-39 §7): resolve the ONE ONNX
+// Runtime C++ API (D-39 — the SPM mirror's pod archive, tag 1.24.2) in both
+// build worlds, without a build-time include shim:
+//   · the APP TARGET links the pod as a framework, so the header is reachable
+//     as <onnxruntime/onnxruntime_cxx_api.h> through the framework search
+//     path (project.yml's HEADER_SEARCH_PATHS);
+//   · the SPIKE (Tests/Spikes/basicpitch_real.py) passes the pod's flat
+//     Headers/ directory with -I, so the flat spelling resolves there.
+// Neither path may become a silent #include miss: the #error is deliberate,
+// a missing header is a LOUD failure, never an implicit fallback.
+#if __has_include(<onnxruntime/onnxruntime_cxx_api.h>)
+#include <onnxruntime/onnxruntime_cxx_api.h>
+#elif __has_include(<onnxruntime_cxx_api.h>)
 #include <onnxruntime_cxx_api.h>
+#else
+#error "ONNX Runtime C++ headers (onnxruntime_cxx_api.h) are not on the include path"
+#endif
 #include <unsupported/Eigen/CXX11/Tensor>
 
 // this is the nmp model baked into a header file

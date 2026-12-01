@@ -81,6 +81,12 @@ final class ImportModel: ObservableObject {
     /// can say what actually happened ("Imported as-is — no separation was
     /// run") instead of leaving the human to guess (D-12 honesty).
     @Published private(set) var lastImportInstrumentRemoval: InstrumentRemovalMode = .remove
+    /// L-613: what the LAST import produced for the NOTE TRACKS — the parts
+    /// that carry `notes/<PART>.json`, or the honest reason there are none
+    /// (the basic-pitch weights were not on this device). The done screen
+    /// says it; it never shows a note-track badge for a bundle that has
+    /// none (D-12 honesty).
+    @Published private(set) var lastImportNoteTracks: ImportNoteTracks = .modelNotInstalled
 
     // FLAC has no static UTType member (UniformTypeIdentifiers ships
     // .mp3/.wav/.mpeg4Audio/.aiff); the system-declared UTI is org.xiph.flac,
@@ -139,8 +145,14 @@ final class ImportModel: ObservableObject {
     /// The factory for THIS import — resolved now, not at launch.
     private func resolveEngineFactory() -> ImportEngineFactory {
         if let injectedEngineFactory { return injectedEngineFactory }
+        // L-613: the note-track weights are resolved AT IMPORT TIME too —
+        // they can arrive after the app started (Settings → Models). A
+        // missing basic-pitch model does NOT block the import (the bundle
+        // simply carries no note tracks, and the result line says exactly
+        // that — never a fabricated track).
         return ImportEngineResolver.factory(
-            modelURL: ModelCache.verifiedModelURL(named: "htdemucs"))
+            modelURL: ModelCache.verifiedModelURL(named: "htdemucs"),
+            noteTrackModelURL: ModelCache.verifiedModelURL(named: "basic-pitch"))
     }
 
     // MARK: - The two optional import choices (L-611 + L-612)
@@ -373,6 +385,11 @@ final class ImportModel: ObservableObject {
 
                 self.tracker.finish(detail: "done")
                 self.progress = self.tracker.snapshot
+                // L-613: the note-track outcome, from the DISK TRUTH (the
+                // manifest's declarations) — the same way the stems are read.
+                self.lastImportNoteTracks = ImportNoteTracks.outcome(
+                    parts: published.noteTrackParts,
+                    modelInstalled: ModelCache.verifiedModelURL(named: "basic-pitch") != nil)
                 self.phase = .completed(title: title)
                 self.refreshRecentRecords()
                 self.stopSecurityScope()

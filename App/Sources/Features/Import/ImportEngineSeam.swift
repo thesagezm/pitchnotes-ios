@@ -68,6 +68,11 @@ struct PublishedImport: Sendable {
     /// empty when the engine reports its bundle id explicitly — the id is
     /// then preferred and the derivation is never needed.
     let stems: [Part: URL]
+    /// L-613: the parts this bundle carries a NOTE TRACK for (the manifest's
+    /// `notesFile` declarations). EMPTY means the bundle has no reference
+    /// notes — the honest "this import produced no note tracks" (the weights
+    /// were not on the device), never a claim that notes exist.
+    let noteTrackParts: [Part]
 }
 
 /// The engine plus the way to run an import through it.
@@ -122,7 +127,8 @@ struct MockImportEngineFactory: ImportEngineFactory {
                 return PublishedImport(
                     bundleID: engine.importedBundleID,
                     duration_s: audio.duration_s,
-                    stems: stems)
+                    stems: stems,
+                    noteTrackParts: [])
             })
     }
 }
@@ -170,6 +176,12 @@ enum ImportEngineResolver {
 
     /// - Parameter modelURL: the VERIFIED htdemucs ggml path (J-207's cache),
     ///   nil when the weights are not on the device yet.
+    /// - Parameter noteTrackModelURL: the VERIFIED basic-pitch `nmp.onnx`
+    ///   path (L-613), nil when those weights are not on the device. nil ⇒
+    ///   the import runs WITHOUT note tracks and the app says so — the
+    ///   import itself still succeeds (a missing OPTIONAL model must not
+    ///   block an import that does not need it, exactly like L-611's
+    ///   bypass). The weights are TIER C (D-46): study/sideload only.
     ///
     /// **Call this AT IMPORT TIME, not once at launch** (J-208, session 6): the
     /// weights can arrive after the app started — that IS the demo flow
@@ -182,7 +194,7 @@ enum ImportEngineResolver {
     /// The decision itself is the pure, tested truth table in PitchLogic
     /// (`ImportEngineAvailability.resolve`) — this function only maps its four
     /// states onto factories.
-    static func factory(modelURL: URL?) -> ImportEngineFactory {
+    static func factory(modelURL: URL?, noteTrackModelURL: URL? = nil) -> ImportEngineFactory {
         let availability = ImportEngineAvailability.resolve(
             compiledIn: RealEngineBuild.isCompiledIn,
             modelURL: modelURL)
@@ -191,7 +203,8 @@ enum ImportEngineResolver {
             #if canImport(ImportKit) && canImport(DemucsShim) && SEPARATION_IMPORT_ENGINE
             // The real engine reports a missing model itself, with an
             // actionable message ("download it in Settings → Models").
-            return RealImportEngineFactory(modelURL: modelURL)
+            return RealImportEngineFactory(modelURL: modelURL,
+                                           noteTrackModelURL: noteTrackModelURL)
             #else
             // Unreachable: `realReady`/`realModelMissing` require the engine
             // to be compiled in. Kept total so no future edit can fall

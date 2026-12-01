@@ -70,12 +70,27 @@ import ImportKit
 struct RealImportEngineFactory: ImportEngineFactory {
 
     let modelURL: URL?
+    /// L-613: the VERIFIED basic-pitch weights path, or nil when they are not
+    /// on this device. nil ⇒ the import runs without note tracks and the
+    /// result line says exactly that (never a fabricated track).
+    let noteTrackModelURL: URL?
 
-    init(modelURL: URL?) {
+    init(modelURL: URL?, noteTrackModelURL: URL? = nil) {
         self.modelURL = modelURL
+        self.noteTrackModelURL = noteTrackModelURL
     }
 
     func makeEngine(bundleRoot: URL, options: ImportOptions) throws -> ImportEngineHandle {
+        // L-613: the note-track seam. The model path is the app's business
+        // (the weights live in the app's model cache, sha-verified); the
+        // ENGINE never touches the network (AGENTS §0).
+        //
+        // The weights are TIER C (D-46/D-53): `nmp.onnx` was trained on NC
+        // datasets, so it may ship in a study/sideloaded build and NEVER in a
+        // commercial one (X-401). The CODE is Apache-2.0/MIT and unaffected.
+        let noteTrackProduction = BasicPitchTranscriber.noteTrackProduction(
+            modelPath: noteTrackModelURL?.path)
+
         // THE BYPASS (L-611): no separation runs, so NO MODEL IS NEEDED. The
         // 84 MB htdemucs weights are only required when the accompaniment is
         // actually removed — a bypass import of an a cappella song works on a
@@ -86,7 +101,8 @@ struct RealImportEngineFactory: ImportEngineFactory {
         // error can never block an import that does not need a model.
         if options.instrumentRemoval == .bypass {
             let engine = SongBundleImportEngine(libraryRoot: bundleRoot,
-                                                 separator: SourceOnlySeparator.separationRun)
+                                                 separator: SourceOnlySeparator.separationRun,
+                                                 noteTrackProduction: noteTrackProduction)
             return ImportEngineHandle(
                 engine: engine,
                 kind: .real,
@@ -95,7 +111,8 @@ struct RealImportEngineFactory: ImportEngineFactory {
                     return PublishedImport(
                         bundleID: outcome.bundleID,
                         duration_s: outcome.manifest.duration_s,
-                        stems: Self.publishedStems(in: outcome))
+                        stems: Self.publishedStems(in: outcome),
+                        noteTrackParts: Self.noteTrackParts(in: outcome))
                 })
         }
 
@@ -126,7 +143,8 @@ struct RealImportEngineFactory: ImportEngineFactory {
             modelPath: modelURL,
             paceDelays: ThermalPacing.delays(for: options.thermalRegulator))
         let engine = SongBundleImportEngine(libraryRoot: bundleRoot,
-                                             separator: demucs.separationRun())
+                                             separator: demucs.separationRun(),
+                                             noteTrackProduction: noteTrackProduction)
         return ImportEngineHandle(
             engine: engine,
             kind: .real,
@@ -145,7 +163,8 @@ struct RealImportEngineFactory: ImportEngineFactory {
                 return PublishedImport(
                     bundleID: outcome.bundleID,
                     duration_s: outcome.manifest.duration_s,
-                    stems: Self.publishedStems(in: outcome))
+                    stems: Self.publishedStems(in: outcome),
+                    noteTrackParts: Self.noteTrackParts(in: outcome))
             })
     }
 
@@ -161,6 +180,15 @@ struct RealImportEngineFactory: ImportEngineFactory {
             stems[part.part] = outcome.bundleURL.appendingPathComponent(part.stemFile)
         }
         return stems
+    }
+
+    /// L-613: the parts this bundle carries a note track for — read off the
+    /// manifest's `notesFile` declarations (the disk truth), never assumed.
+    private static func noteTrackParts(in outcome: ImportOutcome) -> [Part] {
+        outcome.manifest.parts
+            .filter { $0.notesFile != nil }
+            .map(\.part)
+            .sorted { $0.sortOrder < $1.sortOrder }
     }
 }
 

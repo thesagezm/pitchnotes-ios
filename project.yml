@@ -108,6 +108,22 @@ targets:
       # absent, is REMOVED in the same commit — it is now a permanent no-op).
       - path: Engine/Separation/DemucsEngine.swift
       - path: Engine/Separation/DemucsShim.cpp
+      # L-613 (the human's "#4 — ensure the note-tracker pipeline works"):
+      # the basic-pitch C ABI bridge + the Swift seam that calls it + the
+      # vendored basicpitch.cpp sources. The DemucsShim PRECEDENT exactly:
+      # the bridge's module map (Engine/Transcription/module.modulemap) makes
+      # `import BasicPitchShim` resolve, the header search paths below make
+      # the vendored C++ compile, and the app target links the ONE ONNX
+      # Runtime (D-39 — the same SPM pod the SwiftF0 path uses).
+      #
+      # The WEIGHTS are TIER C (D-46/D-53): `nmp.onnx` was trained on NC
+      # datasets, so it is study/sideload-only for commercial distribution
+      # and NO sign-off promotes it (X-401). The CODE stays Apache-2.0/MIT
+      # and the weights are never in git.
+      - path: Engine/Transcription/BasicPitchBridge.cpp
+      - path: Engine/Transcription/BasicPitchTranscriber.swift
+      - path: vendor/basicpitch/src/midi_notes.cpp
+      - path: vendor/basicpitch/src/ort_inference.cpp
       - path: vendor/demucs.cpp/src/crosstransformer.cpp
       - path: vendor/demucs.cpp/src/dsp.cpp
       - path: vendor/demucs.cpp/src/encdec.cpp
@@ -247,12 +263,36 @@ targets:
         # SWIFT_INCLUDE_PATHS resolves `import DemucsShim` via
         # Engine/Separation/module.modulemap (the bridge is on main since the
         # M2 gate merge #11 @9909415).
+        #
+        # L-613 adds the basic-pitch half, by the SAME pattern:
+        #   · Engine/Transcription          — the bridge's own header + the
+        #     module map that makes `import BasicPitchShim` resolve;
+        #   · vendor/basicpitch/src         — the vendored basicpitch.cpp
+        #     headers (basicpitch.hpp);
+        #   · vendor/demucs.cpp/third_party/eigen — the ALREADY-VENDORED Eigen
+        #     (D-39 §5: NO second Eigen; the Tensor module the vendored
+        #     basicpitch needs lives here);
+        #   · $(BUILT_PRODUCTS_DIR)/onnxruntime.framework/Headers — the ONE
+        #     ONNX Runtime's C++ API headers (D-39 — the same SPM pod the
+        #     SwiftF0 path uses; the pod's iOS slice is a STATIC archive, so
+        #     this adds NO @rpath surface and the build-ipa verify step still
+        #     passes). The vendored file resolves the header through
+        #     __has_include, so the app build and the basicpitch-spike (which
+        #     passes the pod's flat Headers/ with -I) both compile.
         CLANG_CXX_LANGUAGE_STANDARD: gnu++17
         HEADER_SEARCH_PATHS:
           - "$(SRCROOT)/Engine/Separation"
+          - "$(SRCROOT)/Engine/Transcription"
           - "$(SRCROOT)/vendor/demucs.cpp/src"
+          - "$(SRCROOT)/vendor/basicpitch/src"
           - "$(SRCROOT)/vendor/demucs.cpp/third_party/eigen"
-        SWIFT_INCLUDE_PATHS: "$(SRCROOT)/Engine/Separation"
+          - "$(BUILT_PRODUCTS_DIR)/onnxruntime.framework/Headers"
+        SWIFT_INCLUDE_PATHS: "$(SRCROOT)/Engine/Separation $(SRCROOT)/Engine/Transcription"
+        # The ONNX Runtime pod is linked as a framework; this makes the
+        # framework-style include (<onnxruntime/onnxruntime_cxx_api.h>)
+        # resolve too, so the vendored file compiles whichever spelling the
+        # toolchain offers first.
+        FRAMEWORK_SEARCH_PATHS: "$(inherited) $(BUILT_PRODUCTS_DIR)"
         # M2 GATE STEP 5(c) (D-36 §7) — the compilation condition that OPENS
         # Jess's real-engine binding, and nothing else. The binding is guarded
         # by `#if canImport(ImportKit) && canImport(DemucsShim) &&

@@ -4,7 +4,7 @@ import Foundation
 //
 //   decoding   → ImportPipeline (source hash + decode/normalize + tuning estimate)
 //   separating → the chunked separation engine (P-202 driver inside DemucsEngine)
-//   assembling → stem encode (ALAC) + song.json + atomic publish
+//   assembling → stem encode (ALAC) + NOTE TRACKS (L-613) + song.json + publish
 //
 // ALL-OR-NOTHING: any failure, cancellation or throw removes the bundle
 // staging directory, the staged mix and the separator's scratch stems — a
@@ -85,6 +85,26 @@ public enum ImportOrchestrator {
     /// replaces the default with the measured near-silent heuristic.
     public typealias InstrumentalPresence = @Sendable (URL?) throws -> Bool
 
+    /// L-613 · The NOTE-TRACK seam: produce `part`'s contract NoteTrack from
+    /// the SEPARATOR's staged stem (the PCM WAV, song-aligned), or nil when
+    /// this part carries no note track.
+    ///
+    /// Returning nil is the HONEST "skip" (the two-stem bundle's INSTRUMENTAL
+    /// is not a singable part; the basic-pitch weights absent from this
+    /// device is the other). THROWING is the honest "this import cannot
+    /// produce the track it promised" — a corrupt model, an unreadable stem —
+    /// and it fails the whole import, exactly as a separation failure does
+    /// (C-2.2 is all-or-nothing; a published bundle must never claim a
+    /// `notesFile` it does not contain).
+    ///
+    /// The conformer lives in the APP target (the vendored basic-pitch C++
+    /// bridge + the SPM ORT 1.24.2 pod are Apple-only — D-39). EngineCore
+    /// stays dependency-free, so the whole orchestration is Linux-testable
+    /// with a fake conformer. It is ASYNC (the C-8 precedent: the seam may
+    /// block for minutes on model load + inference, and it must not run on
+    /// the caller's cooperative thread).
+    public typealias NoteTrackProduction = @Sendable (Part, URL) async throws -> NoteTrack?
+
     public struct Config: Sendable {
         public var title: String
         /// nil ⇒ estimate from the staged mix (D-22, P-207); a value ⇒
@@ -93,17 +113,23 @@ public enum ImportOrchestrator {
         public var engineVersion: String
         public var hasher: SourceHashing?
         public var instrumentalPresence: InstrumentalPresence
+        /// L-613: the note-track conformer. nil ⇒ NO note tracks are written
+        /// (the M2 two-stem shape the app shipped before this seam, and what
+        /// a conformerless test uses).
+        public var noteTrackProduction: NoteTrackProduction?
 
         public init(title: String = "",
                     tuningCents: Int? = nil,
                     engineVersion: String = ImportPipeline.engineVersion,
                     hasher: SourceHashing? = nil,
-                    instrumentalPresence: @escaping InstrumentalPresence = { _ in true }) {
+                    instrumentalPresence: @escaping InstrumentalPresence = { _ in true },
+                    noteTrackProduction: NoteTrackProduction? = nil) {
             self.title = title
             self.tuningCents = tuningCents
             self.engineVersion = engineVersion
             self.hasher = hasher
             self.instrumentalPresence = instrumentalPresence
+            self.noteTrackProduction = noteTrackProduction
         }
     }
 
@@ -221,6 +247,56 @@ public enum ImportOrchestrator {
                 partInfos.removeAll { $0.part == .instrumental }
             }
 
+            // MARK: 3b · the note tracks (L-613)
+            //
+            // Runs INSIDE the C-8 assembling band (0.90 … 1.0): the fraction
+            // advances monotonically from 0.90 to 0.96 across the parts and
+            // the detail line names the part being read, so a 3-minute
+            // transcription shows a MOVING bar with an honest line instead of
+            // a frozen one (the human's #9 rule, inside the contract's own
+            // banding — no new band is invented).
+            //
+            // Order: deterministic (C-1 sortOrder) so two runs of the same
+            // import produce byte-identical bundles.
+            var noteTracks: [Part: NoteTrack] = [:]
+            if let production = config.noteTrackProduction {
+                // Only the parts that CARRY reference notes are asked for
+                // (the accompaniment and the vocal percussion do not — see
+                // `NoteTrackAssembly.carriesReferenceNotes`). The progress
+                // line must never name a part that is not being read.
+                let transcribable = partInfos
+                    .filter { NoteTrackAssembly.carriesReferenceNotes($0.part) }
+                    .sorted { $0.part.sortOrder < $1.part.sortOrder }
+                for (index, info) in transcribable.enumerated() {
+                    try Task.checkCancellation()
+                    // The staged stem, song-aligned (the separation never
+                    // shifts the timeline) — cancelled/failed imports remove
+                    // the staging directory, so no partial note file ever
+                    // survives (C-2.2).
+                    guard let stemURL = out.stems[info.part] else { continue }
+                    global.emit(ImportProgress(
+                        stage: .assembling,
+                        fraction: 0.90 + 0.06 * Double(index) / Double(max(transcribable.count, 1)),
+                        detail: "reading the notes for \(info.part.rawValue)"))
+                    if let track = try await production(info.part, stemURL) {
+                        let relative = NoteTrackAssembly.relativePath(for: info.part)
+                        let notesURL = stage.stagingURL.appendingPathComponent(relative)
+                        try fm.createDirectory(
+                            at: notesURL.deletingLastPathComponent(),
+                            withIntermediateDirectories: true)
+                        let trackJSON = JSONEncoder()
+                        trackJSON.outputFormatting = [.sortedKeys, .prettyPrinted]
+                        try trackJSON.encode(track).write(to: notesURL)
+                        noteTracks[info.part] = track
+                        if let at = partInfos.firstIndex(where: { $0.part == info.part }) {
+                            partInfos[at].notesFile = relative
+                            partInfos[at].noteConfidence =
+                                NoteTrackAssembly.perPartConfidence(track)
+                        }
+                    }
+                }
+            }
+
             let manifest = SongManifest(
                 contractVersion: SongManifest.currentContractVersion,
                 engineVersion: config.engineVersion,
@@ -233,7 +309,9 @@ public enum ImportOrchestrator {
                 tuning_cents: decoded.manifest.tuning_cents,
                 hasInstrumental: hasInstrumental,
                 parts: partInfos,
-                confidenceSummary: ConfidenceSummary(meanNoteConfidence: 0.0))
+                confidenceSummary: ConfidenceSummary(
+                    meanNoteConfidence: NoteTrackAssembly.meanConfidence(
+                        tracks: noteTracks, over: partInfos.map(\.part))))
 
             // The completion marker is written LAST (C-2.2 consumer rule: a
             // bundle is complete IFF it contains a parseable song.json).
