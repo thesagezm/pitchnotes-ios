@@ -180,9 +180,13 @@ final class MixerModelTests: XCTestCase {
     /// opened with the accompaniment forward and the voice 12 dB back.
     func testPreferredFocusTargetPrefersTheVoice() {
         XCTAssertEqual(MixerModel.preferredFocusTarget([.instrumental, .vocals]), .vocals)
-        XCTAssertEqual(MixerModel.preferredFocusTarget([.bass, .t1]), .bass,
-                       "a singable voice part wins, in CONTRACT order (bass < t1)")
-        XCTAssertEqual(MixerModel.preferredFocusTarget([.t1, .bass]), .bass,
+        // C-1's NUMERIC sortOrder is the DISPLAY order (soprano first … t1 = 2
+        // … bass = 6 … instrumental last). The prose "bass < baritone < … <
+        // T1" is VOICE RANK = DESCENDING sortOrder (D-18.4) — a different
+        // ordering, and NOT the one a display/focus default follows.
+        XCTAssertEqual(MixerModel.preferredFocusTarget([.bass, .t1]), .t1,
+                       "a singable voice part wins, in C-1 DISPLAY order (t1 = 2 < bass = 6)")
+        XCTAssertEqual(MixerModel.preferredFocusTarget([.t1, .bass]), .t1,
                        "the result does not depend on the array order")
         XCTAssertEqual(MixerModel.preferredFocusTarget([.instrumental]), .instrumental,
                        "with nothing else, the first lane")
