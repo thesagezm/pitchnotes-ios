@@ -1,8 +1,8 @@
-# HANDOFF — the human's 10-item issue list (Leto, 2026-12-01)
+# HANDOFF — the human's 10-item issue list (Leto, 2026-12-01, SECOND REWRITE)
 
-**You are Leto.** Continue the human's 10-item list in this chat. The human said
-he will continue in a NEW chat — start by reading this file, then `QUEUE.md`'s
-Leto section + the LOG top, then `git log`.
+**You are Leto.** Continue the human's 10-item list in this chat. The human is
+moving to a NEW chat — start by reading this file, then `QUEUE.md`'s Leto
+section + the LOG top, then `git log`.
 
 ---
 
@@ -21,12 +21,21 @@ Leto section + the LOG top, then `git log`.
   JESS ARE DONE... SO DO EVERYTHING YOURSELF"), and then "Solve these issues
   yourself before we continue with m5". This IS the written authorization for
   the lane deviation: Paul/Jess's code is yours to edit for these ten items.
-  Record it in DECISIONS.md when you next touch it (D-62 is the free number —
-  D-59/D-60/D-61 are taken).
-- **NO LOCAL SWIFT TOOLCHAIN** (`command -v swift` → nothing). EVERY Swift
-  change is validated by GitHub CI on the macOS runners. There is no fast
-  local loop ⇒ **every change must be correct on the first push**, and a red
-  run costs ~7–25 minutes.
+  **IT IS NOW RECORDED AS `D-62` in DECISIONS.md** (the scope, the worktree
+  rule, and what does NOT move: CONTRACTS, the M5 lane rows, the Tier C rail,
+  the no-fabrication rail, the no-subagents rule).
+- **THE LOCAL DOCKER LOOP EXISTS AND WORKS** (this is NEW and it matters):
+  there is no local Swift toolchain, BUT the `swift:6.1` IMAGE is on this
+  machine, so the Linux EngineCore job runs locally:
+  ```
+  cd /home/sagestation/code/pitchnotes-ios-main-wt
+  docker run --rm -v "$PWD":/w -w /w/Engine swift:6.1 swift test --scratch-path /tmp/enginebuild
+  ```
+  (add `--filter <Suite>` to narrow). It caught a REAL compile error before
+  the last push. **The full `Tests/Logic` package needs GRDB, whose clone
+  keeps dying on network resets — for PitchLogic-only changes, build a
+  scratch package in /tmp with `.package(path: "/w/Engine")` and copy the
+  changed files in (that is how the 8 new settings tests were run locally).**
 - **D-51 §5: no device number may ever be fabricated.** M2/M3/M4 are NOT
   device-verified. Every benchmark number is RUNNER/dev-box labelled.
 - **D-46 / D-53: the basic-pitch `nmp.onnx` weights are TIER C** (MAESTRO +
@@ -81,35 +90,40 @@ final answer to the human AND in `Docs/VERIFICATION-CHECKLIST.md`.
 
 | Item | Row | State |
 |---|---|---|
-| #1 false "storage full" | L-601 | **DONE — GREEN 9/9 (run 46535096294@49d78af). The human can install and test this NOW.** |
-| #5 mixer seeker | L-614 | in, fix run **46595842653@433414c** in flight |
-| #6 mixer S/M | L-615 | in, fix run **46595842653@433414c** in flight |
-| #7 mixer default dB | L-616 | in, fix run **46595842653@433414c** in flight |
-| #2 instrument bypass | L-611 | TODO — root cause READ (below) |
-| #3 thermal optional | L-612 | TODO — root cause READ (below) |
-| #4 note-tracker pipeline | L-613 | TODO — root cause READ (below) |
-| #8 demo rows | L-617 | TODO — root cause READ (below) |
-| #9 progress indicators | L-618 | TODO — root cause READ (below) |
-| #10 graded-session UI | L-619 | TODO — root cause READ (below) |
-| master verification list | — | **NOT DELIVERED YET — the human is waiting for it** |
+| #1 false "storage full" | L-601 | **DONE — GREEN 9/9 (46535096294@49d78af). Installable NOW.** |
+| #5 mixer seeker | L-614 | **DONE — GREEN 9/9 (46633261854@467a259).** |
+| #6 mixer S/M | L-615 | **DONE — GREEN 9/9 (46633261854@467a259).** |
+| #7 mixer default dB | L-616 | **DONE — GREEN 9/9 (46633261854@467a259).** |
+| #2 instrument bypass | L-611 | **DONE — GREEN 9/9 (46645294953@f7e216f).** |
+| #3 thermal optional | L-612 | **DONE — GREEN 9/9 (46645294953@f7e216f).** |
+| #8 demo rows | L-617 | **REVIEW — code pushed @13b12f0, run 46649136369 (check it first).** |
+| #9 progress indicators | L-618 | **DOING — the root cause is READ (see §4).** |
+| #4 note-tracker pipeline | L-613 | TODO — root cause READ (see §4). |
+| #10 graded-session UI | L-619 | TODO — root cause READ (see §4). |
+| master verification list | — | **NOT DELIVERED YET — the human is waiting for it.** |
 
 **Commits on `main` (all pushed):**
+- `13b12f0` library: L-617 — the demo rows are GONE
+- `f7e216f` import: L-611 + L-612 — the bypass + the optional regulator
+- `6a35ba4` decisions: D-62 + this handoff
+- `467a259` mixer: the RED was my own test's expectation (the code was right)
 - `1a29b54` queue: the board state for the human's 10-item list
-- `433414c` mixer: L-615 FIX — M and S are INDEPENDENT
-- `8179ac6` mixer: L-614/L-615/L-616 — the seeker tracks the AUDIO, the S/M
-  buttons do what they say, the default dB is honest
-- `49d78af` import: L-601 — the FALSE 'storage full' is fixed
 
 **RUN HISTORY (the reds were READ, not assumed):**
-- `46535096294@49d78af` — **GREEN 9/9** (the #1 fix; build-ipa green ⇒ the
-  IPA artifact the human installs)
-- `46539091767@8179ac6` — **RED on `logic-tests` only** (build-ipa was
-  GREEN). Two of my OWN new assertions failed. They exposed a REAL flaw
-  (setMuted/setSoloed silently cleared each other) ⇒ the fix at `433414c` is
-  a behaviour change, not a test edit.
-- `46595842653@433414c` — the fix run; **CHECK IT FIRST** (it may still be
-  in progress; the queue-only push `1a29b54` also triggered a docs-ignored
-  run).
+- `46535096294@49d78af` — **GREEN 9/9** (the #1 fix; build-ipa green ⇒ the IPA
+  artifact the human installs)
+- `46539091767@8179ac6` — **RED on `logic-tests` only** (build-ipa GREEN):
+  two of MY OWN new assertions failed and exposed a REAL flaw (setMuted /
+  setSoloed silently cleared each other) ⇒ the fix at `433414c` is a
+  behaviour change, not a test edit.
+- `46595842653@433414c` — **RED again, on the SAME test**: my assertion
+  encoded the VOICE-RANK prose ("bass < t1") while the contract's NUMERIC
+  `sortOrder` is the DISPLAY order (t1 = 2 < bass = 6; C-1 + D-18.4 say
+  `Part.bass < Part.t1` is FALSE). **The implementation was right; the TEST
+  was wrong.** Fixed at `467a259`.
+- `46633261854@467a259` — **GREEN 9/9** (the mixer three).
+- `46645294953@f7e216f` — **GREEN 9/9** (the bypass + the regulator).
+- `46649136369@13b12f0` — the demo-row removal; **CHECK IT FIRST**.
 
 ---
 
@@ -128,83 +142,87 @@ final answer to the human AND in `Docs/VERIFICATION-CHECKLIST.md`.
   `static func availableCapacityBytes(at:)`.
 - `Tests/Logic/Tests/PitchLogicTests/ImportFlowTests.swift`: 3 new tests.
 
-### #5/#6/#7 — the mixer
+### #5/#6/#7 — the mixer (DONE, green)
 
 - `Tests/Logic/Sources/PitchLogic/MixerModel.swift`:
-  - `resolvedGain(for:)` — order is now **MUTE → EFFECTIVE SOLO → FADER**.
-  - `setMuted`/`setSoloed` — **M and S are INDEPENDENT** (they used to clear
-    each other).
-  - New `isEffectivelySoloed(_:)`.
-  - New `preferredFocusTarget(_:)` — a voice part, else the VOCALS stem, in
-    CONTRACT order (C-1 `sortOrder`).
-  - New `TransportModel.setPosition(_:)` — publishes a position MEASURED
-    FROM THE AUDIO (the old `tick(dt:)` advanced by a fixed wall-clock step
-    and LOST time on every late timer fire).
-- `App/Sources/Features/Mixer/MixerPlayer.swift`:
-  - The position comes from the **audio clock** (`node.lastRenderTime` →
-    `node.playerTime(forNodeTime:)`) off ONE dedicated `clockPart`.
-  - `scheduleAll` carries a **generation** (`scheduleGeneration`) — only the
-    current generation may re-arm, so `node.stop()`'s stale completion
-    handler cannot restart the song in a loop.
-  - With a loop armed the segment ends **at the loop's end**.
-  - `scrub(to:)` (drag preview) + `commitScrub()` (the audio jumps ONCE on
-    the finger lift) — the old Slider `set` re-scheduled every lane on every
-    drag frame.
-  - `prepare()` calls `applyAllGains()` — the nodes start at volume 1.0, so
-    the app used to DISPLAY the focus attenuation while the AUDIO played
-    full level.
-  - The default focus is `MixerModel.preferredFocusTarget` (was
-    `parts.first` = the INSTRUMENTAL for a two-stem bundle).
+  `resolvedGain(for:)` — order is now **MUTE → EFFECTIVE SOLO → FADER**.
+  `setMuted`/`setSoloed` — **M and S are INDEPENDENT**. New
+  `isEffectivelySoloed(_:)`. New `preferredFocusTarget(_:)` — a voice part,
+  else the VOCALS stem, in CONTRACT DISPLAY order (C-1 `sortOrder`).
+  New `TransportModel.setPosition(_:)` — a position MEASURED FROM THE AUDIO.
+- `App/Sources/Features/Mixer/MixerPlayer.swift`: the position comes from the
+  **audio clock**; `scheduleAll` carries a **generation** (a stale
+  `node.stop()` completion handler cannot restart the song); a loop armed ends
+  the segment AT THE LOOP'S END; `scrub(to:)` (drag preview) + `commitScrub()`
+  (the audio jumps ONCE on the finger lift); `prepare()` calls
+  `applyAllGains()`.
 - `App/Sources/Features/Mixer/MixerView.swift`: the preset picker gained a
-  **Custom** segment; the S button lights on the EFFECTIVE state; the
-  honesty footer states the M/S rules; the slider uses scrub/commit.
+  **Custom** segment; the S button lights on the EFFECTIVE state; the slider
+  uses scrub/commit.
 - `Tests/Logic/Tests/PitchLogicTests/MixerModelTests.swift`: 11 new tests.
+
+### #2 — the optional instrument-removal bypass (DONE, green)
+
+- **NEW `Engine/Sources/EngineCore/Bundle/ImportOptions.swift`** —
+  `InstrumentRemovalMode` (`.remove` / `.bypass`), `ThermalRegulatorMode`,
+  `ImportOptions`, and `ThermalPacing` (`standard` / `disabled`).
+- **NEW `Engine/Sources/EngineCore/Separation/SourceOnlySeparator.swift`** —
+  the BYPASS as a separator: reads the staged mix, folds it to MONO (D-8),
+  writes the vocal stem (PCM16). PORTABLE (WAV only) ⇒ Linux-testable.
+  `SourceOnlySeparator.separationRun` is the `SeparationRun` the app injects.
+- **NEW `Tests/Logic/Sources/PitchLogic/ImportSettings.swift`** — the
+  device-local store (`ImportSettingsStore`, the GradingSettingsStore
+  pattern) + the mapping onto the engine's options.
+- `Tests/Logic/Sources/PitchLogic/ImportFlowRules.swift` — the COPY for both
+  choices (`ImportInstrumentRemovalCopy`, `ImportThermalRegulatorCopy`).
+- `Engine/Sources/EngineCore/Bundle/ImportOrchestrator.swift` — **V15 is now
+  ENFORCED HERE**: a manifest may not claim `hasInstrumental = true` while
+  carrying no instrumental stem.
+- `Engine/Separation/DemucsEngine.swift` — `init(..., paceDelays:)`.
+- `App/Sources/Features/Import/ImportEngineSeam.swift` — the factory protocol
+  now takes `options: ImportOptions`.
+- `App/Sources/Features/Import/RealImportEngineFactory.swift` — the bypass
+  branch (no model needed) + the pacing table.
+- `App/Sources/Features/Import/ImportModel.swift` — `importSettings`,
+  `setRemoveInstruments`, `setThermalRegulatorEnabled`, `currentThermalLevel`,
+  `lastImportInstrumentRemoval`.
+- `App/Sources/Features/Import/ImportView.swift` — the two toggles + the
+  done-screen result line.
+- **NEW `Engine/Tests/EngineCoreTests/ImportOptionsTests.swift`** (5 tests)
+  and **NEW `Tests/Logic/Tests/PitchLogicTests/ImportSettingsTests.swift`**
+  (8 tests).
+
+### #8 — the demo rows (DONE, code pushed)
+
+- `App/Sources/Features/Library/LibraryCatalog.swift` — `makeCatalog()` and
+  the mock generators are REMOVED (not merely unused).
+- `App/Sources/Features/Library/LibraryModel.swift` — `load()` no longer
+  merges the demo catalog.
+- `App/Sources/Features/Library/LibraryView.swift` — the "demo rows below…"
+  line is gone; the empty state says how to get a file onto the phone.
+- `App/Sources/Features/Library/BundleInspectorView.swift` — "Demo row" is
+  replaced by "This bundle could not be read…".
+- `LibrarySong.scenarioCaption` is GONE (the field and its two uses).
 
 ---
 
-## 4. THE SEVEN REMAINING — ROOT CAUSES ALREADY READ (do not re-diagnose)
+## 4. THE FOUR REMAINING — ROOT CAUSES ALREADY READ (do not re-diagnose)
 
-### #2 (L-611) — the optional instrument-removal bypass
+### #9 (L-618) — the progress indicators — **START HERE**
 
-- `App/Sources/Features/Import/ImportView.swift:78-83` hard-codes
-  `Label("Instruments are removed automatically. If none are found, the song
-  is marked a cappella.")`.
-- `Engine/Sources/EngineCore/Bundle/ImportOrchestrator.swift` — the
-  separator is INJECTED (`SeparationRun`), so the bypass can be a different
-  separator (no separation) rather than a change to the orchestrator's
-  shape. `Config.instrumentalPresence` decides the acapella V15 path.
-- `Engine/ImportKit/Sources/ImportKit/SongBundleImportEngine.swift` —
-  `importSong(source:title:)` hard-codes
-  `instrumentalPresence: InstrumentalPresenceHeuristic.presence`.
-- `App/Sources/Features/Import/ImportEngineSeam.swift` — the seam's
-  `runImport: @Sendable (URL, String) async throws -> PublishedImport`
-  takes NO options; the option must be added here (and threaded to
-  `RealImportEngineFactory`).
-- `Engine/Sources/EngineCore/Part.swift` — `Part.vocals` exists ("two-stem
-  separation output", structural marker, never graded). **DECIDE the honest
-  shape for a bypassed import and write it down** — a bypassed import has no
-  INSTRUMENTAL stem, so V15 (`hasInstrumental` ⇔ an INSTRUMENTAL entry) must
-  still hold. `Engine/Tests/EngineCoreTests/PartTests.swift` asserts
-  `Part.allCases.count == 11` — a NEW Part case is a CONTRACT change
-  (C-1) and needs a DECISIONS ruling; **prefer NOT adding one.**
-- The pure copy belongs in `Tests/Logic/Sources/PitchLogic/ImportFlowRules.swift`
-  (all user-facing import copy is unit-tested there).
-
-### #3 (L-612) — the optional thermal regulator
-
-- `Engine/Sources/EngineCore/Separation/ChunkedSeparationDriver.swift:111-122`
-  — `Config.paceDelays` is hard-wired to
-  `{nominal: 0.0, fair: 0.0, serious: 0.5, critical: 2.0}`.
-- `Engine/Separation/DemucsEngine.swift:197-204` builds that config
-  (`config.progressBand = (0.05, 0.90)`) and injects
-  `thermalProvider: { DemucsEngine.currentThermalState() }`.
-- The driver is portable (Linux-testable) ⇒ **make the pacing configurable
-  in `Config` and prove it with an EngineCore test**, then thread the user's
-  choice down from the app. The app-side thermal ADVICE copy is
-  `ImportThermalGate` in `ImportFlowRules.swift` (already unit-tested).
-- A user setting that survives a relaunch: follow the pattern of
-  `Tests/Logic/Sources/PitchLogic/Scoring/GradingSettings.swift`'s
-  `GradingSettingsStore` (device-local, bounded, rejected-at-save).
+- `App/Sources/Features/Settings/SettingsScreens.swift` — `StorageModel`
+  has `isLoading`, but the **delete-all / clean-up only set a
+  `statusMessage`** ⇒ **no progress indicator for a long operation.**
+- `ModelsScreenModel` (same file) IS the precedent to copy: it has
+  `progress` + a linear `ProgressView` (see `setBusy` / `setProgress` /
+  `finish`).
+- The import flow already has the C-8 stage list + a linear bar
+  (`App/Sources/Features/Import/ImportView.swift`).
+- **THE RULE THE HUMAN STATED: everything that is not a toggle and takes
+  time shows a progress indicator — download, import, processing, delete,
+  cleanup, export, grading.** Walk the app for every long operation and
+  make sure each one has a determinate (or at least an indeterminate)
+  indicator + a disabled control while it runs.
 
 ### #4 (L-613) — the note-tracker pipeline
 
@@ -214,8 +232,7 @@ final answer to the human AND in `Docs/VERIFICATION-CHECKLIST.md`.
     `..._last_error`, `..._version`), 22.05 kHz mono in, note events +
     the P-302 salience posterior out.
   - `Engine/Sources/EngineCore/Transcription/NoteTrackBuilder.swift` —
-    `build(part:...)`, `applyCleanup`, `confidence(for:)`,
-    `range(for:)`.
+    `build(part:...)`, `applyCleanup`, `confidence(for:)`, `range(for:)`.
   - `MultiFOSalience` (`PitchSalience.swift`), `VoiceAssignment.swift`,
     `ScoreAligner.swift`.
   - `Engine/Sources/EngineCore/Transcription/PitchSalience.swift` —
@@ -239,33 +256,6 @@ final answer to the human AND in `Docs/VERIFICATION-CHECKLIST.md`.
   target + a Swift wrapper + a unit-tested call path) plus a written
   statement of exactly what is still missing — NOT a silent no-op.
 
-### #8 (L-617) — the demo rows
-
-- `App/Sources/Features/Library/LibraryCatalog.swift:65-73` —
-  `makeCatalog()` returns four MockEngine rows (perfect / breathy /
-  vibrato / tampered).
-- `App/Sources/Features/Library/LibraryModel.swift:37-51` — `load()`
-  appends them to EVERY library load (`imported + LibraryCatalog.makeCatalog()`).
-- **THE HUMAN WANTS REAL SONGS AND WILL SUPPLY THE FILES** — ask for them in
-  the final answer (which formats, how to get them onto the device; the app
-  has `UIFileSharingEnabled` + `LSSupportsOpeningDocumentsInPlace`, so
-  dropping a file into the app's Documents folder over USB/Finder works).
-  Removing the demo rows means the Library tab can be EMPTY ⇒ render an
-  honest empty state, not a blank screen.
-
-### #9 (L-618) — progress indicators
-
-- `App/Sources/Features/Settings/SettingsScreens.swift` — `StorageModel`
-  has `isLoading`, but the delete-all / clean-up only set a `statusMessage`
-  ⇒ **no progress indicator for a long operation.**
-- `ModelsScreenModel` (same file) DOES have `progress` + a linear
-  `ProgressView` — the precedent to copy.
-- The import flow already has the C-8 stage list + a linear bar
-  (`App/Sources/Features/Import/ImportView.swift`).
-- **THE RULE THE HUMAN STATED: everything that is not a toggle and takes
-  time shows a progress indicator** — download, import, processing, delete,
-  cleanup, export, grading.
-
 ### #10 (L-619) — the graded-session interface
 
 - `App/Sources/Features/Learn/SessionView.swift` — a header + a count-in
@@ -285,37 +275,45 @@ final answer to the human AND in `Docs/VERIFICATION-CHECKLIST.md`.
   `ribbon`/`frameProducer` give the live frames; `composed[selectedPart]`
   gives the reference notes; `markers` gives the per-note verdicts.
 
+### THE MASTER VERIFICATION LIST — still owed
+
+The human asked for it explicitly. Deliver it in `Docs/VERIFICATION-CHECKLIST.md`
+AND in the final chat answer. It must cover EVERY feature the human should
+verify before M5 continues — not just these ten: the import flow, the mixer
+(S/M/faders/seeker/loop), the library + inspector, the learner session
+(grade, history, transposition), the settings (storage, models, grading),
+and the OFFLINE/airplane-mode promise.
+
 ---
 
 ## 5. THE ORDER TO WORK IN
 
-1. **Check run 46595842653@433414c** (the mixer fix). If it is RED, READ the
-   failure (`gh api repos/thesagezm/pitchnotes-ios/actions/jobs/<id>/logs`)
-   before touching anything else — the mixer fix is IN the app the human is
-   testing.
-2. **#2 + #3** (the two options) — they share the app→seam→engine plumbing;
-   do them in ONE commit. Pure decisions + unit tests in PitchLogic, then
-   the seam, then the engine.
-3. **#8 + #9** (demo rows + progress indicators) — app-layer, quick, and
-   they make the app honest for the human's next test.
-4. **#4** (the note-tracker pipeline) — the biggest. Do the honest seam +
-   the wiring; state plainly what remains.
-5. **#10** (the session highway) — the visible "Smule/Simply Sing" gap.
-6. **THE MASTER VERIFICATION LIST** — the human asked for it explicitly.
+1. **Check run 46649136369@13b12f0** (the demo-row removal). If it is RED,
+   READ the failure (`gh api repos/thesagezm/pitchnotes-ios/actions/jobs/<id>/logs`)
+   before touching anything else.
+2. **#9 (L-618)** — the progress indicators. App-layer, quick, and it makes
+   the app honest for the human's next test. DOING — the root cause is read.
+3. **#4 (L-613)** — the note-tracker pipeline. The biggest. Do the honest
+   seam + the wiring; state plainly what remains.
+4. **#10 (L-619)** — the session highway. The visible "Smule/Simply Sing" gap.
+5. **THE MASTER VERIFICATION LIST** — the human asked for it explicitly.
    Deliver it in `Docs/VERIFICATION-CHECKLIST.md` AND in the final chat
-   answer. It must cover EVERY feature the human should verify before M5
-   continues — not just these ten: the import flow, the mixer (S/M/faders/
-   seeker/loop), the library + inspector, the learner session (grade,
-   history, transposition), the settings (storage, models, grading), and
-   the OFFLINE/airplane-mode promise.
+   answer.
+6. **THE FINAL ANSWER** must also carry: the file ask (which formats, how to
+   get them onto the device — the app has `UIFileSharingEnabled` +
+   `LSSupportsOpeningDocumentsInPlace`, so dropping a file into the app's
+   Documents folder over USB/Finder works), the honest answer to "is that
+   Smule-shaped plan?" (**NO**), and the list of what is NOT device-verified.
 
 ---
 
 ## 6. THE QUEUE PROTOCOL (unchanged, but the rows are already there)
 
-- `QUEUE.md` Leto section: **L-601 (DONE), L-611…L-619, L-614/L-615/L-616**.
+- `QUEUE.md` Leto section: **L-601 (DONE), L-611/L-612 (DONE), L-614/L-615/
+  L-616 (DONE), L-617 (REVIEW), L-618 (DOING), L-613 + L-619 (TODO).**
   **L-602 is the pre-existing APP STORE MEMO row — DO NOT touch it.** The
-  ID gap is deliberate.
+  ID gap is deliberate. (The previous session's DUPLICATE `L-614`/`L-616`
+  TODO rows have been deleted — each item has exactly ONE row now.)
 - Claim ⇒ set `DOING` + a LOG line + commit `queue: claim <id>` + push
   (queue edits are their own tiny commits).
 - Finish ⇒ set `REVIEW`/`DONE` + the handoff note + LOG + commit + push.
@@ -335,7 +333,8 @@ final answer to the human AND in `Docs/VERIFICATION-CHECKLIST.md`.
 - D-8's channel policy: voice stems MONO, INSTRUMENTAL STEREO. D-9: two-stem
   separation ALWAYS runs; a near-silent instrumental ⇒ `hasInstrumental ==
   false` and NO `stems/INSTRUMENTAL.m4a` (V15 ⇔ no INSTRUMENTAL entry in
-  `parts[]`).
+  `parts[]`). **L-611 adds the OTHER route to the same shape: the bypass
+  (no separation at all) — and V15 is now enforced in the orchestrator.**
 - C-8's progress bands: decode [0, 0.05], separate [0.05, 0.90], assemble
   [0.90, 1.0]. The progress is GLOBAL and MONOTONIC.
 - C-2.2: a bundle is complete IFF it carries a parseable `song.json`; the
@@ -343,6 +342,8 @@ final answer to the human AND in `Docs/VERIFICATION-CHECKLIST.md`.
   partial bundle and NO residue.
 - C-1's Part raw values are STABLE FOREVER; only ADDITIVE cases are allowed
   (and each addition is a contract change needing a DECISIONS ruling).
+  **C-1 has TWO orderings: the NUMERIC `sortOrder` (DISPLAY order) and the
+  VOICE RANK prose (descending sortOrder over the singable voices, D-18.4).**
 - The app's bundle root: `Application Support/PitchNotes/Bundles`.
 - The app target's `SWIFT_ACTIVE_COMPILATION_CONDITIONS` includes
   `SEPARATION_IMPORT_ENGINE`, so the real engine IS compiled in on `main`;
