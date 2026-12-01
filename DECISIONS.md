@@ -16,6 +16,59 @@ Entry format (one `##` block per decision):
 
 ---
 
+## D-62 | 2026-12-01 UTC | Leto | RULED (**THE HUMAN'S TEN-ITEM HOTFIX LIST — LETO EXECUTES ALL TEN, IN PAUL'S AND JESS'S FILES, ON `main`. The human's own words are the written authorization: "THE OTHER TWO PAUL AND JESS ARE DONE… SO DO EVERYTHING YOURSELF" and "Solve these issues yourself before we continue with m5". This DEVIATES from AGENTS §1/§12's lane ownership and from §3's "work happens ONLY on your own branch", and it is BOUNDED to those ten items (L-601, L-611…L-619, plus the mixer rows L-614/L-615/L-616). It is NOT a renewal of D-48 (which was bounded to M3 and ended at the `m3` tag) and it does NOT touch the M5 lane rows (J-5xx/P-5xx/L-5xx), whose normal ownership stands.**)
+
+**Context:** The human filed a ten-item issue list against the shipped app (a
+false "storage full" refusal on import, the instrument-remover having no
+bypass, the thermal regulator not being optional, a note-tracker pipeline that
+nothing calls, a drifting mixer seeker, the S/M buttons not doing what they
+say, a misleading default dB, demo rows everywhere, missing progress
+indicators, and a graded-session screen that is not Smule/Simply-Sing shaped),
+then ordered that Paul and Jess are done and that Leto must fix all ten
+himself before M5 continues. Several of the ten touch Paul-lane files
+(`Engine/**`) and Jess-lane files (`App/**`, `Tests/Logic/**`); doing them
+under the normal lane rules would require two other chats to act, which the
+human has explicitly closed. AGENTS §1's "never act as another agent" rule
+and §12's file-ownership map therefore conflict with a direct human order,
+and the human order wins for this bounded set. The standing rule against
+subagents (AGENTS §1) is UNAFFECTED: every read, search and line of code for
+these ten items is Leto's own work, in Leto's own tools.
+
+**Ruling:**
+1. **AUTHORIZED SCOPE — exactly the ten items and their queue rows:** L-601
+   (the false "storage full"), L-611 (the instrument-removal bypass), L-612
+   (the optional thermal regulator), L-613 (the note-tracker pipeline),
+   L-614/L-615/L-616 (the mixer three), L-617 (the demo rows), L-618 (the
+   progress indicators), L-619 (the graded-session interface), plus the
+   human's explicitly requested master verification checklist
+   (`Docs/VERIFICATION-CHECKLIST.md`). Leto may edit Paul-lane and Jess-lane
+   files **for these items only**.
+2. **THE BRANCH RULE IS SUSPENDED FOR THIS SCOPE:** the work lands directly on
+   `main` in the dedicated main worktree (`/home/sagestation/code/pitchnotes-ios-main-wt`),
+   **never** in Paul's worktree (`/home/sagestation/code/pitchnotes-ios`) nor
+   Jess's (`/home/sagestation/code/pitchnotes-ios-jess-wt`), and the stale
+   `leto` worktree (`pitchnotes-ios-leto-wt`, at 7b74368) is NOT to be
+   touched — it is far behind `main`. The "one main push per gate attempt"
+   rule survives as one push per LOGICAL FIX, and each push is its own CI
+   attempt; a known-red tree is never pushed.
+3. **EVERYTHING ELSE STAYS:** CONTRACTS.md is not renegotiated by the hotfix
+   work; no raw value, no `Part` case and no file-naming rule changes. If a
+   hotfix needs a contract change, it is ADDITIVE and needs a separate ruling
+   (and a DECISIONS entry) before it lands. The M5 lane rows stay with their
+   owners. The D-46/D-53 Tier C rail is UNAFFECTED: the basic-pitch `nmp.onnx`
+   weights remain study-only/sideload-only, never called "clean", and a
+   commercial build must exclude or replace them (X-401). The D-51 §5
+   no-fabrication rail is UNAFFECTED: M2/M3/M4 are NOT device-verified and no
+   device number may be invented.
+4. **HONESTY RAIL FOR THIS SCOPE:** each of the ten is either FIXED AND
+   CI-GREEN or recorded as still open with the reason stated. A hotfix that
+   cannot honestly be completed lands as a tested seam plus a written
+   statement of exactly what remains — never as a silent no-op.
+
+**Affects:** AGENTS §1/§3/§12 (deviation, bounded), QUEUE.md rows L-601,
+L-611, L-612, L-613, L-614, L-615, L-616, L-617, L-618, L-619,
+`Docs/VERIFICATION-CHECKLIST.md`, `Docs/HANDOFF-2026-12-01-HUMAN-10-ITEMS.md`.
+
 ## D-61 | 2026-11-29 UTC | Leto | RULED (**PLAN D11 — THE BEAT ESTIMATOR + THE CONTENT POLICY. madmom is BANNED (GPL-2.0 — never linked, never reimplemented-and-shipped as its output); `beat_this`'s license is UNKNOWN (probed its default branch: no LICENSE / LICENSE.md / license.md / License.txt; GitHub reports no license metadata) ⇒ NOT SHIPPED; the M5 beat hint is P-503's PLAIN SWIFT flux/autocorrelation estimator, and when a score exists P-304's real metre is preferred; BarbershopTags is LINK-OUT, NOT INTAKE, until its terms are verified.**)
 
 ## D-60 | 2026-11-29 UTC | Leto | RULED (**PLAN D6 — THE SOUNDFONT. **TinySoundFont = MIT, VERIFIED 2026-11-29 ⇒ TIER A, SHIP (the CODE).** The SF2 FONT is a separate artifact: the sample bundled in TinySoundFont's examples is UNNAMED/UNLICENSED ⇒ NOT shipped; `FluidR3_GM`, `TimGM6mb`, `A320U`, `GeneralUser GS` and `Sonatina` are UNVERIFIED as font files (X-311's per-file verification is still OPEN; FluidSynth the synth LIBRARY is LGPL and is never linked) ⇒ NOT shipped until a per-file verdict is recorded. **THE M5 REFERENCE-VOICE PATH DOES NOT DEPEND ON THE FONT AT ALL:** J-504 plays the N−1 voices from the bundle's ALAC stems (P-202) and/or an in-app PURE-DSP reference voice (Tier A by construction). Any verified font is HF-HOSTED and SHA256-verified like a model — it NEVER enters git.**)
