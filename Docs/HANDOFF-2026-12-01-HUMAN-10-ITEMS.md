@@ -96,7 +96,7 @@ final answer to the human AND in `Docs/VERIFICATION-CHECKLIST.md`.
 | #7 mixer default dB | L-616 | **DONE — GREEN 9/9 (46633261854@467a259).** |
 | #2 instrument bypass | L-611 | **DONE — GREEN 9/9 (46645294953@f7e216f).** |
 | #3 thermal optional | L-612 | **DONE — GREEN 9/9 (46645294953@f7e216f).** |
-| #8 demo rows | L-617 | **REVIEW — code pushed @13b12f0, run 46649136369 (check it first).** |
+| #8 demo rows | L-617 | **DONE — GREEN 9/9 (46649136369@13b12f0).** |
 | #9 progress indicators | L-618 | **DOING — the root cause is READ (see §4).** |
 | #4 note-tracker pipeline | L-613 | TODO — root cause READ (see §4). |
 | #10 graded-session UI | L-619 | TODO — root cause READ (see §4). |
@@ -123,7 +123,7 @@ final answer to the human AND in `Docs/VERIFICATION-CHECKLIST.md`.
   was wrong.** Fixed at `467a259`.
 - `46633261854@467a259` — **GREEN 9/9** (the mixer three).
 - `46645294953@f7e216f` — **GREEN 9/9** (the bypass + the regulator).
-- `46649136369@13b12f0` — the demo-row removal; **CHECK IT FIRST**.
+- `46649136369@13b12f0` — **GREEN 9/9** (the demo-row removal).
 
 ---
 
@@ -288,9 +288,8 @@ and the OFFLINE/airplane-mode promise.
 
 ## 5. THE ORDER TO WORK IN
 
-1. **Check run 46649136369@13b12f0** (the demo-row removal). If it is RED,
-   READ the failure (`gh api repos/thesagezm/pitchnotes-ios/actions/jobs/<id>/logs`)
-   before touching anything else.
+1. **Nothing is in flight: every push so far is GREEN 9/9** (the latest,
+   46649136369@13b12f0, is the demo-row removal). Start #9 below.
 2. **#9 (L-618)** — the progress indicators. App-layer, quick, and it makes
    the app honest for the human's next test. DOING — the root cause is read.
 3. **#4 (L-613)** — the note-tracker pipeline. The biggest. Do the honest
@@ -310,7 +309,7 @@ and the OFFLINE/airplane-mode promise.
 ## 6. THE QUEUE PROTOCOL (unchanged, but the rows are already there)
 
 - `QUEUE.md` Leto section: **L-601 (DONE), L-611/L-612 (DONE), L-614/L-615/
-  L-616 (DONE), L-617 (REVIEW), L-618 (DOING), L-613 + L-619 (TODO).**
+  L-616 (DONE), L-617 (DONE), L-618 (DOING), L-613 + L-619 (TODO).**
   **L-602 is the pre-existing APP STORE MEMO row — DO NOT touch it.** The
   ID gap is deliberate. (The previous session's DUPLICATE `L-614`/`L-616`
   TODO rows have been deleted — each item has exactly ONE row now.)
