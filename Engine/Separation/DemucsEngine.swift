@@ -71,17 +71,30 @@ public final class DemucsEngine: ProgressReportingEngine, SegmentEngine, @unchec
     /// benchmark picks the production default.
     public let policy: ChunkPolicy
 
+    /// The between-window thermal pacing table (L-612).
+    ///
+    /// It was hard-wired in the driver's `Config` before L-612, so the
+    /// regulator could not be switched off at all. The table is now chosen by
+    /// the CALLER (`ThermalPacing.standard` by default, `ThermalPacing.disabled`
+    /// when the user turns the regulator off) and the driver still owns the
+    /// waiting — it is the only thing that knows the window boundaries.
+    public let paceDelays: [ThermalState: Double]
+
     /// - Parameters:
     ///   - modelPath: ggml fp16 htdemucs weights (ggml-model-htdemucs-4s-f16.bin;
     ///     downloaded once + sha256-verified, never committed to git).
     ///   - threads: D-32.4 vendor thread count (1 = stock serial).
     ///   - policy: chunk window/overlap (D-25 arms: `.planDefault` 8 s/2 s,
     ///     `.muskeyRecipe` 4.5 s/1 s).
+    ///   - paceDelays: the thermal pacing table (L-612). Defaults to the
+    ///     shipped table (`ThermalPacing.standard`).
     public init(modelPath: URL, threads: Int32 = 1,
-                policy: ChunkPolicy = .planDefault) {
+                policy: ChunkPolicy = .planDefault,
+                paceDelays: [ThermalState: Double] = ThermalPacing.standard) {
         self.modelPath = modelPath
         self.threads = threads
         self.policy = policy
+        self.paceDelays = paceDelays
         demucs_shim_set_threads(threads)
     }
 
@@ -197,6 +210,9 @@ public final class DemucsEngine: ProgressReportingEngine, SegmentEngine, @unchec
         var config = ChunkedSeparationDriver.Config()
         config.progressBand = (0.05, 0.90)
         config.emitCompletion = false // the engine owns the final 1.0 (staging follows)
+        // L-612: the pacing TABLE is the caller's choice (the regulator can be
+        // switched off); the driver still owns the waiting.
+        config.paceDelays = paceDelays
         let driver = try ChunkedSeparationDriver(
             policy: policy,
             config: config,

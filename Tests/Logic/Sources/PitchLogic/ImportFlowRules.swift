@@ -249,3 +249,80 @@ public enum ImportThermalGate {
         }
     }
 }
+
+// MARK: - The two optional import choices (L-611 + L-612)
+//
+// THE HUMAN'S WORDS (2026-11-30): "that instrument remover should allow an
+// option to bypass it — it should be optional" and "that thermal throttling
+// or regulator should also be optional".
+//
+// THE COPY LIVES HERE (the file's rule: every user-facing import string is
+// unit-tested in PitchLogic; the view only renders it). The wording is
+// deliberately HONEST about the trade-off — a switch that "does something
+// else" without saying so is how the app loses the human's trust.
+
+/// The copy for the instrument-removal choice.
+public enum ImportInstrumentRemovalCopy {
+
+    /// The toggle's title (the sheet's Section header is "What happens").
+    public static let toggleTitle = "Remove instruments"
+
+    /// The one-line summary under the toggle — what the NEXT IMPORT will do.
+    public static func summary(for mode: InstrumentRemovalMode) -> String {
+        switch mode {
+        case .remove:
+            // The pre-existing honest line, unchanged: separation always runs
+            // and a song with no accompaniment is marked a cappella (D-9).
+            return "Instruments are removed automatically. If none are found, the song is marked a cappella."
+        case .bypass:
+            return "No instrument removal runs. The recording is imported as one vocal track, exactly as it was recorded."
+        }
+    }
+
+    /// The longer explanation under the toggle.
+    public static func explanation(for mode: InstrumentRemovalMode) -> String {
+        switch mode {
+        case .remove:
+            return "Separates the recording into a vocal track and an instrumental track."
+        case .bypass:
+            return "Use this for songs that are already a cappella — there is no accompaniment to remove, so the import skips separation entirely and finishes much faster."
+        }
+    }
+
+    /// What the import REPORTS after it finishes, so the result is never
+    /// mistaken for a separated bundle.
+    public static func resultLine(for mode: InstrumentRemovalMode) -> String {
+        switch mode {
+        case .remove:
+            return "Separated into vocals and an instrumental track."
+        case .bypass:
+            return "Imported as-is — no separation was run."
+        }
+    }
+}
+
+/// The copy for the thermal-regulator choice.
+public enum ImportThermalRegulatorCopy {
+
+    public static let toggleTitle = "Thermal regulator"
+
+    /// The explanation under the toggle.
+    public static func explanation(for enabled: Bool) -> String {
+        if enabled {
+            return "The import slows down when the device gets warm, to protect the battery and the device."
+        }
+        return "The import runs at full speed even when the device is warm. It may make the device hotter; iOS still protects the device on its own."
+    }
+
+    /// The line under the toggle that says what the CURRENT thermal state
+    /// means for this import (nil when the device is cool and the regulator
+    /// makes no difference).
+    public static func stateLine(enabled: Bool, level: ThermalLevel) -> String? {
+        guard enabled else { return nil }
+        switch level {
+        case .nominal, .fair: return nil
+        case .serious: return "The device is warm — this import will be slowed down on purpose."
+        case .critical: return "The device is hot — this import will be slowed down a lot on purpose."
+        }
+    }
+}

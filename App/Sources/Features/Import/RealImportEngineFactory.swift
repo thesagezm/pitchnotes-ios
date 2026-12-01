@@ -75,7 +75,30 @@ struct RealImportEngineFactory: ImportEngineFactory {
         self.modelURL = modelURL
     }
 
-    func makeEngine(bundleRoot: URL) throws -> ImportEngineHandle {
+    func makeEngine(bundleRoot: URL, options: ImportOptions) throws -> ImportEngineHandle {
+        // THE BYPASS (L-611): no separation runs, so NO MODEL IS NEEDED. The
+        // 84 MB htdemucs weights are only required when the accompaniment is
+        // actually removed — a bypass import of an a cappella song works on a
+        // device that never downloaded them, and finishes in seconds.
+        //
+        // This is a real consequence of the choice, not a cosmetic one: the
+        // weights are checked AFTER the bypass branch, so the model-missing
+        // error can never block an import that does not need a model.
+        if options.instrumentRemoval == .bypass {
+            let engine = SongBundleImportEngine(libraryRoot: bundleRoot,
+                                                 separator: SourceOnlySeparator.separationRun)
+            return ImportEngineHandle(
+                engine: engine,
+                kind: .real,
+                runImport: { source, title in
+                    let outcome = try await engine.importSong(source: source, title: title)
+                    return PublishedImport(
+                        bundleID: outcome.bundleID,
+                        duration_s: outcome.manifest.duration_s,
+                        stems: Self.publishedStems(in: outcome))
+                })
+        }
+
         guard let modelURL else {
             throw ImportError.separationUnavailable(
                 "The separation model (htdemucs, 84 MB) is not on this device yet. Download it in Settings → Models, then import again.")
@@ -96,7 +119,12 @@ struct RealImportEngineFactory: ImportEngineFactory {
         // closure, so the 84 MB dequantize never blocks the UI thread (the
         // factory itself is called from the main actor — putting the load
         // there would freeze the screen for the length of the load).
-        let demucs = DemucsEngine(modelPath: modelURL)
+        //
+        // L-612: the thermal pacing TABLE comes from the user's choice (the
+        // regulator can be switched off) — the driver still owns the waiting.
+        let demucs = DemucsEngine(
+            modelPath: modelURL,
+            paceDelays: ThermalPacing.delays(for: options.thermalRegulator))
         let engine = SongBundleImportEngine(libraryRoot: bundleRoot,
                                              separator: demucs.separationRun())
         return ImportEngineHandle(

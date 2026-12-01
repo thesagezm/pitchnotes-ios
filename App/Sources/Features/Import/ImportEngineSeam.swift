@@ -34,8 +34,13 @@ import PitchLogic
 /// (`ImportEngineKind` — which engine ran — is the pure type in PitchLogic,
 /// so its honest wording is unit-tested.)
 protocol ImportEngineFactory {
-    /// - Parameter bundleRoot: the library root the engine assembles into.
-    func makeEngine(bundleRoot: URL) throws -> ImportEngineHandle
+    /// - Parameters:
+    ///   - bundleRoot: the library root the engine assembles into.
+    ///   - options: the user's two import choices (L-611: remove the
+    ///     accompaniment or bypass it; L-612: the thermal regulator on or
+    ///     off). The ENGINE-side types live in EngineCore so the app and the
+    ///     engine name the same values.
+    func makeEngine(bundleRoot: URL, options: ImportOptions) throws -> ImportEngineHandle
 }
 
 /// What an import PUBLISHED — the app-side result, engine-agnostic.
@@ -99,7 +104,13 @@ struct MockImportEngineFactory: ImportEngineFactory {
     var scenario: MockScenario = .perfect
     var seed: UInt64 = 0x2011
 
-    func makeEngine(bundleRoot: URL) throws -> ImportEngineHandle {
+    func makeEngine(bundleRoot: URL, options: ImportOptions) throws -> ImportEngineHandle {
+        // THE OPTIONS DO NOT CHANGE THE MOCK'S SHAPE, and that is HONEST:
+        // the mock bundle is five VOICE parts (bass…t1) and carries NO
+        // instrumental stem at all — so there is never an accompaniment for
+        // the bypass to remove, and nothing to slow down (the mock's pacing
+        // is its own scripted ticks, not the thermal regulator). The mock is
+        // labelled "DEMO ENGINE (mock)" in the UI (D-12).
         let engine = ScriptedImportEngine(bundleRoot: bundleRoot, scenario: scenario, seed: seed)
         return ImportEngineHandle(
             engine: engine,
@@ -205,7 +216,7 @@ struct UnavailableRealEngineFactory: ImportEngineFactory {
 
     let reason: String
 
-    func makeEngine(bundleRoot: URL) throws -> ImportEngineHandle {
+    func makeEngine(bundleRoot: URL, options: ImportOptions) throws -> ImportEngineHandle {
         // Its own case (session 8): the human cannot fix this by retrying or
         // downloading — this BUILD has no real separation engine. Saying
         // "retry" here would send the demo into a loop.

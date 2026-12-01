@@ -202,7 +202,18 @@ public enum ImportOrchestrator {
             // D-9 / V15: acapella ⇒ no INSTRUMENTAL stem AND no INSTRUMENTAL
             // entry in parts[]. The decision is measured on the SEPARATOR's
             // staged stem (portable RMS — P-205).
-            let hasInstrumental = try config.instrumentalPresence(instrumentalSource)
+            var hasInstrumental = try config.instrumentalPresence(instrumentalSource)
+            // V15 IS ENFORCED HERE, NOT ONLY BY THE VALIDATOR: a manifest that
+            // says `hasInstrumental = true` while carrying NO instrumental
+            // stem is a contradiction the validator rejects — the import would
+            // fail on a bundle the ENGINE itself produced. A separator that
+            // produced no instrumental stem HAS no accompaniment (the
+            // heuristic measures a stem; with no stem there is nothing to
+            // measure) — which is exactly the BYPASS's shape (L-611: the
+            // source is imported as-is, as ONE vocal track).
+            if !partInfos.contains(where: { $0.part == .instrumental }) {
+                hasInstrumental = false
+            }
             if !hasInstrumental {
                 if let instrumentalPart = partInfos.first(where: { $0.part == .instrumental }) {
                     try? fm.removeItem(at: stage.stagingURL.appendingPathComponent(instrumentalPart.stemFile))

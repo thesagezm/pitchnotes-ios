@@ -68,6 +68,19 @@ final class ImportModel: ObservableObject {
     @Published private(set) var metrics: ImportDeviceMetrics?
     /// The peak footprint seen SO FAR (live during the import).
     @Published private(set) var livePeakResidentBytes: UInt64?
+    /// The user's two import choices (L-611 + L-612), loaded from the
+    /// device-local store at launch and persisted on every change.
+    ///
+    /// `removeInstruments` = FALSE is the BYPASS (no separation runs — the
+    /// song is imported as one vocal track, exactly as recorded).
+    /// `thermalRegulatorEnabled` = FALSE switches off the between-window
+    /// thermal waits (the import runs at full speed; iOS still protects the
+    /// device on its own).
+    @Published var importSettings: ImportSettings
+    /// The instrument-removal mode of the LAST import — so the done screen
+    /// can say what actually happened ("Imported as-is — no separation was
+    /// run") instead of leaving the human to guess (D-12 honesty).
+    @Published private(set) var lastImportInstrumentRemoval: InstrumentRemovalMode = .remove
 
     // FLAC has no static UTType member (UniformTypeIdentifiers ships
     // .mp3/.wav/.mpeg4Audio/.aiff); the system-declared UTI is org.xiph.flac,
@@ -111,6 +124,7 @@ final class ImportModel: ObservableObject {
     ///   when available, mock otherwise — see `ImportEngineResolver`).
     init(engineFactory: ImportEngineFactory? = nil) {
         self.injectedEngineFactory = engineFactory
+        self.importSettings = ImportSettingsStore.load()
         refreshAvailability()
         Task.detached(priority: .userInitiated) { [weak self] in
             let store = try? BundleStore.makeDefault()
@@ -127,6 +141,25 @@ final class ImportModel: ObservableObject {
         if let injectedEngineFactory { return injectedEngineFactory }
         return ImportEngineResolver.factory(
             modelURL: ModelCache.verifiedModelURL(named: "htdemucs"))
+    }
+
+    // MARK: - The two optional import choices (L-611 + L-612)
+
+    /// Turns the instrument-removal choice on or off and persists it.
+    ///
+    /// The choice survives a relaunch (the device-local store) so the human
+    /// does not have to re-pick it for every song — and the sheet always
+    /// shows the CURRENT value, so the toggle never lies about what the next
+    /// import will do.
+    func setRemoveInstruments(_ enabled: Bool) {
+        importSettings.removeInstruments = enabled
+        ImportSettingsStore.save(importSettings)
+    }
+
+    /// Turns the thermal regulator on or off and persists it.
+    func setThermalRegulatorEnabled(_ enabled: Bool) {
+        importSettings.thermalRegulatorEnabled = enabled
+        ImportSettingsStore.save(importSettings)
     }
 
     /// Re-reads the engine availability (compile-time flag + the weights on
@@ -234,13 +267,21 @@ final class ImportModel: ObservableObject {
         do {
             // Resolved HERE, per import (J-208, session 6): the weights may
             // have arrived since the app launched.
-            handle = try resolveEngineFactory().makeEngine(bundleRoot: store.root)
+            //
+            // The user's two choices ride along (L-611 + L-612): the
+            // instrument-removal mode decides WHICH separator is injected
+            // (the real one, or the bypass that keeps the source as-is) and
+            // the thermal mode decides the pacing table the driver uses.
+            handle = try resolveEngineFactory().makeEngine(
+                bundleRoot: store.root,
+                options: importSettings.importOptions)
         } catch {
             phase = .failed(ImportFailure.cause(from: error))
             stopSecurityScope()
             return
         }
         engineKind = handle.kind
+        lastImportInstrumentRemoval = importSettings.instrumentRemovalMode
 
         let sourceURL = info.url
         let title = setupTitle.isEmpty ? info.title : setupTitle
@@ -397,6 +438,13 @@ final class ImportModel: ObservableObject {
         case .running, .cancelling: return true
         default: return false
         }
+    }
+
+    /// The CURRENT thermal level (the platform-neutral one the pure copy
+    /// speaks). Read on demand so the setup sheet's thermal line reflects
+    /// the device's state at the moment it is drawn, not a stale sample.
+    var currentThermalLevel: ThermalLevel {
+        ThermalLevelBridge.current
     }
 
     // MARK: - Thermal (AGENTS §8)

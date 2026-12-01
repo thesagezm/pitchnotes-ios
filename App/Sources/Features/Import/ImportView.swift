@@ -74,14 +74,56 @@ struct ImportFlowSheet: View {
             }
 
             Section {
-                // D-9: two-stem separation ALWAYS runs; near-silent
-                // instrumental is hidden later (hasInstrumental=false). The
-                // M1 storyboard's "Remove instruments?" toggle is therefore
-                // not a user choice in M2 — one honest line instead.
-                Label("Instruments are removed automatically. If none are found, the song is marked a cappella.",
-                      systemImage: "music.note.2")
+                // L-611: the instrument-removal choice is the user's again.
+                // It was an ASSERTED LINE ("Instruments are removed
+                // automatically") because D-9 made two-stem separation
+                // unconditional in M2 — but the human asked for a bypass for
+                // the songs that are already a cappella (there is no
+                // accompaniment to remove, and forcing the separator to prove
+                // it costs a whole separation pass on a long song).
+                //
+                // The summary line below the toggle always states what the
+                // NEXT import will do, so the toggle never lies.
+                Toggle(isOn: Binding(
+                    get: { model.importSettings.removeInstruments },
+                    set: { model.setRemoveInstruments($0) })) {
+                    Text(ImportInstrumentRemovalCopy.toggleTitle)
+                        .font(Token.Fonts.body)
+                }
+                .accessibilityHint(ImportInstrumentRemovalCopy.explanation(
+                    for: model.importSettings.instrumentRemovalMode))
+                Text(ImportInstrumentRemovalCopy.summary(
+                    for: model.importSettings.instrumentRemovalMode))
                     .font(Token.Fonts.caption)
                     .foregroundStyle(Color.pnTextSecondary)
+                Text(ImportInstrumentRemovalCopy.explanation(
+                    for: model.importSettings.instrumentRemovalMode))
+                    .font(Token.Fonts.caption)
+                    .foregroundStyle(Color.pnTextSecondary)
+
+                // L-612: the thermal regulator is optional too. The honest
+                // trade is spelled out under the toggle (full speed, hotter
+                // device; iOS still protects the device on its own).
+                Toggle(isOn: Binding(
+                    get: { model.importSettings.thermalRegulatorEnabled },
+                    set: { model.setThermalRegulatorEnabled($0) })) {
+                    Text(ImportThermalRegulatorCopy.toggleTitle)
+                        .font(Token.Fonts.body)
+                }
+                .accessibilityHint(ImportThermalRegulatorCopy.explanation(
+                    for: model.importSettings.thermalRegulatorEnabled))
+                Text(ImportThermalRegulatorCopy.explanation(
+                    for: model.importSettings.thermalRegulatorEnabled))
+                    .font(Token.Fonts.caption)
+                    .foregroundStyle(Color.pnTextSecondary)
+                if let stateLine = ImportThermalRegulatorCopy.stateLine(
+                    enabled: model.importSettings.thermalRegulatorEnabled,
+                    level: model.currentThermalLevel) {
+                    Text(stateLine)
+                        .font(Token.Fonts.caption)
+                        .foregroundStyle(Color.octaveWarn)
+                }
+
                 // J-208: the badge the demo reads BEFORE the import (UX §10.2
                 // step 0 — "the badge must read 'Real engine'"). It says what
                 // the NEXT import will actually do, so a mock demo can never
@@ -301,6 +343,13 @@ struct ImportFlowSheet: View {
                 .font(Token.Fonts.body)
                 .foregroundStyle(Color.pnTextSecondary)
             Text("Mixing and per-part learning open from the song's page.")
+                .font(Token.Fonts.caption)
+                .foregroundStyle(Color.pnTextSecondary)
+                .multilineTextAlignment(.center)
+            // L-611: say WHAT the import actually did — a bypassed import must
+            // never look like a separated one (D-12 honesty).
+            Text(ImportInstrumentRemovalCopy.resultLine(
+                for: model.lastImportInstrumentRemoval))
                 .font(Token.Fonts.caption)
                 .foregroundStyle(Color.pnTextSecondary)
                 .multilineTextAlignment(.center)
