@@ -1,4 +1,4 @@
-# HANDOFF — the human's 10-item issue list (Leto, 2026-12-01, THIRD REWRITE)
+# HANDOFF — the human's 10-item list (Leto, 2026-12-01, FOURTH REWRITE — 9 of 10 landed)
 
 **You are Leto.** Continue the human's 10-item list in this chat. The human is
 moving to a NEW chat — start by reading this file, then `QUEUE.md`'s Leto
@@ -103,15 +103,27 @@ final answer to the human AND in `Docs/VERIFICATION-CHECKLIST.md`.
 | #3 thermal optional | L-612 | **DONE — GREEN 9/9 (46645294953@f7e216f).** |
 | #8 demo rows | L-617 | **DONE — GREEN 9/9 (46649136369@13b12f0).** |
 | #9 progress indicators | L-618 | **DONE — GREEN 9/9 (46662794213@a2b93aa).** |
-| #4 note-tracker pipeline | L-613 | TODO — root cause READ (see §4). |
+| #4 note-tracker pipeline | L-613 | **DONE — GREEN in the local Docker loop; the CI compile proof 46740226221@ee90eac is in flight.** |
 | #10 graded-session UI | L-619 | TODO — root cause READ (see §4). |
 | master verification list | — | **NOT DELIVERED YET — the human is waiting for it.** |
 
-**EIGHT of the ten are DONE and GREEN 9/9** (every one of them includes
-`build-ipa` ⇒ the IPA the human installs). The two that remain are #4 and
-#10, plus the checklist.
+**NINE of the ten are LANDED.** Eight of them are DONE and GREEN 9/9 on CI
+(every one of them includes `build-ipa` ⇒ the IPA the human installs); #4
+(L-613) is coded, tested and PUSHED (run 46740226221@ee90eac in flight — that
+run is the app-target COMPILE proof of the C++ bridge + the vendored
+basicpitch under the ORT pod, which is the only thing that could not be
+proven locally on Linux).
 
-**Commits on `main` (all pushed):**
+**NOT DEVICE-VERIFIED — NO DEVICE NUMBER MAY BE FABRICATED (D-51 §5):** on no
+device has the basic-pitch model itself been run. The weight onboarding, the
+on-device RTF and an actual `notes/VOCALS.json` inside a real import are NOT
+verified. Say so, always.
+
+**Commits on `main` (all pushed, newest first):**
+- `6e6f828` queue: L-613 → REVIEW
+- `ee90eac` import: L-613 — THE NOTE-TRACKER PIPELINE RUNS (the bridge wired +
+  `notes/<PART>.json` written)
+- `f85054e` queue: claim L-613
 - `a2b93aa` progress: L-618 — every long operation shows a progress indicator
 - `9df553c` queue: L-618 → REVIEW (+ the LOG)
 - `13b12f0` library: L-617 — the demo rows are GONE
@@ -135,6 +147,7 @@ final answer to the human AND in `Docs/VERIFICATION-CHECKLIST.md`.
 - `46645294953@f7e216f` — **GREEN 9/9** (the bypass + the regulator).
 - `46649136369@13b12f0` — **GREEN 9/9** (the demo-row removal).
 - `46662794213@a2b93aa` — **GREEN 9/9** (the progress indicators).
+- `46740226221@ee90eac` — **IN FLIGHT** (the note-tracker wiring; the compile proof of the C++ bridge + the vendored basicpitch).
 
 ---
 
@@ -215,6 +228,84 @@ final answer to the human AND in `Docs/VERIFICATION-CHECKLIST.md`.
   replaced by "This bundle could not be read…".
 - `LibrarySong.scenarioCaption` is GONE (the field and its two uses).
 
+### #4 — the note-tracker pipeline (CODED + PUSHED, the CI proof in flight)
+
+- **NEW `Engine/Transclusion/module.modulemap`** — NO, the real path is
+  `Engine/Transcription/module.modulemap`: `module BasicPitchShim { header
+  "BasicPitchBridge.h" export * }` (the DemucsShim precedent, literally).
+- **`project.yml`:** the app target's `sources:` gains
+  `Engine/Transcription/BasicPitchBridge.cpp`, the NEW
+  `Engine/Transcription/BasicPitchTranscriber.swift` and
+  `vendor/basicpitch/src/{midi_notes,ort_inference}.cpp`. `HEADER_SEARCH_PATHS`
+  gains `$(SRCROOT)/Engine/Transcription`, `$(SRCROOT)/vendor/basicpitch/src`,
+  `$(BUILT_PRODUCTS_DIR)/onnxruntime.framework/Headers` (the ONE ORT's C++ API
+  headers — the pod's iOS slice is a STATIC archive ⇒ no new @rpath surface);
+  `SWIFT_INCLUDE_PATHS` gains `$(SRCROOT)/Engine/Transcription` so
+  `import BasicPitchShim` resolves; `FRAMEWORK_SEARCH_PATHS: $(inherited)
+  $(BUILT_PRODUCTS_DIR)`. **Eigen is NOT re-vendored** (D-39 §5 — the
+  already-vendored `vendor/demucs.cpp/third_party/eigen` is used, Tensor
+  module included).
+- **`vendor/basicpitch/src/ort_inference.cpp`** — the ORT include is now
+  `__has_include`-based (framework-style first, flat second, loud `#error` if
+  neither), so the app build AND the basicpitch-spike compile the SAME
+  vendored file (D-39 §7 — Leto's lane; the spike's build-time shim stays).
+- **NEW `Engine/Transcription/BasicPitchTranscriber.swift`** (app target) —
+  the missing call path: `PCMWaveReader.read` → `AudioResampler.resample`
+  (44.1 k → 22.05 k, the model's native rate) →
+  `pitchnotes_basicpitch_transcribe` → `[TranscribedNote]` →
+  `NoteTrackBuilder.build(part:notes:)` (+ `engineVersion`). It exposes
+  `noteTrackProduction(modelPath:)` — nil path ⇒ it SKIPS every part (never a
+  fabricated track); a real failure throws and the whole import fails.
+- **`Engine/Sources/EngineCore/Bundle/ImportOrchestrator.swift`** — the new
+  ASYNC seam `NoteTrackProduction = @Sendable (Part, URL) async throws ->
+  NoteTrack?` + `Config.noteTrackProduction`. Stage 3b writes
+  `notes/<PART>.json`, sets `notesFile` + per-part `noteConfidence`, and C-2.1
+  `confidenceSummary.meanNoteConfidence`, INSIDE the C-8 assembling band
+  (0.90 → 0.96, monotonic, "reading the notes for <PART>"). Order is C-1
+  `sortOrder` (deterministic → byte-identical manifests).
+- **NEW `Engine/Sources/EngineCore/Bundle/NoteTrackAssembly.swift`** — the
+  pure rules: `relativePath(for:)` (V10 naming), `perPartConfidence`,
+  `meanConfidence(tracks:over:)` (C-2.1's mean over the parts that CARRY a
+  track; 0.0 when none) and `carriesReferenceNotes(_:)` — the accompaniment
+  and VP do not, the two-stem VOCALS DOES (NOT `Part.isSingableVoice`, which
+  excludes VOCALS on purpose).
+- **`Engine/ImportKit/Sources/ImportKit/SongBundleImportEngine.swift`** — new
+  `noteTrackProduction:` parameter (default nil = the M2 shape), threaded into
+  `ImportOrchestrator.Config`.
+- **App:** `RealImportEngineFactory` takes `noteTrackModelURL` and injects
+  `BasicPitchTranscriber.noteTrackProduction(modelPath:)` in BOTH branches
+  (bypass and separation); `ImportEngineResolver.factory(modelURL:
+noteTrackModelURL:)`;
+  `ImportModel.resolveEngineFactory()` resolves the VERIFIED basic-pitch path
+  at import time; `PublishedImport.noteTrackParts` (read off the manifest's
+  declarations) and `ImportModel.lastImportNoteTracks`; the done screen shows
+  the three honest sentences.
+- **NEW `Tests/Logic/Sources/PitchLogic/ImportNoteTracks.swift`** (+4 tests) —
+  the three outcome sentences. The display order is the CONTRACT's numeric
+  order (T1 = 2 < BASS = 6) — the L-615 lesson, applied on purpose.
+- **NEW `Engine/Tests/EngineCoreTests/NoteTrackAssemblyTests.swift`** — 8
+  tests: the file is written and declared, the accompaniment is never asked,
+  a nil conformer leaves a valid bundle with no notes, a throwing conformer
+  fails the whole import with no residue, progress stays inside the assembling
+  band, and the pure rules.
+
+**PROVEN LOCALLY:** 8 new EngineCore tests GREEN; the WHOLE EngineCore suite
+GREEN (360 cases / 36 suites / 0 failures) in the local Docker `swift:6.1`
+loop; 4 PitchLogic tests GREEN in a `/tmp` scratch package with a
+`.package(path: "/w/Engine")` dependency (GRDB's clone still dies on network
+resets, so the full PitchLogic suite stays CI-only).
+
+**THREE LESSONS WORTH KEEPING:** (1) the Docker loop needs
+`-m 4g ... -j 1` on this 7.6 GB host — the parallel build crashed twice with
+a bare `error: fatalError` that hid a REAL compile error (a missing
+`tracks:` argument label) until the serial run surfaced it; (2) the same
+label mistake was in my TEST — and the test's part-list expectation was the
+L-615 display-order vs voice-rank confusion AGAIN (the implementation was
+right both times); (3) `/tmp` IS WIPED BETWEEN AGENT CHATS — the queue tool
+(`/tmp/queue_log.py`) and every temp file were gone this session, so the next
+chat must recreate them (the LOG insertion script is at
+`/tmp/insert_log.py` NOW, but expect it gone too).
+
 ### #9 — the progress indicators (DONE, green)
 
 - **NEW `Tests/Logic/Sources/PitchLogic/LongOperationProgress.swift`** — the
@@ -240,7 +331,7 @@ final answer to the human AND in `Docs/VERIFICATION-CHECKLIST.md`.
 
 ## 4. THE TWO REMAINING — ROOT CAUSES ALREADY READ (do not re-diagnose)
 
-### #4 (L-613) — the note-tracker pipeline
+### #4 (L-613) — THE NOTE-TRACKER PIPELINE — **DONE, see §3 (#4). The root cause that used to be written here is CONFIRMED by what actually landed.**
 
 - Everything exists on `main` and NOTHING calls it:
   - `Engine/Transcription/BasicPitchBridge.{h,cpp}` — the C ABI
@@ -324,27 +415,46 @@ and the OFFLINE/airplane-mode promise.
 
 ## 5. THE ORDER TO WORK IN
 
-1. **Nothing is in flight: every push so far is GREEN 9/9** (the latest,
-   46662794213@a2b93aa, is the progress indicators). Start **#4 (L-613)**.
-2. **#4 (L-613)** — the note-tracker pipeline. The biggest. Do the honest
-   seam + the wiring; state plainly what remains.
-3. **#10 (L-619)** — the session highway. The visible "Smule/Simply Sing"
-   gap.
-4. **THE MASTER VERIFICATION LIST** — the human asked for it explicitly.
+1. **CHECK THE IN-FLIGHT RUN FIRST (46740226221@ee90eac, the note-tracker
+   wiring).** It is the app-target COMPILE proof of the C++ bridge + the
+   vendored basicpitch under the ORT pod — the only thing Linux could not
+   prove. If it is RED, read the error (it will be a header path or a
+   missing symbol), fix it, and push ONE fix commit — the fire-and-continue
+   rule (§5 of AGENTS) applies. If it is GREEN, move #4 to DONE on the board.
+   **Do NOT push a second commit before checking.**
+2. **#10 (L-619)** — the session highway + the live pitch trace. The visible
+   "Smule/Simply Sing" gap. Root cause ALREADY READ (see §4 #10) — do not
+   re-diagnose it: reuse the tuner's ribbon geometry (`RibbonMapping.swift`,
+   `PianoRollModel.swift`, `SessionFeedback`, `LearnSessionModel.ribbon`);
+   **do not invent a second geometry**.
+3. **THE MASTER VERIFICATION LIST** — the human asked for it explicitly.
    Deliver it in `Docs/VERIFICATION-CHECKLIST.md` AND in the final chat
-   answer.
-5. **THE FINAL ANSWER** must also carry: the file ask (which formats, how to
-   get them onto the device — the app has `UIFileSharingEnabled` +
-   `LSSupportsOpeningDocumentsInPlace`, so dropping a file into the app's
-   Documents folder over USB/Finder works), the honest answer to "is that
-   Smule-shaped plan?" (**NO**), and the list of what is NOT device-verified.
+   answer. Cover EVERY feature, not just the ten: the import flow, the mixer
+   (S/M/faders/seeker/loop), the library + inspector, the learner session
+   (grade, history, transposition), the settings (storage, models, grading)
+   and the OFFLINE/airplane-mode promise — and for each item, say whether it
+   is verified ON A DEVICE (nothing is) or only proven ON CI / LOCALLY.
+4. **THE FINAL ANSWER** must also carry: the file ask (which formats — MP3 /
+   FLAC / WAV / M4A are all declared `CFBundleDocumentTypes` with
+   `LSHandlerRank: Alternate` — and how to get them onto the device: the app
+   has `UIFileSharingEnabled` + `LSSupportsOpeningDocumentsInPlace`, so copy
+   the file into the app's Documents folder over USB/Finder, then import from
+   the document picker), the honest answer to "is that Smule-shaped plan?"
+   (**NO** — say it plainly), and the list of what is NOT device-verified
+   (**nothing is** — D-51 §5: no device number may ever be fabricated).
+5. **THE WEIGHTS ASK:** the note-tracker needs `basic-pitch`'s `nmp.onnx`
+   (~2 MB) and the separation needs `htdemucs` (~84 MB) in Settings → Models
+   (or dropped into the Files container — the app verifies their SHA256).
+   The nmp.onnx weights are TIER C (D-46): study/sideload only; the human
+   must know they may never ship in a commercial build (X-401).
 
 ---
 
 ## 6. THE QUEUE PROTOCOL (unchanged, but the rows are already there)
 
 - `QUEUE.md` Leto section: **L-601 (DONE), L-611/L-612 (DONE), L-614/L-615/
-  L-616 (DONE), L-617 (DONE), L-618 (DONE), L-613 + L-619 (TODO).**
+  L-616 (DONE), L-617 (DONE), L-618 (DONE), L-613 (REVIEW → DONE once
+  46740226221@ee90eac is read), L-619 (TODO).**
   **L-602 is the pre-existing APP STORE MEMO row — DO NOT touch it.** The
   ID gap is deliberate. Each item has exactly ONE row (the stale duplicates
   were deleted in the previous session).
