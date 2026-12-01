@@ -208,10 +208,9 @@ struct MixerView: View {
     /// The old code highlighted the button from `lane.isSoloed` alone, so a
     /// muted-but-soloed lane showed a lit S while it was silent (mute wins
     /// over solo — the resolution rule). The lane row now shows the state
-    /// that is actually in effect.
+    /// that is actually in effect (the model's own decision).
     private func isEffectivelySoloed(_ lane: MixerLane) -> Bool {
-        guard lane.isSoloed, !lane.isMuted else { return false }
-        return player.mixer.lanes.contains { $0.isSoloed && !$0.isMuted }
+        player.mixer.isEffectivelySoloed(lane.part)
     }
 
     private var honestyFooter: some View {
@@ -219,7 +218,7 @@ struct MixerView: View {
             Text("Focus keeps every other stem audible at −12 dB — separated stems bleed into each other, so no preset promises isolation. Solo does mute the other lanes, but bleed into the soloed stem remains. Audio is never retuned (D-22).")
                 .font(Token.Fonts.caption)
                 .foregroundStyle(Color.pnTextSecondary)
-            Text("M silences one stem. S plays one stem alone and silences the rest; if you silence a stem with M while it is soloed, M wins and that stem stays silent. Moving a fader never unmutes a stem — use M for that.")
+            Text("M silences one stem. S plays one stem alone and silences the rest. M and S are independent — silencing a stem keeps its solo armed, and a stem that is both soloed and muted stays silent. Moving a fader never unmutes a stem — use M for that.")
                 .font(Token.Fonts.caption)
                 .foregroundStyle(Color.pnTextSecondary)
         }
@@ -277,6 +276,9 @@ private struct LaneRow: View {
                     ? (lane.isMuted ? "soloed but muted — muted wins, this lane is silent"
                                     : "soloed")
                     : "not soloed")
+                .accessibilityHint(isEffectivelySoloed
+                    ? "Playing alone; the other lanes are silent."
+                    : "Tap to play this stem alone and silence the others.")
 
                 Button {
                     onIntent(.mute(!lane.isMuted))

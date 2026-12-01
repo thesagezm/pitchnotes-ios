@@ -117,8 +117,40 @@ final class MixerModelTests: XCTestCase {
         model.setMuted(true, for: .t1)
         XCTAssertEqual(model.resolvedGain(for: .t1), 0,
                        "muting a soloed lane silences it (mute wins)")
+        XCTAssertFalse(model.isEffectivelySoloed(.t1),
+                       "a muted soloed lane is not EFFECTIVELY soloed")
+        // The solo stays ARMED (M and S are independent), so the lane
+        // remembers it was soloed and comes back when unmuted.
+        model.setMuted(false, for: .t1)
+        XCTAssertEqual(model.resolvedGain(for: .t1), 1.0, accuracy: 1e-9,
+                       "unmuting restores the solo — M and S are independent")
         XCTAssertEqual(model.resolvedGain(for: .instrumental), 0,
-                       "the other lanes are still muted by the solo")
+                       "the solo silences the other lanes again")
+    }
+
+    /// A soloed lane that is MUTED must not silence the whole mixer as
+    /// well — that would leave the user with NO sound and no way to tell
+    /// why.
+    func testMutedSoloedLaneDoesNotSilenceTheRest() {
+        var model = mixer(focus: nil)
+        model.setSoloed(true, for: .t1)
+        model.setMuted(true, for: .t1)
+        XCTAssertEqual(model.resolvedGain(for: .instrumental), 1.0, accuracy: 1e-9,
+                       "the rest of the mixer keeps playing — the only solo is muted")
+    }
+
+    /// Soloing a MUTED lane leaves the mute armed (the mute wins) instead
+    /// of silently unmuting it.
+    func testSoloingAMutedLaneLeavesTheMuteArmed() {
+        var model = mixer(focus: nil)
+        model.setMuted(true, for: .t1)
+        model.setSoloed(true, for: .t1)
+        XCTAssertEqual(model.resolvedGain(for: .t1), 0,
+                       "the mute still wins after the solo")
+        model.setMuted(false, for: .t1)
+        XCTAssertEqual(model.resolvedGain(for: .t1), 1.0, accuracy: 1e-9)
+        XCTAssertEqual(model.resolvedGain(for: .instrumental), 0,
+                       "the solo is still armed")
     }
 
     /// A fader move NEVER unmutes. The old `setFader` cleared `isMuted`
@@ -148,8 +180,10 @@ final class MixerModelTests: XCTestCase {
     /// opened with the accompaniment forward and the voice 12 dB back.
     func testPreferredFocusTargetPrefersTheVoice() {
         XCTAssertEqual(MixerModel.preferredFocusTarget([.instrumental, .vocals]), .vocals)
-        XCTAssertEqual(MixerModel.preferredFocusTarget([.bass, .t1]), .t1,
-                       "a singable voice part wins")
+        XCTAssertEqual(MixerModel.preferredFocusTarget([.bass, .t1]), .bass,
+                       "a singable voice part wins, in CONTRACT order (bass < t1)")
+        XCTAssertEqual(MixerModel.preferredFocusTarget([.t1, .bass]), .bass,
+                       "the result does not depend on the array order")
         XCTAssertEqual(MixerModel.preferredFocusTarget([.instrumental]), .instrumental,
                        "with nothing else, the first lane")
         XCTAssertNil(MixerModel.preferredFocusTarget([]))
