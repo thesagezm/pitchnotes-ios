@@ -1,4 +1,4 @@
-# HANDOFF — the human's 10-item list (Leto, 2026-12-01, FOURTH REWRITE — 9 of 10 landed)
+# HANDOFF — the human's 10-item list (Leto, 2026-12-02, FIFTH REWRITE — 9 of 10 landed; #4's CI proof was RED, the root cause is FIXED)
 
 **You are Leto.** Continue the human's 10-item list in this chat. The human is
 moving to a NEW chat — start by reading this file, then `QUEUE.md`'s Leto
@@ -29,16 +29,31 @@ section + the LOG top, then `git log`.
   machine, so the Linux EngineCore job runs locally:
   ```
   cd /home/sagestation/code/pitchnotes-ios-main-wt
-  docker run --rm -v "$PWD":/w -w /w/Engine swift:6.1 swift test --scratch-path /tmp/enginebuild
+  docker run --rm -m 4g -v "$PWD":/w -w /w/Engine swift:6.1 swift test --scratch-path /tmp/enginebuild -j 1
   ```
-  (add `--filter <Suite>` to narrow). It caught a REAL compile error before
-  an earlier push. **The full `Tests/Logic` package needs GRDB, whose clone
+  (`-m 4g` and `-j 1` are REQUIRED on this 7.6 GB host — the parallel build
+  dies with a bare `error: fatalError` that HIDES the real compile error; add
+  `--filter <Suite>` to narrow.) It caught a REAL compile error before an
+  earlier push. **The full `Tests/Logic` package needs GRDB, whose clone
   keeps dying on network resets — re-confirmed AGAIN this session (`curl 56
   Recv failure`) ⇒ the full PitchLogic suite stays CI-only.** For PitchLogic
   changes that do NOT need GRDB, build a scratch package in /tmp with
   `.package(path: "/w/Engine")` (or with NO dependency at all when the new
   file only needs Foundation) and copy the changed files in — that is how the
   17 L-618 progress tests were run locally (17/17 green).
+- **THE SAME IMAGE COMPILES C++ — AND YOU MUST USE IT FOR `vendor/**` AND THE
+  APP TARGET'S C++ (this is the lesson of #4's RED, and it is NEW).** The
+  Swift loop CANNOT see a C++ error, and the basicpitch-spike compiles the
+  vendored file at `-std=c++20` while the app target compiles it at
+  `gnu++17` ⇒ a vendored file both builds touch MUST compile under BOTH, and
+  ONLY a local `clang++` run proves it:
+  ```
+  docker run --rm -m 4g -v "$PWD":/w -w /w swift:6.1 bash -lc '
+    clang++ -std=gnu++17 -fsyntax-only \
+      -I vendor/demucs.cpp/third_party/eigen -I vendor/basicpitch/src \
+      vendor/basicpitch/src/midi_notes.cpp'
+  ```
+  Run it for `gnu++17` AND `gnu++20`.
 - **D-51 §5: no device number may ever be fabricated.** M2/M3/M4 are NOT
   device-verified. Every benchmark number is RUNNER/dev-box labelled.
 - **D-46 / D-53: the basic-pitch `nmp.onnx` weights are TIER C** (MAESTRO +
@@ -103,16 +118,18 @@ final answer to the human AND in `Docs/VERIFICATION-CHECKLIST.md`.
 | #3 thermal optional | L-612 | **DONE — GREEN 9/9 (46645294953@f7e216f).** |
 | #8 demo rows | L-617 | **DONE — GREEN 9/9 (46649136369@13b12f0).** |
 | #9 progress indicators | L-618 | **DONE — GREEN 9/9 (46662794213@a2b93aa).** |
-| #4 note-tracker pipeline | L-613 | **DONE — GREEN in the local Docker loop; the CI compile proof 46740226221@ee90eac is in flight.** |
+| #4 note-tracker pipeline | L-613 | **CODED + PUSHED. The CI compile proof 46740226221@ee90eac was RED on ONE C++ error (a C++20-vs-C++17 spelling in the vendored basicpitch); the fix is `f4dc2be` and run 47084072450@f4dc2be is IN FLIGHT.** |
 | #10 graded-session UI | L-619 | TODO — root cause READ (see §4). |
 | master verification list | — | **NOT DELIVERED YET — the human is waiting for it.** |
 
 **NINE of the ten are LANDED.** Eight of them are DONE and GREEN 9/9 on CI
 (every one of them includes `build-ipa` ⇒ the IPA the human installs); #4
-(L-613) is coded, tested and PUSHED (run 46740226221@ee90eac in flight — that
-run is the app-target COMPILE proof of the C++ bridge + the vendored
-basicpitch under the ORT pod, which is the only thing that could not be
-proven locally on Linux).
+(L-613) is coded, tested and PUSHED — and its CI compile proof came back
+**RED on one C++ error**, whose root cause was found, reproduced locally and
+**fixed at `f4dc2be`** (the vendored basicpitch used C++20's parenthesized
+aggregate init while the app target compiles `gnu++17`; the fix makes the
+file build under BOTH standards, with a value-parity proof). The re-run
+**47084072450@f4dc2be** is IN FLIGHT.
 
 **NOT DEVICE-VERIFIED — NO DEVICE NUMBER MAY BE FABRICATED (D-51 §5):** on no
 device has the basic-pitch model itself been run. The weight onboarding, the
@@ -120,13 +137,16 @@ on-device RTF and an actual `notes/VOCALS.json` inside a real import are NOT
 verified. Say so, always.
 
 **Commits on `main` (all pushed, newest first):**
+- `f4dc2be` vendor: L-613 FIX (PATCH 8) — the vendored basicpitch builds under
+  BOTH gnu++17 (the app) and gnu++20 (the spike)
+- `b2564f8` docs: the handoff doc's FOURTH rewrite
 - `6e6f828` queue: L-613 → REVIEW
 - `ee90eac` import: L-613 — THE NOTE-TRACKER PIPELINE RUNS (the bridge wired +
   `notes/<PART>.json` written)
 - `f85054e` queue: claim L-613
 - `a2b93aa` progress: L-618 — every long operation shows a progress indicator
 - `9df553c` queue: L-618 → REVIEW (+ the LOG)
-- `13b12f0` library: L-617 — the demo rows are GONE
+- `13b12f0` library: L-617 — the DEMO ROWS ARE GONE
 - `f7e216f` import: L-611 + L-612 — the bypass + the optional regulator
 - `6a35ba4` decisions: D-62 + the handoff
 - `467a259` mixer: the RED was my own test's expectation (the code was right)
@@ -147,7 +167,14 @@ verified. Say so, always.
 - `46645294953@f7e216f` — **GREEN 9/9** (the bypass + the regulator).
 - `46649136369@13b12f0` — **GREEN 9/9** (the demo-row removal).
 - `46662794213@a2b93aa` — **GREEN 9/9** (the progress indicators).
-- `46740226221@ee90eac` — **IN FLIGHT** (the note-tracker wiring; the compile proof of the C++ bridge + the vendored basicpitch).
+- `46740226221@ee90eac` — **RED in `build-ipa` on ONE error** (the note-tracker
+  wiring): `no matching constructor for initialization of 'basic_pitch::NoteEvent'`
+  at `vendor/basicpitch/src/midi_notes.cpp:128`/`:325`. **Root cause: the
+  vendored code used C++20's parenthesized aggregate init; the app target is
+  `gnu++17`; the spike compiles the same file at `-std=c++20`, so NO test ever
+  exercised the C++17 spelling.** Fixed at `f4dc2be` (PATCH 8).
+- `47084072450@f4dc2be` — **IN FLIGHT** (the note-tracker wiring, again — the
+  app-target compile proof of the C++ bridge + the vendored basicpitch).
 
 ---
 
@@ -228,7 +255,7 @@ verified. Say so, always.
   replaced by "This bundle could not be read…".
 - `LibrarySong.scenarioCaption` is GONE (the field and its two uses).
 
-### #4 — the note-tracker pipeline (CODED + PUSHED, the CI proof in flight)
+### #4 — the note-tracker pipeline (CODED + PUSHED; the CI proof was RED, the root cause is FIXED, the re-run is in flight)
 
 - **NEW `Engine/Transclusion/module.modulemap`** — NO, the real path is
   `Engine/Transcription/module.modulemap`: `module BasicPitchShim { header
@@ -290,10 +317,48 @@ noteTrackModelURL:)`;
   band, and the pure rules.
 
 **PROVEN LOCALLY:** 8 new EngineCore tests GREEN; the WHOLE EngineCore suite
-GREEN (360 cases / 36 suites / 0 failures) in the local Docker `swift:6.1`
-loop; 4 PitchLogic tests GREEN in a `/tmp` scratch package with a
+GREEN (359 tests / 0 failures) in the local Docker `swift:6.1` loop; 4
+PitchLogic tests GREEN in a `/tmp` scratch package with a
 `.package(path: "/w/Engine")` dependency (GRDB's clone still dies on network
 resets, so the full PitchLogic suite stays CI-only).
+
+**THE RED AND THE FIX — THE NEXT CHAT MUST NOT RE-DIAGNOSE THIS (the CI
+compile proof run 46740226221@ee90eac FAILED, and the fix is `f4dc2be`):**
+
+- **THE RED:** `build-ipa` failed with ONE error, twice:
+  `error: no matching constructor for initialization of 'basic_pitch::NoteEvent'`
+  at `vendor/basicpitch/src/midi_notes.cpp:128` and `:325`. Everything else
+  was GREEN — the logic-tests job passed all 14 steps, the separation/ribbon/
+  silero/bench spikes passed, and `ort_inference.cpp` itself compiled (warnings
+  only) ⇒ **the `__has_include` ORT header resolution WORKS.**
+- **THE ROOT CAUSE — A C++ STANDARD MISMATCH:** the vendored basicpitch built
+  its note events with `note_events.emplace_back(a, b, c, d, nullopt)` —
+  C++20's **parenthesized aggregate initialization (P0960)**, a C++20-ONLY
+  spelling. The app target compiles the vendored C++ as `gnu++17`
+  (`project.yml`: `CLANG_CXX_LANGUAGE_STANDARD: gnu++17`, pinned there for the
+  vendored demucs.cpp per D-32.4 / X-201), while the **basicpitch-spike
+  compiles the SAME file with `-std=c++20`** (`Tests/Spikes/basicpitch_real.py`)
+  ⇒ **the C++17 spelling of the app target was never exercised by any test.**
+  The upstream code was never broken; the two builds disagreed about the
+  language.
+- **THE FIX (`f4dc2be`, `vendor/**` is LETO's lane per D-39 §7 — a compile
+  failure there is a FIX on Leto, never a vendor edit by Paul):** the two
+  constructions are now `note_events.push_back(basic_pitch::NoteEvent{...})`
+  with explicit `static_cast<int>` on the integer members. **Braced aggregate
+  initialization is valid in C++17 AND C++20 and fills the SAME five members
+  in the SAME order** ⇒ the decoded note events are IDENTICAL and the spike's
+  parity assertion against the Python reference still holds. The casts are the
+  narrowing fix braced-init requires (Eigen's `Index` is `long`); every value
+  is in range, so they change nothing.
+- **THE PROOF IS LOCAL AND IT IS A REAL PROOF:** (a) the patched file compiles
+  clean under BOTH `clang++ -std=gnu++17` AND `-std=gnu++20`; (b) a
+  value-parity harness compiled the upstream spelling and the patched spelling
+  side by side and asserted all five members equal — **PARITY OK**; (c) the
+  whole EngineCore suite is GREEN (359 tests, 0 failures); (d)
+  `BasicPitchBridge.cpp` compiles clean under `gnu++17` too (it was the file
+  CI never reached, because the batch aborted first). **PATCH 8 is logged in
+  `vendor/basicpitch/patches.log`** and the vendored README's patch count is 8.
+- **THE RE-RUN IS IN FLIGHT:** `47084072450@f4dc2be`.
 
 **THREE LESSONS WORTH KEEPING:** (1) the Docker loop needs
 `-m 4g ... -j 1` on this 7.6 GB host — the parallel build crashed twice with
@@ -303,8 +368,24 @@ label mistake was in my TEST — and the test's part-list expectation was the
 L-615 display-order vs voice-rank confusion AGAIN (the implementation was
 right both times); (3) `/tmp` IS WIPED BETWEEN AGENT CHATS — the queue tool
 (`/tmp/queue_log.py`) and every temp file were gone this session, so the next
-chat must recreate them (the LOG insertion script is at
-`/tmp/insert_log.py` NOW, but expect it gone too).
+chat must recreate them (expect them gone too).
+
+**A FOURTH LESSON, AND IT IS THE GENERAL ONE:** **THE DOCKER LOOP PROVES
+SWIFT, NOT C++.** The vendored C++ the app target compiles had NEVER been
+compiled at `gnu++17` locally — the Swift tests cannot see a C++ error, and
+the spike compiles the same file at `-std=c++20`, so the two builds disagreed
+about the language and NOTHING caught it until CI. **For any change that
+touches `vendor/**` or the app target's C++, the next chat must ALSO run the
+C++ compile locally**, inside the same `swift:6.1` image (it has `clang++`):
+```
+docker run --rm -m 4g -v "$PWD":/w -w /w swift:6.1 bash -lc '
+  clang++ -std=gnu++17 -fsyntax-only \
+    -I vendor/demucs.cpp/third_party/eigen -I vendor/basicpitch/src \
+    vendor/basicpitch/src/midi_notes.cpp'
+```
+**AND THE SPIKE'S STANDARD MATTERS:** the app target is `gnu++17`, the
+basicpitch-spike is `-std=c++20` ⇒ **a vendored file that both builds touch
+must compile under BOTH.** That is the invariant the PATCH 8 fix restores.
 
 ### #9 — the progress indicators (DONE, green)
 
@@ -415,13 +496,23 @@ and the OFFLINE/airplane-mode promise.
 
 ## 5. THE ORDER TO WORK IN
 
-1. **CHECK THE IN-FLIGHT RUN FIRST (46740226221@ee90eac, the note-tracker
-   wiring).** It is the app-target COMPILE proof of the C++ bridge + the
-   vendored basicpitch under the ORT pod — the only thing Linux could not
-   prove. If it is RED, read the error (it will be a header path or a
-   missing symbol), fix it, and push ONE fix commit — the fire-and-continue
-   rule (§5 of AGENTS) applies. If it is GREEN, move #4 to DONE on the board.
+1. **CHECK THE IN-FLIGHT RUN FIRST (47084072450@f4dc2be, the note-tracker
+   wiring — the SECOND attempt).** It is the app-target COMPILE proof of the
+   C++ bridge + the vendored basicpitch under the ORT pod — the only thing
+   Linux could not prove. **THE FIRST ATTEMPT (46740226221@ee90eac) WAS RED**
+   on ONE error — the C++20-vs-`gnu++17` aggregate-init spelling in
+   `vendor/basicpitch/src/midi_notes.cpp` — and the root cause is ALREADY
+   FOUND, REPRODUCED LOCALLY and FIXED at `f4dc2be` (PATCH 8; the fix makes
+   the file build under BOTH `gnu++17` and `gnu++20`, with a value-parity
+   proof — see §3 #4). **The next chat must NOT re-diagnose this.** If the
+   re-run is GREEN → move #4 to DONE on the board (row + LOG + commit +
+   push). If it is RED again → read the error; it will be a DIFFERENT error
+   (the C++ one is fixed and locally proven), fix it, push ONE fix commit.
    **Do NOT push a second commit before checking.**
+   **AND IF YOU TOUCH `vendor/**` OR THE APP TARGET'S C++ AGAIN: run the
+   local `clang++` check for BOTH standards FIRST (see §0) — the Swift loop
+   cannot see a C++ error, and that gap is exactly what made #4's first run
+   red.**
 2. **#10 (L-619)** — the session highway + the live pitch trace. The visible
    "Smule/Simply Sing" gap. Root cause ALREADY READ (see §4 #10) — do not
    re-diagnose it: reuse the tuner's ribbon geometry (`RibbonMapping.swift`,
@@ -454,7 +545,7 @@ and the OFFLINE/airplane-mode promise.
 
 - `QUEUE.md` Leto section: **L-601 (DONE), L-611/L-612 (DONE), L-614/L-615/
   L-616 (DONE), L-617 (DONE), L-618 (DONE), L-613 (REVIEW → DONE once
-  46740226221@ee90eac is read), L-619 (TODO).**
+  47084072450@f4dc2be is read), L-619 (TODO).**
   **L-602 is the pre-existing APP STORE MEMO row — DO NOT touch it.** The
   ID gap is deliberate. Each item has exactly ONE row (the stale duplicates
   were deleted in the previous session).
