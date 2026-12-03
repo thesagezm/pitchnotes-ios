@@ -21,14 +21,17 @@ struct SessionView: View {
             header
             switch model.phase {
             case .ready:
-                EmptyView()
+                highway
             case .countIn(let remaining):
                 countInRing(remaining: remaining)
+                highway
                 controlsRow
             case .active:
+                highway
                 markersRow
                 controlsRow
             case .paused:
+                highway
                 pausedBanner
                 pausedControls
             case .done:
@@ -50,6 +53,31 @@ struct SessionView: View {
         .padding(Token.Spacing.s4)
         .accessibilityElement(children: .contain)
         .onDisappear { model.tearDownAudio() }
+    }
+
+    /// L-619 — THE SCROLLING NOTE HIGHWAY + THE LIVE PITCH TRACE.
+    ///
+    /// The reference notes scroll under the fixed playhead and the singer's
+    /// live pitch is the line over them; the bars carry the per-note
+    /// verdicts (hit / miss / not sung). It is a VIEW over what the grader
+    /// already produces — no second scorer, no new grading math.
+    private var highway: some View {
+        VStack(alignment: .leading, spacing: Token.Spacing.s1) {
+            SessionHighwayView(notes: model.highwayNotes,
+                               trace: model.highwayTrace,
+                               playheadT: model.highwayPlayhead_s,
+                               isDemo: model.isDemo)
+            Text(highwayCaption)
+                .font(Token.Fonts.caption)
+                .foregroundStyle(Color.pnTextSecondary)
+        }
+    }
+
+    private var highwayCaption: String {
+        if model.isDemo {
+            return "The notes scroll under the playhead. The line is the DEMO singer's synthetic stream — not a human."
+        }
+        return "The notes scroll under the playhead; your live pitch is the line. A gap means you were silent."
     }
 
     private var header: some View {

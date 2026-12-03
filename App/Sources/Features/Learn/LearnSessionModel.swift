@@ -69,10 +69,39 @@ final class LearnSessionModel: ObservableObject {
     /// says so; the user resumes explicitly.
     @Published private(set) var pausedByInterruption = false
 
+    // MARK: L-619 — the scrolling note highway (the bars, the trace, the playhead)
+
+    /// The reference notes as the highway draws them (the transformed view
+    /// axis) — rebuilt when a verdict lands, because the bars carry it.
+    @Published private(set) var highwayNotes: [SessionHighway.HighwayNote] = []
+    /// The live pitch trace (the singer's line) — a ROLLING buffer: the
+    /// trail behind the playhead only. The FULL history stays in
+    /// `liveFrames` (the grader's input); the trace is a view of it.
+    @Published private(set) var highwayTrace: [SessionHighway.TracePoint] = []
+    /// The playhead's position (the reference's "now").
+    @Published private(set) var highwayPlayhead_s: Double = 0
+    /// The trace point counter (the trace points' identity).
+    private var highwayTraceIndex = 0
+    /// The C-19 config the LIVE trace is decided with — CACHED: the trace is
+    /// decided on every live frame, and the settings store (UserDefaults +
+    /// JSON) must not be read 62 times a second. Refreshed per run and
+    /// whenever the session's own picks change.
+    private var traceConfig: GradingConfig = GradingConfig()
+
     // The READY sheet's controls (§5.4).
-    @Published var selectedPart: Part
-    @Published var tolerancePreset: Int = 50      // ±50 / ±25 / ±10 (C-19 stops)
-    @Published var octaveEquivalence: Bool = true
+    @Published var selectedPart: Part {
+        didSet {
+            guard oldValue != selectedPart else { return }
+            // L-619: the highway's bars follow the sung part.
+            refreshHighwayNotes()
+        }
+    }
+    @Published var tolerancePreset: Int = 50 {    // ±50 / ±25 / ±10 (C-19 stops)
+        didSet { traceConfig = effectiveConfig }
+    }
+    @Published var octaveEquivalence: Bool = true {
+        didSet { traceConfig = effectiveConfig }
+    }
     @Published var countIn_beats: Int = 4         // 0 / 2 / 4 (C-19 bounds [0, 8])
     @Published private(set) var latencyBadge: LatencyResolver.Badge = .uncalibrated
 
@@ -155,6 +184,12 @@ final class LearnSessionModel: ObservableObject {
         self.countIn_beats = stored.countIn_beats
         recompose()
         refreshLatency()
+        // L-619: the live trace's config (the didSet does not fire during
+        // init) — one read of the settings, not one per frame.
+        self.traceConfig = effectiveConfig
+        // …and the highway's bars, so the READY screen already shows the
+        // notes the singer is about to sing.
+        refreshHighwayNotes()
     }
 
     // MARK: The C-14 composition (overlay → score-informed → heuristic)
@@ -324,6 +359,16 @@ final class LearnSessionModel: ObservableObject {
         let environment = currentEnvironment
         referenceEnd_s = composed[selectedPart]?.notes
             .map { environment.transformedTime($0.end_s) }.max() ?? 0
+
+        // L-619: the highway's fresh state — the bars (the composed reference
+        // on the view axis), an empty trace and the playhead at zero.
+        traceConfig = effectiveConfig
+        highwayTrace = []
+        highwayTraceIndex = 0
+        highwayPlayhead_s = 0
+        highwayNotes = SessionHighway.notes(reference: referenceTrack(),
+                                           environment: environment,
+                                           markers: [:])
 
         tearDownAudio()
         wireSessionObservers()
@@ -562,6 +607,7 @@ final class LearnSessionModel: ObservableObject {
         let closed = SessionFeedback.closedNoteIndices(
             reference: composed[selectedPart] ?? NoteTrack(part: selectedPart, notes: []),
             environment: environment, atLiveTime_s: aligned.t)
+        var markersChanged = false
         for index in closed where markers[index] == nil {
             let note = composed[selectedPart]?.notes.indices.contains(index) == true
                 ? composed[selectedPart]!.notes[index] : nil
@@ -573,7 +619,45 @@ final class LearnSessionModel: ObservableObject {
             markers[index] = SessionFeedback.marker(for: note, frames: inSpan,
                                                     environment: environment,
                                                     config: effectiveConfig)
+            markersChanged = true
         }
+        // L-619: the bars carry the verdicts — a note that was hit is green,
+        // a miss orange, a note the singer never touched stays EMPTY.
+        if markersChanged {
+            refreshHighwayNotes()
+        }
+
+        // L-619: the highway's LIVE PITCH TRACE — the tuner's decision
+        // (`RibbonMapper`) on the session's axes, and the playhead's position.
+        // The trace is the singer's line: an unvoiced frame is a GAP, never
+        // an interpolated pitch.
+        let point = SessionHighway.tracePoint(id: highwayTraceIndex,
+                                              frame: aligned,
+                                              notes: highwayNotes,
+                                              environment: environment,
+                                              config: traceConfig)
+        highwayTraceIndex += 1
+        highwayTrace.append(point)
+        // Keep the trail bounded — the singer's line stays visible behind the
+        // playhead; the FULL history stays in `liveFrames` (the grader's).
+        let cutoff = point.t - SessionHighway.traceTrailSeconds
+        while let first = highwayTrace.first, first.t < cutoff {
+            highwayTrace.removeFirst()
+        }
+        highwayPlayhead_s = SessionHighway.playheadTime(for: aligned)
+    }
+
+    /// The session's composed reference for the selected part (an empty track
+    /// when there is none) — the highway's bars are built from it.
+    private func referenceTrack() -> NoteTrack {
+        composed[selectedPart] ?? NoteTrack(part: selectedPart, notes: [])
+    }
+
+    /// Rebuilds the highway's bars (the part changed, or a verdict landed).
+    private func refreshHighwayNotes() {
+        highwayNotes = SessionHighway.notes(reference: referenceTrack(),
+                                           environment: currentEnvironment,
+                                           markers: markers)
     }
 
     // MARK: The grade (J-401)
