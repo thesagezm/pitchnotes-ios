@@ -125,8 +125,22 @@ apply_melodia_trick(Eigen::MatrixXf &remaining_energy,
         amplitude /= (i_end - i_start);
 
         // Store note event (start, end, MIDI pitch, amplitude)
-        note_events.emplace_back(i_start, i_end, freq_idx + MIDI_OFFSET,
-                                 amplitude, std::nullopt);
+        // PITCHNOTES PATCH 8 (L-613 FIX, Leto's lane — D-39 §7): upstream used
+        // `emplace_back(a, b, c, d, nullopt)`, which is C++20's PARENTHESIZED
+        // aggregate initialization (P0960) — a C++20-ONLY spelling. The app
+        // target compiles the vendored C++ as gnu++17 (project.yml, pinned for
+        // the vendored demucs.cpp per D-32.4), so the same source has to build
+        // under BOTH standards: the basicpitch-spike compiles it with
+        // -std=c++20, the app with gnu++17. Braced aggregate initialization is
+        // valid in C++17 AND C++20 and fills the SAME five members in the SAME
+        // order, so the decoded note events are byte-for-byte identical — the
+        // spike's parity assertion against the Python reference still holds.
+        // The explicit int casts are what braced init needs (a `long` (Eigen's
+        // Index) to `int` narrowing is ill-formed in a braced-init-list);
+        // the values are in-range, so the casts change nothing.
+        note_events.push_back(basic_pitch::NoteEvent{
+            static_cast<int>(i_start), static_cast<int>(i_end),
+            static_cast<int>(freq_idx + MIDI_OFFSET), amplitude, std::nullopt});
     }
 }
 
@@ -322,8 +336,13 @@ basic_pitch::output_to_notes_polyphonic(const basic_pitch::InferenceResult &infe
         }
         amplitude /= (i - note_start_idx);
 
-        note_events.emplace_back(note_start_idx, i, freq_idx + MIDI_OFFSET,
-                                 amplitude, std::nullopt);
+        // PITCHNOTES PATCH 8 (L-613 FIX, Leto's lane — D-39 §7): see the note
+        // at the first construction site above — braced aggregate init builds
+        // under BOTH gnu++17 (the app target) and gnu++20 (the spike), with
+        // identical member values.
+        note_events.push_back(basic_pitch::NoteEvent{
+            static_cast<int>(note_start_idx), static_cast<int>(i),
+            static_cast<int>(freq_idx + MIDI_OFFSET), amplitude, std::nullopt});
     }
 
     if (use_melodia_trick)
