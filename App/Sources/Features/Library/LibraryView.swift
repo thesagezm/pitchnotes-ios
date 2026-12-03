@@ -8,7 +8,9 @@ import PitchLogic
 /// Rows carry duration, part chips, a cappella/confidence badges, on-disk
 /// size, import date and swipe-to-delete. Storage totals in the header.
 struct LibraryView: View {
-    @StateObject private var model = LibraryModel()
+    /// The library's state is owned by the shell (L-622) so the Learn tab can
+    /// see the same truth — one scan of the disk, one model.
+    @ObservedObject var model: LibraryModel
     @StateObject private var importModel = ImportModel()
     @Environment(\.scenePhase) private var scenePhase
     @State private var songToDelete: LibrarySong?

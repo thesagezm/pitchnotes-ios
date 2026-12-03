@@ -8,19 +8,34 @@ import EngineCore
 /// the DEMO path grades the synthetic tracks (labelled); the real-bundle path
 /// arrives with the library wiring (the same launcher takes a bundle's
 /// `rawTracks` + directory and reads its corrections through C-14).
+///
+/// L-622 (the human's list): THE DEMOS GO AWAY ONCE THE HUMAN HAS CONFIGURED
+/// SOMETHING. The demo session is a FIRST-RUN affordance: it is offered while
+/// the library holds no real song, and it disappears the moment an import
+/// lands — the demo can never sit next to the human's own work and be
+/// mistaken for it.
+///
+/// L-621 (the human's list): **THE VOCAL RANGES ARE VISIBLE HERE.** The human
+/// asked "when am i supposed to see the vocal ranges and calibration??" — the
+/// answer is: the ranges are on THIS screen (every voice part's contract
+/// range, the same C-6.1 presets the tuner draws and the assignment engine
+/// uses), and the per-song calibration lives with the song's piano roll
+/// (Library → the song → Piano roll).
 struct LearnView: View {
+    /// The library's state (owned by the shell — L-622): the demo is offered
+    /// only while there is no real song on the phone.
+    @ObservedObject var libraryModel: LibraryModel
     @State private var isLauncherPresented = false
     @State private var session: LearnSessionModel?
+
+    /// True while the phone holds no imported song (the first-run state).
+    private var hasRealSongs: Bool { !libraryModel.songs.isEmpty }
 
     var body: some View {
         VStack(spacing: Token.Spacing.s3) {
             TunerRibbonView()
-            Button {
-                isLauncherPresented = true
-            } label: {
-                Label("Start a graded session (demo)", systemImage: "music.mic")
-            }
-            .buttonStyle(.borderedProminent)
+            sessionEntry
+            vocalRanges
         }
         .sheet(isPresented: $isLauncherPresented) {
             SessionLauncherView(
@@ -39,6 +54,72 @@ struct LearnView: View {
         .fullScreenCover(item: $session) { model in
             SessionView(model: model) { session = nil }
         }
+    }
+
+    // MARK: - The graded session entry
+
+    /// The graded session's entry point.
+    ///
+    /// L-622: while the library is EMPTY the demo session is the only way to
+    /// try the screen (and it is labelled as synthetic, everywhere). Once the
+    /// human has imported a song, the demo is GONE and the entry points at the
+    /// real work: Library → the song → "Learn this song (graded session)".
+    @ViewBuilder
+    private var sessionEntry: some View {
+        if hasRealSongs {
+            VStack(alignment: .leading, spacing: Token.Spacing.s1) {
+                Label("Start a graded session", systemImage: "music.mic")
+                    .font(Token.Fonts.body)
+                    .foregroundStyle(Color.pnTextSecondary)
+                Text("Open the Library, tap your song, then tap “Learn this song (graded session)”. It runs over your own track — the demo session is gone once you have a song of your own.")
+                    .font(Token.Fonts.caption)
+                    .foregroundStyle(Color.pnTextSecondary)
+            }
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .padding(Token.Spacing.s2)
+            .background(Color.pnSurface, in: RoundedRectangle(cornerRadius: Token.Radius.card))
+        } else {
+            Button {
+                isLauncherPresented = true
+            } label: {
+                Label("Start a graded session (demo)", systemImage: "music.mic")
+            }
+            .buttonStyle(.borderedProminent)
+            Text("This is a DEMO with synthetic notes and a synthetic singer — no song of yours is involved. Import a song and the demo disappears.")
+                .font(Token.Fonts.caption)
+                .foregroundStyle(Color.pnTextSecondary)
+        }
+    }
+
+    // MARK: - The vocal ranges (L-621)
+
+    /// Every voice part's range — the CONTRACT's C-6.1 presets, the same ones
+    /// the tuner draws and the voice assignment scores against.
+    ///
+    /// The human asked where the ranges are: HERE, without hunting. The
+    /// per-song calibration (the user's own names and range nudges) is with
+    /// the song — the footer says exactly where.
+    private var vocalRanges: some View {
+        VStack(alignment: .leading, spacing: Token.Spacing.s1) {
+            Text("Vocal ranges")
+                .font(Token.Fonts.body)
+            ForEach(PartRangeChips.all, id: \.part) { range in
+                HStack {
+                    Text(range.part.displayName)
+                        .font(Token.Fonts.caption)
+                    Spacer()
+                    Text(range.presetName)
+                        .font(Token.Fonts.caption)
+                        .foregroundStyle(Color.pnTextSecondary)
+                }
+            }
+            Text("These are the standard ranges. To adjust them for a song (or rename a part), open the song in the Library → Piano roll → ranges. The tuner and the voice assignment use the same ranges.")
+                .font(Token.Fonts.caption)
+                .foregroundStyle(Color.pnTextSecondary)
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .padding(Token.Spacing.s2)
+        .background(Color.pnSurface, in: RoundedRectangle(cornerRadius: Token.Radius.card))
     }
 }
 

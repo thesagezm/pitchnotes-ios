@@ -100,10 +100,10 @@ struct BundleInspectorView: View {
                                      isMock: false,
                                      bundleDirectory: song.bundleDirectory)
                 } label: {
-                    Label("Piano roll", systemImage: "music.note.list")
+                    Label("Piano roll & vocal ranges", systemImage: "music.note.list")
                         .fontWeight(.semibold)
                 }
-                .accessibilityHint("Per-part note tracks with confidence shading and unison badges")
+                .accessibilityHint("Per-part note tracks with confidence shading, unison badges and the per-song range calibration")
             } else {
                 Label("No note tracks in this bundle yet — they arrive with the engine's note tracker.",
                       systemImage: "clock.badge.questionmark")
@@ -111,40 +111,36 @@ struct BundleInspectorView: View {
                     .foregroundStyle(Color.pnTextSecondary)
             }
 
-            NavigationLink {
-                // The demo tracks have no bundle — C-11's overlay has no
-                // home, so corrections to them are not saved (and the screen
-                // says so).
-                NoteTracksScreen(songTitle: "Demo",
-                                 rawTracks: MockNoteTracks.demoTracks(),
-                                 duration_s: MockNoteTracks.demoDuration_s,
-                                 isMock: true,
-                                 bundleDirectory: nil)
-            } label: {
-                Label("Piano roll (demo mock tracks)", systemImage: "wand.and.stars")
-            }
-            .accessibilityHint("Synthetic notes that show how the piano roll works")
-
             // J-303: the UltraStar export. One `.txt` per part, shareable so
-            // the file can be checked in an EXTERNAL UltraStar player. When
-            // the bundle has no real tracks yet, the DEMO tracks are exported
-            // instead — clearly labelled as synthetic, never as a chart of the
-            // song.
-            NavigationLink {
-                UltraStarExportView(tracks: song.hasNoteTracks ? song.noteTracks : MockNoteTracks.demoTracks(),
-                                    songTitle: song.manifest.title,
-                                    isMock: !song.hasNoteTracks)
-            } label: {
-                Label("Export UltraStar (.txt)", systemImage: "square.and.arrow.up")
+            // the file can be checked in an EXTERNAL UltraStar player.
+            //
+            // L-622: the export NEVER falls back to the synthetic demo tracks
+            // for a REAL song — a file exported under this song's name must
+            // be this song's notes. A bundle with no note tracks says so.
+            if song.hasNoteTracks {
+                NavigationLink {
+                    UltraStarExportView(tracks: song.noteTracks,
+                                        songTitle: song.manifest.title,
+                                        isMock: false)
+                } label: {
+                    Label("Export UltraStar (.txt)", systemImage: "square.and.arrow.up")
+                }
+                .accessibilityHint("Writes one UltraStar text file per voice part")
+            } else {
+                Label("Nothing to export yet — the UltraStar export needs this song's note tracks.",
+                      systemImage: "square.and.arrow.up")
+                    .font(Token.Fonts.caption)
+                    .foregroundStyle(Color.pnTextSecondary)
             }
-            .accessibilityHint("Writes one UltraStar text file per voice part")
 
             // J-304: the score import + alignment review. The REAL entry uses
             // the bundle's own tracks; the screen loads the user's corrections
-            // ITSELF (from `corrections/` inside the bundle directory), so the
-            // C-14 "your corrections win" rule is READ, never guessed. The
-            // DEMO entry is the synthetic score — clearly labelled, and it
-            // never claims to be a parsed score.
+            // ITSELF (from `corrections/` inside the bundle directory), so
+            // the C-14 "your corrections win" rule is READ, never guessed.
+            //
+            // L-622: the demo score entry is GONE from a real song's
+            // inspector — a synthetic score next to the human's own song is
+            // exactly the confusion the human reported.
             if song.hasNoteTracks {
                 NavigationLink {
                     ScoreReviewView(songTitle: song.manifest.title,
@@ -157,16 +153,6 @@ struct BundleInspectorView: View {
                 }
                 .accessibilityHint("Import a MusicXML score, compare it with the detected notes, accept or reject the alignment")
             }
-
-            NavigationLink {
-                ScoreReviewView(songTitle: "Demo",
-                                rawTracks: MockNoteTracks.demoTracks(),
-                                bundleDirectory: nil,
-                                isMock: true)
-            } label: {
-                Label("Score & alignment (demo mock tracks)", systemImage: "wand.and.stars")
-            }
-            .accessibilityHint("A synthetic score built from the demo notes — not a parsed MusicXML file")
         } header: {
             Text("Note tracks (M3)")
         } footer: {

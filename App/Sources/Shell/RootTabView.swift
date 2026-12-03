@@ -5,6 +5,11 @@ import SwiftUI
 /// re-designing the shell.
 struct RootTabView: View {
     @State private var selection: AppTab = .learn
+    /// The library's state is owned HERE (L-622) so the Learn tab can see
+    /// whether the phone holds any REAL song — the demo affordances are a
+    /// first-run thing and disappear the moment the human has imported
+    /// something. One model, two tabs, one scan of the disk.
+    @StateObject private var libraryModel = LibraryModel()
 
     var body: some View {
         TabView(selection: $selection) {
@@ -28,8 +33,8 @@ struct RootTabView: View {
     @ViewBuilder
     private func content(for tab: AppTab) -> some View {
         switch tab {
-        case .learn: LearnView()
-        case .library: LibraryView()
+        case .learn: LearnView(libraryModel: libraryModel)
+        case .library: LibraryView(model: libraryModel)
         case .theory: TheoryView()
         case .ear: EarTrainingView()
         case .settings: SettingsView()
