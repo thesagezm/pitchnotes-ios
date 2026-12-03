@@ -16,6 +16,78 @@ Entry format (one `##` block per decision):
 
 ---
 
+## D-63 | 2026-12-03 UTC | Leto | RULED (**THE HUMAN'S THIRD ISSUE LIST — D-62's LANE DEVIATION IS EXTENDED TO THREE NEW ITEMS, IN THE SAME CHAT, ON THE SAME TERMS: (1) THE DEMOS GO AWAY ONCE THE HUMAN HAS CONFIGURED SOMETHING, (2) THE VOCAL RANGES + CALIBRATION MUST BE VISIBLE, (3) THE IMPORT MUST SPLIT THE VOCALS BY VOICE (T1, T2, …) INSTEAD OF CALLING EVERYTHING "VOCALS".**)
+
+**Context:** after the ten-item list was landed (L-601…L-619, nine of them
+GREEN 9/9 and L-619 GREEN 9/9 on 47130137396@85fa172), the human filed THREE
+more issues against the app they are testing on a real iPhone, in the same
+chat that D-62 governs: *"remove the demos once you configure something"*,
+*"when am i supposed to see the vocal ranges and calibration??"* and *"for the
+track i import cause everything is being taken as vocals and is not being
+seperated based on the voice e.g T11"*. The third one is the DEEPEST gap in
+the product so far: the basic-pitch bridge has always returned the model's
+MULTI-F0 POSTERIOR and P-303's voice assignment has always been able to turn
+that posterior into per-part note tracks (measured: macro part accuracy 1.000
+on the frozen SATB fixture and 0.989 on the moving one — Docs/BENCHMARKS.md
+§5.3) — but the import path only ever read the bridge's DECODED note events
+and wrote ONE flat track, so every imported song was "VOCALS" and no voice
+ever existed. The human's questions are therefore a WIRING gap, not a research
+gap, and they land in Paul-lane (`Engine/**`) and Jess-lane (`App/**`,
+`Tests/Logic/**`) files — the same lane question D-62 already answered for the
+ten items. The human's direct order in this chat ("continue", "do everything
+yourself", "will continue from another chat") is the written authorization,
+exactly as in D-62.
+
+**Ruling:**
+1. **D-62's DEVIATION EXTENDS to these three rows — L-620 (the per-voice
+   split), L-621 (the ranges + calibration), L-622 (the demos) — and to the
+   master verification checklist D-62 already names.** Leto may edit Paul-lane
+   and Jess-lane files for these items, on `main`, in the dedicated main
+   worktree only. Everything else in D-62 §2/§3/§4 survives verbatim: the
+   branch rule, "one main push per logical fix", never push a known-red tree,
+   CONTRACTS.md is not renegotiated by the hotfix work (any needed contract
+   change is ADDITIVE and needs its own ruling), the D-46/D-53 Tier C rail is
+   UNAFFECTED (`nmp.onnx` stays study/sideload-only, never called "clean",
+   X-401 stays open), and the D-51 §5 no-fabrication rail is UNAFFECTED
+   (nothing is device-verified; no device number may be invented).
+2. **THE PER-VOICE SPLIT IS A WIRING OF PROVEN ENGINE CODE, NOT A NEW
+   MODEL.** The salience posterior (P-302) and the assignment (P-303) already
+   exist on `main`, are already measured on committed SATB fixtures, and the
+   assignment's configuration is already pinned against the Python mirror by
+   `VoiceAssignmentTests`. What is new is the PATH: the bridge's posterior is
+   read (today it is discarded), the voice set is the USER's choice (the
+   engine never guesses a voicing from the mix), and the per-part tracks reach
+   the bundle.
+3. **THE VOICE SET IS A CHOICE, NEVER A DETECTION.** The number of voices
+   cannot be read reliably off a mix (a unison looks like one voice), and a
+   WRONG voice is worse than no voice — so the import setup sheet asks what
+   the song is. The mixed set keeps today's one-track shape; the barbershop
+   sets ask for four (T1, T2, Baritone, Bass) or five (T1, T2, Baritenor,
+   Baritone, Bass) parts.
+4. **THE STEMS ARE THE OPEN DESIGN QUESTION, AND THE HONESTY RULE FOR THEM
+   IS SET HERE.** A manifest part REQUIRES a stem file (C-1/V-rules), so a
+   per-voice part needs per-voice audio. Any per-voice stem this work
+   produces MUST be labelled for what it is: a pitch-tracked isolation is a
+   BEST-EFFORT separation with audible bleed, never an "isolated voice"; and
+   a guide stem (the mix gated to one voice's notes) is a GUIDE, not a
+   separation. The UI says which one the human is hearing. **NO per-voice
+   stem is ever presented as a clean voice, and NO per-voice result is
+   device-verified until a human has listened to it.**
+5. **THE NO-FABRICATION RAIL EXTENDS TO THE ASSIGNMENT'S ACCURACY.** The
+   measured numbers are RUNNER numbers on committed fixtures (0.989–1.000
+   macro part accuracy). A real song's split is a heuristic the human checks
+   on the piano roll and corrects — the copy says so where the choice is
+   made.
+
+**Affects:** AGENTS §1/§3/§12 (deviation, bounded), QUEUE.md rows L-620,
+L-621, L-622, `Engine/Sources/EngineCore/Transcription/VoiceTrackAssembly.swift`
+(new), `Engine/Sources/EngineCore/Bundle/ImportOrchestrator.swift`,
+`Engine/Transcription/BasicPitchTranscriber.swift`,
+`App/Sources/Features/Learn/LearnView.swift`,
+`App/Sources/Features/Library/BundleInspectorView.swift`,
+`App/Sources/Shell/RootTabView.swift`,
+`Docs/VERIFICATION-CHECKLIST.md`.
+
 ## D-62 | 2026-12-01 UTC | Leto | RULED (**THE HUMAN'S TEN-ITEM HOTFIX LIST — LETO EXECUTES ALL TEN, IN PAUL'S AND JESS'S FILES, ON `main`. The human's own words are the written authorization: "THE OTHER TWO PAUL AND JESS ARE DONE… SO DO EVERYTHING YOURSELF" and "Solve these issues yourself before we continue with m5". This DEVIATES from AGENTS §1/§12's lane ownership and from §3's "work happens ONLY on your own branch", and it is BOUNDED to those ten items (L-601, L-611…L-619, plus the mixer rows L-614/L-615/L-616). It is NOT a renewal of D-48 (which was bounded to M3 and ended at the `m3` tag) and it does NOT touch the M5 lane rows (J-5xx/P-5xx/L-5xx), whose normal ownership stands.**)
 
 **Context:** The human filed a ten-item issue list against the shipped app (a
