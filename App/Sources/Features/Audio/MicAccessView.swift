@@ -167,26 +167,21 @@ struct MicMeterRow: View {
     }
 }
 
-struct LatencyStubRow: View {
-    /// Persisted locally only (offline app; real calibration J-403/M4).
-    @AppStorage("latencyCompensationMs") private var latencyMs = 0
-
+/// L-627 (the human's device trip, item 7.5): the tuner's latency control
+/// was a STUB — a DISABLED slider writing to `@AppStorage("latencyCompensation
+/// Ms")`, a store THE SESSION NEVER READ (the grader reads
+/// `LatencyCalibration.defaultsKey`), labelled "real loopback calibration
+/// ships in M4" long after M4 shipped. **This is now the REAL control, the
+/// same one Settings → Audio → Latency calibration shows**: it writes the
+/// store the grader reads, so the number the user sets is the number the
+/// grader applies.
+struct LatencyCalibrationRow: View {
     var body: some View {
         DisclosureGroup {
-            VStack(alignment: .leading, spacing: Token.Spacing.s1) {
-                Slider(value: Binding(
-                    get: { Double(latencyMs) },
-                    set: { latencyMs = Int($0.rounded()) }
-                ), in: 0...300, step: 10)
-                .disabled(true) // STUB — wiring lands with P-104/J-403
-                .accessibilityLabel("Latency compensation")
-                .accessibilityValue("\(latencyMs) milliseconds")
-                Text("Stub — \(latencyMs) ms placeholder. Real loopback calibration ships in M4 (J-403): the app plays a click, hears it on the mic, and sets the offset for you.")
-                    .font(Token.Fonts.caption)
-                    .foregroundStyle(Color.pnTextSecondary)
-            }
+            LatencyCalibrationControls()
+                .padding(.vertical, Token.Spacing.s1)
         } label: {
-            Label("Latency compensation (M4)", systemImage: "timer")
+            Label("Latency compensation", systemImage: "timer")
                 .font(Token.Fonts.caption)
                 .foregroundStyle(Color.pnTextSecondary)
         }

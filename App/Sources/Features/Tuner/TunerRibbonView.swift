@@ -32,7 +32,7 @@ struct TunerRibbonView: View {
             ribbon
             controls
             MicMeterRow(level: meterLevel, isSimulated: model.sourceMode != .liveMic)
-            LatencyStubRow()
+            LatencyCalibrationRow()
             Text(meterCaption)
                 .font(Token.Fonts.caption)
                 .foregroundStyle(Color.pnTextSecondary)

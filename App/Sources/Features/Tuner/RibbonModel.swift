@@ -67,14 +67,24 @@ final class RibbonModel: ObservableObject {
     @Published var demoScenario: MockScenario = .perfect {
         didSet { if oldValue != demoScenario { rebuildSource() } }
     }
-    /// Frame source (J-105): `.demo` = scripted MockEngine singer (default —
-    /// the device demo runs before mic capture wires in, X-011a);
-    /// `.liveMic` = the REAL LivePitchEngine causal ribbon via
-    /// `ribbonFrame(_:)` (C-6.0; standalone-tuner semantics, no reference
-    /// track). Selection control = segmented Picker (J-FIX-104 — the M1 menu
-    /// dropped taps when its content mutated on selection); the wiring type
-    /// lives in PitchLogic (`RibbonSourceMode`) for the regression tests.
-    @Published var sourceMode: RibbonSourceMode = .demo {
+    /// Frame source (J-105): `.liveMic` = the REAL LivePitchEngine causal
+    /// ribbon via `ribbonFrame(_:)` (C-6.0; standalone-tuner semantics, no
+    /// reference track) — **THE DEFAULT**; `.demo` = the scripted MockEngine
+    /// singer, kept as an explicit, labelled choice.
+    ///
+    /// L-626 (the human's device trip, item 7.5: "learn tab (shows mock
+    /// engine - need the real thing - no demos)"): the default was `.demo`,
+    /// so the "live" ribbon the human was watching was a SYNTHETIC singer —
+    /// the app's tuner never listened to the microphone unless the human
+    /// found the source picker and switched it. **THE DEFAULT IS NOW THE
+    /// REAL MICROPHONE.** The demo path is still reachable (it is the M1
+    /// device-demo input and the regression fixture), but it is never what a
+    /// human sees first, and the meter's caption says which one is running.
+    ///
+    /// If the microphone is unavailable (permission denied, no input route)
+    /// the live source answers UNVOICED — the honest no-signal state, never
+    /// a fake singer.
+    @Published var sourceMode: RibbonSourceMode = .liveMic {
         didSet { if oldValue != sourceMode { rebuildSource() } }
     }
     /// D-22/J-205: the song's resolved tuning-reference offset (+ = sharp).

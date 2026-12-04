@@ -41,15 +41,39 @@ struct SettingsView: View {
                 }
                 .accessibilityHint("Session chrome defaults (J-405).")
             }
-            section(
-                "Audio",
-                rows: [
-                    // J-102 ships the latency stub in the tuner; the real
-                    // loopback procedure is M4 (UX §5.8).
-                    Row(title: "Latency calibration", detail: "Loopback test and manual offset — stub lives in the tuner today.", milestone: "M4"),
-                    Row(title: "Headphone policy", detail: "Guided to headphones for feedback; banners handle routing (J-102).", milestone: "M2"),
-                ]
-            )
+            Section("Audio") {
+                // L-627 (the human's device trip, item 7.5): the old Audio
+                // row was a STATIC label — "stub lives in the tuner today" —
+                // and the tuner's own control was a DISABLED slider on a
+                // store the session never read. **The calibration now has a
+                // real control, and it writes the store the grader reads.**
+                NavigationLink {
+                    LatencyCalibrationScreen()
+                } label: {
+                    VStack(alignment: .leading, spacing: Token.Spacing.s1) {
+                        Text("Latency calibration")
+                            .font(Token.Fonts.body)
+                        Text("The delay between the speaker and the microphone — set it once, every session uses it.")
+                            .font(Token.Fonts.caption)
+                            .foregroundStyle(Color.pnTextSecondary)
+                    }
+                    .padding(.vertical, Token.Spacing.s1)
+                }
+                .accessibilityHint("Sets the device's latency offset, applied to every graded session.")
+                HStack {
+                    VStack(alignment: .leading, spacing: Token.Spacing.s1) {
+                        Text("Headphone policy")
+                            .font(Token.Fonts.body)
+                        Text("Guided to headphones for feedback; banners handle routing (J-102).")
+                            .font(Token.Fonts.caption)
+                            .foregroundStyle(Color.pnTextSecondary)
+                    }
+                    Spacer()
+                    MilestoneChip(milestone: "M2")
+                }
+                .padding(.vertical, Token.Spacing.s1)
+                .accessibilityElement(children: .combine)
+            }
             Section("Storage") {
                 NavigationLink {
                     StorageScreen()
