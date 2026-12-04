@@ -109,20 +109,20 @@ struct LatencyCalibrationControls: View {
                 .foregroundStyle(Color.pnTextSecondary)
                 .accessibilityLabel("Latency calibration state: \(model.badge.label)")
 
-            Slider(value: $draft_ms,
-                   in: 0...300,
-                   step: 5,
-                   minimumValueLabel: {
-                       Text("0 ms").font(Token.Fonts.caption)
-                   },
-                   maximumValueLabel: {
-                       Text("300 ms").font(Token.Fonts.caption)
-                   },
-                   label: {
-                       Text("Latency compensation")
-                   })
-            .accessibilityLabel("Manual latency offset")
-            .accessibilityValue("\(Int(draft_ms)) milliseconds")
+            // THE PLAIN SLIDER, WITH THE END CAPTIONS AS OUR OWN TEXT.
+            // (The `minimumValueLabel:`/`maximumValueLabel:` overload does
+            // NOT compile here: its `ValueLabel` generic is inferred as
+            // `() -> Text` — a closure type — which cannot conform to
+            // `View`. CI proved it (run 47293624288). The repo's own idiom
+            // everywhere else is `Slider(value:in:)` plus a caption, so
+            // this matches the surrounding code.)
+            HStack {
+                Text("0 ms").font(Token.Fonts.caption)
+                Slider(value: $draft_ms, in: 0...300, step: 5)
+                    .accessibilityLabel("Manual latency offset")
+                    .accessibilityValue("\(Int(draft_ms)) milliseconds")
+                Text("300 ms").font(Token.Fonts.caption)
+            }
 
             HStack {
                 Text("Manual offset: \(Int(draft_ms)) ms")
