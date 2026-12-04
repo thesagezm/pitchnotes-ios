@@ -16,6 +16,144 @@ Entry format (one `##` block per decision):
 
 ---
 
+## D-64 | 2026-12-03 UTC | Leto | RULED (**THE FIRST REAL DEVICE TRIP. THE HUMAN WALKED `Docs/VERIFICATION-CHECKLIST.md` ON AN iPHONE AND REPORTED THE RESULTS. EVERY FAIL IS LOGGED VERBATIM, EVERY ROOT CAUSE IS READ (NOT GUESSED), AND THE THREE RECOMMENDATIONS BECOME RULINGS: (a) THE IMPORT MUST BE ABLE TO RUN IN THE BACKGROUND, (b) THE TIER C WEIGHTS GO IN THE APP "FOR NOW" (STUDY / SIDELOAD ONLY — THE RAIL IS UNCHANGED), (c) THE APP MUST LET A HUMAN IMPORT A MODEL FILE FROM FILES SO THEY CAN USE TIER B / STRICTLY-PERMISSED WEIGHTS PERSONALLY.**)
+
+**Context:** the checklist the human asked for was written by CI and LOCAL
+proof only — D-51 §5 says nothing is device-verified, and every number in
+`Docs/BENCHMARKS.md` is a runner number. The human then took the IPA to a
+phone and walked the list. **THE RESULT IS A DEVICE VERDICT THAT OVERRIDES THE
+CHECKLIST'S "CI" COLUMN EVERYWHERE IT DISAGREES.** This is the first real
+device feedback in the project's history, and it found defects that no amount
+of CI proved: **the graded session cannot start at all, the mixer's loop and
+mute/solo do not touch the audio, the latency calibration has no UI, and the
+Learn tab's tuner is still the mock singer.**
+
+**Ruling (1) — THE DEVICE TRIP IS THE TRUTH; THE CHECKLIST IS CORRECTED.**
+`Docs/VERIFICATION-CHECKLIST.md` gets a DEVICE column that carries the human's
+own verdict for every numbered item they walked. The human's PASS/FAIL/NV
+words are recorded verbatim. **NO DEVICE NUMBER IS FABRICATED (D-51 §5
+survives):** the log records WHAT THE HUMAN OBSERVED, never a measurement we
+did not take.
+
+**Ruling (2) — THE ROOT CAUSES ARE READ, NOT GUESSED, AND EACH FIX IS A
+SEPARATE ROW.** The five defects this trip exposed, with the code path that
+causes each one (all read in this session, before any fix):
+
+- **THE GRADED SESSION'S "START" IS GREYED OUT (the human's 5.1).** The
+  launcher's part list is `Part.allCases.filter { $0.isSingableVoice &&
+  rawTracks[$0] != nil }` — and `Part.vocals` is **NOT** a singable voice
+  (`Part.swift`: the vocals stem is a structural marker). But a real import
+  writes exactly ONE note track: `notes/VOCALS.json` (the two-stem shape,
+  D-9). ⇒ `singableParts` is EMPTY ⇒ the Start button is disabled, no part
+  chips appear, and the session can never run. The contract already has the
+  right rule — `NoteTrackAssembly.carriesReferenceNotes` says the two-stem
+  VOCALS **DOES** carry reference notes (that is not `isSingableVoice`) — the
+  launcher simply never used it. **THE FIX: the launcher offers the parts
+  that CARRY REFERENCE NOTES (the voice parts + the vocals stem).**
+- **THE REGION LOOP LOOPS THE SLIDER, NOT THE AUDIO (the human's 4.6/4.8/4.9,
+  and "the loop is basically functioning as a play or pause button").**
+  `MixerPlayer.toggleLoopAroundCurrent()` changes the UI model only; the
+  AUDIO's already-scheduled segment is never re-cut. Arm the loop while
+  playing ⇒ the slider wraps at the loop's end (the UI-only wrap in
+  `TransportModel.setPosition`) while the audio plays on to the end of the
+  file — exactly "the region loop only loops the seeker/slider". Clear the
+  loop ⇒ the truncated segment is still in force, so playback does not resume
+  until the human drags the slider (a drag re-schedules) — exactly "loop off
+  occurs only when I manually move the slider" and "it currently cannot play
+  with loop off". **THE FIX: arming OR clearing the loop re-cuts the audio
+  schedule, in both directions.**
+- **MUTING ONE TRACK MUTES BOTH (the human's 4.3/4.4).** The PURE model is
+  right (mute wins; soloed-but-muted is not an *effective* solo; a fader move
+  never unmutes) and its 11 tests are green. **THE AUDIO LAYER WAS THE BUG:**
+  `MixerPlayer.setMuted` re-applies ONLY the changed lane's gain. But
+  muting the SOLOED lane silently DISARMS the solo (the muted lane is not an
+  effective solo), which changes EVERY OTHER lane's resolved gain — and
+  those lanes were never re-applied, so they stayed at the solo's zero ⇒
+  **TOTAL SILENCE.** The same class of bug: the solo's effect on the other
+  lanes was never shown, and a solo-silenced lane's readout said "muted", so
+  the human read the solo as "the mute button activated". **THE FIX: any
+  change that can alter another lane's resolved gain re-applies ALL gains,
+  and the UI says "silenced by solo" (never "muted") for a solo-silenced
+  lane.**
+- **THE LATENCY CALIBRATION DOES NOT EXIST IN THE UI (the human's 7.5).**
+  `LatencyCalibration` has `load`/`save`/`clear` in PitchLogic and the
+  session READS it — but **nothing in `App/**` ever WRITES it.** There is no
+  latency control in Settings and none in the Learn tab, so "the latency
+  calibration does not work" is literally true: there is no calibration to
+  work. The checklist's "CI" verdict for 7.5 was WRONG about the control
+  itself. **THE FIX: a latency-calibration control in Settings (manual
+  offset + reset, route-bound loopback where it can be measured), plus the
+  badge in the Learn tab.**
+- **"USE FILE FROM FILES" NEVER OPENS A PICKER (the human's 7.2).**
+  `ModelDownloadService.adoptFromDocuments` SCANS the app's Documents folder
+  for a file whose SHA256 matches — there is no document picker at all, so
+  the human cannot choose a file. **THE FIX: a real document picker
+  (`fileImporter`), then the same SHA256 verification, then the cache.**
+  This is also recommendation (c) below.
+
+**Ruling (3) — RECOMMENDATION (a): THE IMPORT MUST BE ABLE TO RUN IN THE
+BACKGROUND.** The human's words: *"allow the import to take place in
+background while a person does other things in the app"*. **THE HONEST
+VERSION, RULLED (no over-claim):** the import already continues while the
+user moves around the app (it is an async task, not a modal), and it must
+KEEP doing so; **PLUS** the app registers a `BGProcessingTask` so iOS can
+grant the work time when the app is backgrounded, **PLUS** the UI says
+plainly what is true ("the import continues while you use the app; if iOS
+suspends the app, re-open it and the import resumes from its last completed
+stage"). **NO CLAIM OF UNBOUNDED BACKGROUND EXECUTION** — iOS decides how
+long a background task runs, and the app must never promise otherwise
+(D-12 honesty). A fully resumable, stage-by-stage import (the work that
+makes the promise true) is a follow-up row, not a claim.
+
+**Ruling (4) — RECOMMENDATION (b): THE TIER C WEIGHTS GO IN THE APP "FOR
+NOW".** The human's words: *"any tierr C items that need my approval you can
+put in the app for now - note tracks is curently very behind/poor"*, and
+*"add all necessary weights in the app for now. i expect the basic pitch"*.
+**THIS IS THE HUMAN'S OWN RULING AND IT IS RECORDED AS ONE — with the rail
+UNCHANGED:** `nmp.onnx` stays **TIER C (D-46)**; **no sign-off promotes it**;
+it is **NEVER** described as clean; it may **NEVER** ship in a commercial /
+App Store build (X-401 unchanged); the in-app licenses screen keeps stating
+the NC provenance. **WHAT CHANGES: the app SHIPS WITH THE WEIGHTS** (the
+human's install must work offline, from the first launch, with no download
+step and no "the model is missing" state). **THE IMPLEMENTATION THAT
+RESPECTS BOTH RAILS: the weights are NEVER COMMITTED TO GIT (AGENTS §4's
+rail stands) — CI DOWNLOADS them at BUILD TIME, verifies each against the
+manifest's SHA256 trust anchor, and EMBEDS them in the app bundle as
+resources.** The app then finds the bundled copy first and falls back to the
+one-time download. Tier B (`htdemucs`) rides the same mechanism. **THE
+DISTRIBUTION SCOPE IS UNCHANGED: study / sideload / personal use only.**
+
+**Ruling (5) — RECOMMENDATION (c): THE HUMAN MUST BE ABLE TO IMPORT A MODEL
+FILE FROM FILES.** The human's words: *"for tier B and other files with strict
+permisions we will need add the ability to import the files... so people can
+use them personally afterwards"*. **RULED: the Models screen grows a REAL
+document picker for every model in the manifest.** The file the human picks
+is verified against the manifest's SHA256 (the same trust anchor) and cached
+under the canonical name — so a user who holds a licensed copy of a model may
+use it personally. **WHAT THIS DOES NOT DO:** it does not make an unknown or
+NC-licensed weight set ship-safe, and it does not weaken the SHA256 anchor —
+a file that does not match is REFUSED and stated, never cached.
+
+**Ruling (6) — THE LANE DEVIATION IS EXTENDED (D-63's precedent).** The
+device trip's fixes touch `App/**` (the launcher's part list, the mixer, the
+settings, the tuner) and `Engine/**` (the per-voice split, L-620). The
+D-62/D-63 deviation is extended to **the rows this ruling opens**, on `main`,
+one push per logical fix, never a known-red tree. `CONTRACTS.md` is NOT
+renegotiated: the fixes below are additive or behaviour-restoring and change
+no pinned JSON shape. **THE D-46/D-53 TIER C RAIL AND THE D-51 §5
+NO-FABRICATION RAIL ARE UNAFFECTED.**
+
+**Affects:** `Docs/VERIFICATION-CHECKLIST.md` (the DEVICE column), `QUEUE.md`
+rows **L-623…L-631**, `App/Sources/Features/Learn/SessionLauncherView.swift`,
+`App/Sources/Features/Mixer/MixerPlayer.swift`, `App/Sources/Features/Mixer/MixerView.swift`,
+`App/Sources/Features/Settings/SettingsScreens.swift`,
+`App/Sources/Features/Settings/ModelDownloadService.swift`,
+`App/Sources/Features/Tuner/RibbonModel.swift`, `Engine/**` (L-620),
+`project.yml` + `.github/workflows/build.yml` (the bundled weights),
+`Models/manifest.json` (unchanged — it stays the trust anchor).
+
+---
+
 ## D-63 | 2026-12-03 UTC | Leto | RULED (**THE HUMAN'S THIRD ISSUE LIST — D-62's LANE DEVIATION IS EXTENDED TO THREE NEW ITEMS, IN THE SAME CHAT, ON THE SAME TERMS: (1) THE DEMOS GO AWAY ONCE THE HUMAN HAS CONFIGURED SOMETHING, (2) THE VOCAL RANGES + CALIBRATION MUST BE VISIBLE, (3) THE IMPORT MUST SPLIT THE VOCALS BY VOICE (T1, T2, …) INSTEAD OF CALLING EVERYTHING "VOCALS".**)
 
 **Context:** after the ten-item list was landed (L-601…L-619, nine of them
