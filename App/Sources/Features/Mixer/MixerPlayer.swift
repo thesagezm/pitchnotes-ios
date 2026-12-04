@@ -42,6 +42,9 @@ final class MixerPlayer: ObservableObject {
     private var files: [Part: AVAudioFile] = [:]
     private var ticker: Timer?
     private var lastGainTargets: [Part: Double] = [:]
+    /// Per-lane glide generation — a stale ramp must never overwrite a
+    /// newer target (L-625).
+    private var gainGenerations: [Part: Int] = [:]
     private let logger = Logger(subsystem: "com.pitchnotes", category: "mixer")
 
     // MARK: - The audio clock (the position's source of truth)
@@ -230,12 +233,35 @@ final class MixerPlayer: ObservableObject {
 
     /// Arms an A/B region around the current position (drag-to-loop's audio
     /// counterpart; the notation entry point is UX A.2.4).
+    ///
+    /// L-624 (the human's device trip, items 4.6/4.8/4.9 — "the region loop
+    /// only loops the seeker/slider the audio itself does not loop… the loop
+    /// off function/button is not working… it currently cannot play with loop
+    /// off… the loop is basically funtioning as a play or pause button").
+    ///
+    /// **THE ROOT CAUSE:** the old toggle changed the UI MODEL only — the
+    /// already-scheduled audio segment was never re-cut. Arming the loop
+    /// while playing therefore left the audio running to the end of the file
+    /// while the slider wrapped at the loop's end (the UI-only wrap in
+    /// `TransportModel.setPosition`) — "only the slider loops". Clearing the
+    /// loop left the TRUNCATED segment in force, so playback did not resume
+    /// until the human dragged the slider (a drag re-schedules) — "loop off
+    /// occurs only when I manually move the slider" and "it cannot play with
+    /// loop off".
+    ///
+    /// **THE FIX: the toggle re-cuts the AUDIO schedule, in BOTH
+    /// directions.** Arming cuts the segment at the loop's end (and the
+    /// segment's completion handler re-arms it at the loop's start — the
+    /// region really loops); clearing cuts it to the end of the file again.
     func toggleLoopAroundCurrent() {
-        if transport.loop != nil {
-            transport.clearLoop()
-        } else {
-            let end = min(transport.position_s + 10, transport.duration_s)
-            transport.setLoop(start_s: transport.position_s, end_s: end)
+        // THE DECISION IS PURE (and pinned by the logic tests): arm a
+        // ten-second region around the current position, or release it.
+        transport.toggleLoopAroundCurrent()
+        // THE AUDIO MUST FOLLOW THE TRANSPORT. Without this the model's loop
+        // state and the audio's schedule disagree — and the slider lies
+        // about what is playing.
+        if transport.state == .playing {
+            scheduleAll(from: transport.position_s)
         }
         updateNowPlaying()
     }
@@ -287,12 +313,26 @@ final class MixerPlayer: ObservableObject {
 
     func setFader(_ value: Double, for part: Part) {
         mixer.setFader(value, for: part)
-        applyLaneGain(lane(for: part))
+        applyAllGains()
     }
 
+    /// L-625 (the human's device trip, item 4.3/4.4 — "pressing mute for one
+    /// track mutes both tracks").
+    ///
+    /// **THE PURE MODEL WAS RIGHT; THE AUDIO LAYER WAS THE BUG.** The old
+    /// code re-applied ONLY the changed lane's gain. **But muting the SOLOED
+    /// lane silently DISARMS the solo** (a muted lane is not an *effective*
+    /// solo), which changes EVERY OTHER lane's resolved gain — and those
+    /// lanes were never re-applied, so they stayed at the solo's zero ⇒
+    /// **TOTAL SILENCE.** The same class of bug in the other direction: a
+    /// fader move on a solo-silenced lane never brought it back.
+    ///
+    /// **THE FIX: any change that can alter ANOTHER lane's resolved gain
+    /// re-applies ALL lanes' gains.** (`applyAllGains` skips the lanes whose
+    /// gain did not actually change, so this is still cheap.)
     func setMuted(_ muted: Bool, for part: Part) {
         mixer.setMuted(muted, for: part)
-        applyLaneGain(lane(for: part))
+        applyAllGains()
     }
 
     func setSoloed(_ soloed: Bool, for part: Part) {
@@ -314,17 +354,45 @@ final class MixerPlayer: ObservableObject {
         mixer.lanes.first { $0.part == part }
     }
 
+    /// Applies one lane's resolved gain, with the ~15 ms stepped glide
+    /// (A.1.3) so a change never zippers.
+    ///
+    /// TWO GUARDS (both added for the device trip):
+    ///   · **A lane whose gain did not change is SKIPPED** — the mixer now
+    ///     re-applies all lanes whenever one lane's change can touch the
+    ///     others, and re-gliding unchanged lanes would be noise.
+    ///   · **A stale glide step is DISCARDED** — each lane's glide carries a
+    ///     generation, so a second change cannot be overwritten by the first
+    ///     change's still-running ramp (the old code could leave a lane at
+    ///     the PREVIOUS target).
     func applyLaneGain(_ lane: MixerLane?) {
         guard let lane, let node = players[lane.part] else { return }
         let target = mixer.resolvedGain(for: lane.part)
+        if let last = lastGainTargets[lane.part], abs(last - target) < 1e-6 {
+            return // already there
+        }
         let current = lastGainTargets[lane.part] ?? Double(node.volume)
         lastGainTargets[lane.part] = target
+        let generation = (gainGenerations[lane.part] ?? 0) + 1
+        gainGenerations[lane.part] = generation
         // ~15 ms stepped glide (A.1.3): 8 × 2 ms via the deterministic envelope.
+        //
+        // THE RAMP RUNS ON THE MAIN ACTOR (a Task, not a bare
+        // DispatchQueue callback) so it can read this @MainActor class's
+        // generation counter without a concurrency complaint — and so a
+        // LATER change can cancel it: a stale ramp must never overwrite a
+        // newer target (the old code could leave a lane at the PREVIOUS
+        // target).
         let steps = MixerModel.glideSamples(from: current, to: target)
-        for (index, value) in steps.enumerated() {
-            let deadline = DispatchTime.now() + .milliseconds(index * 2)
-            DispatchQueue.main.asyncAfter(deadline: deadline) { [weak node] in
-                node?.volume = Float(value)
+        Task { @MainActor [weak self, weak node] in
+            for (index, value) in steps.enumerated() {
+                if index > 0 {
+                    try? await Task.sleep(nanoseconds: 2_000_000) // 2 ms per step
+                }
+                guard let self, let node else { return }
+                // A LATER change owns this lane now — this ramp is stale.
+                guard self.gainGenerations[lane.part] == generation else { return }
+                node.volume = Float(value)
             }
         }
     }

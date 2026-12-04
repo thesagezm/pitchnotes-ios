@@ -194,6 +194,27 @@ public struct MixerModel: Equatable, Sendable {
         return lane.isSoloed && !lane.isMuted
     }
 
+    /// Is this lane silent because ANOTHER lane is soloed — NOT because the
+    /// user muted it?
+    ///
+    /// L-625 (the human's device trip, item 4.3/4.4: "pressing solo(s)
+    /// activates the mute button and basically does what mute button is
+    /// doing above"). **THE UI WAS LYING ABOUT ITS OWN STATE:** a
+    /// solo-silenced lane's readout said "muted", so pressing S looked like
+    /// pressing M on every other lane. The distinction is real and the UI
+    /// must show it:
+    ///   · `isMuted`            — the user pressed M on THIS lane;
+    ///   · `isSilencedBySolo`   — the user pressed S on ANOTHER lane.
+    ///
+    /// The two are mutually exclusive: a lane the user muted is muted (the
+    /// M button is lit), never "solo-silenced".
+    public func isSilencedBySolo(_ part: Part) -> Bool {
+        guard let lane = lanes.first(where: { $0.part == part }) else { return false }
+        if lane.isMuted { return false }
+        if lane.isSoloed { return false }
+        return lanes.contains { $0.isSoloed && !$0.isMuted }
+    }
+
     /// dB readout for a lane's resolved gain (−∞ rendered as "muted" upstream).
     public func resolvedGainDB(for part: Part) -> Double {
         let gain = resolvedGain(for: part)
@@ -251,6 +272,30 @@ public struct TransportModel: Equatable, Sendable {
 
     public mutating func clearLoop() {
         loop = nil
+    }
+
+    /// THE LOOP TOGGLE (L-624) — arms a ten-second region around the
+    /// current position, or releases the armed one.
+    ///
+    /// **WHY THIS IS A PURE RULE:** the human's device trip found the loop
+    /// button behaving like a play/pause button ("the loop is basically
+    /// funtioning as a play or pause button it is not registering a togle
+    /// function for the loop"), because the app-side toggle changed the
+    /// MODEL and never told the AUDIO. The decision (which region is armed
+    /// now) belongs here, where it can be pinned; the app's job is to make
+    /// the audio's schedule follow this decision.
+    ///
+    /// - Returns: `true` when a region is armed now, `false` when it was
+    ///   released. The app re-cuts the audio schedule either way.
+    @discardableResult
+    public mutating func toggleLoopAroundCurrent() -> Bool {
+        if loop != nil {
+            clearLoop()
+            return false
+        }
+        let end = min(position_s + 10, duration_s)
+        setLoop(start_s: position_s, end_s: end)
+        return loop != nil
     }
 
     /// Advances playback position (called per UI tick with wall-clock dt).

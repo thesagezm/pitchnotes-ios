@@ -186,6 +186,7 @@ struct MixerView: View {
                     lane: lane,
                     isFocusTarget: player.mixer.focusTarget == lane.part,
                     isEffectivelySoloed: isEffectivelySoloed(lane),
+                    isSilencedBySolo: player.mixer.isSilencedBySolo(lane.part),
                     resolvedGain: player.mixer.resolvedGain(for: lane.part)) { intent in
                     switch intent {
                     case .fader(let value):
@@ -240,8 +241,26 @@ private struct LaneRow: View {
     /// Whether the lane REALLY plays alone right now (the mute wins over
     /// the solo in the resolution, so a muted soloed lane is not "soloed").
     let isEffectivelySoloed: Bool
+    /// Whether this lane is silent because ANOTHER lane is soloed (L-625:
+    /// the readout must not call that "muted" — the user did not press M
+    /// here, and the human read the solo as "the mute button activated").
+    let isSilencedBySolo: Bool
     let resolvedGain: Double
     let onIntent: (Intent) -> Void
+
+    /// WHAT THIS LANE'S GAIN SAYS — and it distinguishes the two ways a
+    /// lane can be silent (L-625):
+    ///   · **"muted"** — the user pressed M on THIS lane;
+    ///   · **"silenced by solo"** — the user pressed S on ANOTHER lane.
+    ///
+    /// The old code said "muted" for both, so pressing Solo looked exactly
+    /// like pressing Mute on every other lane (the human's 4.3/4.4).
+    private var gainReadout: String {
+        if lane.isMuted { return "muted" }
+        if isSilencedBySolo { return "silenced by solo" }
+        if resolvedGain <= 0 { return "muted" }
+        return String(format: "%.1f dB", 20.0 * log10(max(resolvedGain, 1e-6)))
+    }
 
     var body: some View {
         VStack(alignment: .leading, spacing: Token.Spacing.s2) {
@@ -298,13 +317,9 @@ private struct LaneRow: View {
                 set: { onIntent(.fader($0)) }
             ), in: 0...1)
             .accessibilityLabel("\(lane.part.displayName) volume")
-            .accessibilityValue(resolvedGain <= 0
-                ? "muted"
-                : "\(Int(round(resolvedGain * 100))) percent")
+            .accessibilityValue(gainReadout)
 
-            Text(resolvedGain <= 0
-                 ? "muted"
-                 : String(format: "%.1f dB", 20.0 * log10(max(resolvedGain, 1e-6))))
+            Text(gainReadout)
                 .font(Token.Fonts.caption)
                 .foregroundStyle(Color.pnTextSecondary)
         }
