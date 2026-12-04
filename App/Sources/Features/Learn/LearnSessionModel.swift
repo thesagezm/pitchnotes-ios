@@ -173,9 +173,20 @@ final class LearnSessionModel: ObservableObject {
         self.isDemo = isDemo
         self.detectedTuningCents = detectedTuningCents
         self.tuningOverride = tuningOverride
-        // The first singable part (C-1 order) — the launcher's chip can move it.
-        self.selectedPart = Part.allCases.filter(\.isSingableVoice)
-            .first { rawTracks[$0] != nil } ?? .bass
+        // The part the session starts on — the FIRST part that carries
+        // reference notes, in C-1 DISPLAY order (the launcher's chip can
+        // move it).
+        //
+        // L-623 (the human's device trip, item 5.1): the OLD line was
+        // `Part.allCases.filter(\.isSingableVoice).first { rawTracks[$0] !=
+        // nil } ?? .bass` — TWO bugs in one line. (1) `Part.vocals` is not a
+        // singable voice, so a real two-stem import (whose only note track is
+        // `notes/VOCALS.json`) matched NOTHING and the session fell back to
+        // `.bass`, which has no track ⇒ `recompose()` produced an empty
+        // reference ⇒ the session graded silence. (2) `Part.allCases` is the
+        // enum's DECLARATION order (bass first), NOT the contract's display
+        // order, so a four-voice bundle defaulted to BASS.
+        self.selectedPart = SessionPartChoice.defaultPart(tracks: rawTracks) ?? .bass
         // J-405: the session's controls START from the stored settings (the
         // launcher's per-session picks still win).
         let stored = GradingSettingsStore.load()

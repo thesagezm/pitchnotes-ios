@@ -23,9 +23,25 @@ struct SessionLauncherView: View {
     /// The launcher's local selections — applied to the session at Start.
     @State private var selectedPart: Part?
 
-    /// The singable parts the tracks actually carry (C-1 order).
+    /// The parts a graded session can be sung against, in C-1 DISPLAY order.
+    ///
+    /// L-623 (the human's device trip, item 5.1 — "start… is greyed out and
+    /// cant be clicked, no part picker"): the OLD list was
+    /// `Part.allCases.filter { $0.isSingableVoice && rawTracks[$0] != nil }`.
+    /// **`Part.vocals` is NOT a singable voice** (it is the structural
+    /// marker), **but a real import writes exactly ONE note track —
+    /// `notes/VOCALS.json`** (the two-stem shape D-9 defines) ⇒ the list was
+    /// EMPTY ⇒ Start was disabled and NO session could ever run.
+    ///
+    /// THE CONTRACT'S OWN RULE IS THE RIGHT ONE:
+    /// `SessionPartChoice` asks "does this stem carry notes a singer can
+    /// follow?" (`NoteTrackAssembly.carriesReferenceNotes`) — YES for the
+    /// two-stem vocals part, NO for the accompaniment and the vocal
+    /// percussion. It also fixes the ORDER (C-1's `sortOrder` — the display
+    /// order — not `Part.allCases`'s declaration order, which put BASS
+    /// first).
     private var singableParts: [Part] {
-        Part.allCases.filter { $0.isSingableVoice && rawTracks[$0] != nil }
+        SessionPartChoice.offerableParts(tracks: rawTracks)
     }
 
     var body: some View {
