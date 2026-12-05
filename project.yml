@@ -100,6 +100,26 @@ targets:
       # never match it. Wired only AFTER paul→main landed that manifest
       # (session-8 Finding 3).
       - path: Models/manifest.json
+      # L-629 (D-64 ruling 4 — the human: "add all necessary weights in the
+      # app for now"): the manifest's four core weights ride INSIDE the app
+      # bundle, so the app works offline from the FIRST launch. This is a
+      # FOLDER REFERENCE — the bundle gets `<App>/bundled/<file>`, which is
+      # exactly the path the app's lookup builds (`ModelFileLocator.bundledURL`).
+      # The WEIGHTS NEVER ENTER GIT: CI downloads them into this folder at
+      # BUILD time (build.yml, L-629), verifies each against
+      # Models/manifest.json's SHA256 BEFORE the archive and again INSIDE the
+      # archived .app AFTER it; a mismatch fails the build. `.gitkeep` only
+      # keeps the (otherwise empty) folder in git so `xcodegen generate` works
+      # on a clean checkout — CI removes it before the download.
+      #
+      # THE TIERS ARE UNCHANGED BY BEING BUNDLED: htdemucs is Tier B (D-30)
+      # and `nmp.onnx` (basic-pitch) is TIER C (D-46) — it rides along by the
+      # human's own ruling, in this UNSIGNED SIDELOAD build only, is never
+      # "clean", and may NEVER ship in a commercial / App Store build (X-401).
+      # The in-app licenses screen keeps stating it.
+      - path: Models/bundled
+        type: folder
+        buildPhase: resources
       # M2 GATE STEP 5 (M2 gate merge #11 @9909415): the DemucsEngine bridge +
       # vendored demucs.cpp are on MAIN now, so these entries are NO LONGER
       # optional — a missing bridge file must FAIL LOUDLY instead of silently

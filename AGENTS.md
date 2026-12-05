@@ -242,6 +242,14 @@ tag **1.24.2** (revision b7fb7f7). Leto owns any version bump (record in DECISIO
 CI download once, cache locally, verify SHA256, then run fully offline. Model files
 never enter git. `scripts/models/` holds download/convert/quantize/export scripts
 (Python, runs on Linux/CI only).
+**Since L-629 (D-64 ruling 4): the four core weights ride INSIDE the app bundle.**
+CI downloads them at BUILD time, verifies each against `Models/manifest.json`'s
+SHA256 — before the archive and again inside the archived `.app` — and embeds them
+(`project.yml`'s folder reference `Models/bundled/`, a gitignored folder). The app
+prefers the bundled copy; the one-time download and the human-chosen file (L-628)
+are fallbacks. They still never enter git. **`nmp.onnx` stays TIER C (D-46): it
+rides along by the human's ruling, in the UNSIGNED sideload build only — never
+"clean", never an App Store build (X-401).**
 - **Audio I/O:** AVFoundation only. `AVAudioFile`/`ExtAudioFile` decode MP3/FLAC natively;
 stems are written as **ALAC .m4a** (native encoder). No ffmpeg on device.
 - **Permissions/privacy:** `NSMicrophoneUsageDescription` set; App Privacy = no data
