@@ -49,7 +49,7 @@ struct LibraryView: View {
             isPresented: $importModel.isImportPickerPresented,
             allowedContentTypes: ImportModel.supportedTypes,
             allowsMultipleSelection: false
-        ) { importModel.handleFilePickerResult($0) }
+        ) { importModel.handlePickerResult($0) }
         // L-630 (D-65): the sheet is up unless the human put it away — and a
         // dismissal with an import alive no longer cancels it.
         .sheet(isPresented: Binding(
