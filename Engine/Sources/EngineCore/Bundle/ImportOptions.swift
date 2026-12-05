@@ -1,21 +1,25 @@
 import Foundation
 
-// L-611 / L-612 · The import OPTIONS (the user's two optional choices).
+// L-611 / L-612 / L-620 · The import OPTIONS (the user's optional choices).
 //
-// THE HUMAN'S WORDS (2026-11-30): "that instrument remover should allow an
+// THE HUMAN'S WORDS (2026-12-03 and 2026-11-30): "… is not being seperated
+// based on the voice e.g T1"; "that instrument remover should allow an
 // option to bypass it — it should be optional" and "that thermal throttling or
 // regulator should also be optional".
 //
 // WHY THESE TYPES LIVE IN THE PORTABLE CORE: the choice is made in the APP
-// (a toggle in the import setup sheet) and consumed by the ENGINE (the
-// separator that runs, the pacing between windows). EngineCore is the only
-// layer both sides can name (AGENTS §1's portability rail: no UIKit, no
+// (the import setup sheet) and consumed by the ENGINE (the separator that
+// runs, the pacing between windows, the per-voice split). EngineCore is the
+// only layer both sides can name (AGENTS §1's portability rail: no UIKit, no
 // SwiftUI, no AVFoundation — so the sibling apps can carry the same options).
 //
-// THEY ARE NOT CONTRACT FIELDS: nothing in `song.json` changes. A bypassed
+// THEY ARE NOT CONTRACT FIELDS: no key in `song.json` changes. A bypassed
 // import is a bundle with `hasInstrumental = false` and ONE part (VOCALS) —
-// which is exactly the D-9/V15 shape an a cappella import already has. The
-// manifest therefore needs no new key (C-2.1 stays frozen).
+// which is exactly the D-9/V15 shape an a cappella import already has. A
+// per-voice voice set changes WHICH parts `parts[]` lists (T1 … Bass instead
+// of the one VOCALS lane) — a shape the contract already sanctions (C-2.1) —
+// and adds nothing: the app derives "this bundle was split" from `parts[]`
+// (C-2.1 stays frozen).
 
 /// Whether the import REMOVES the accompaniment or keeps the source as-is.
 public enum InstrumentRemovalMode: String, Codable, Equatable, Sendable {
@@ -50,14 +54,22 @@ public enum ThermalRegulatorMode: String, Codable, Equatable, Sendable {
 public struct ImportOptions: Sendable, Equatable {
     public var instrumentRemoval: InstrumentRemovalMode
     public var thermalRegulator: ThermalRegulatorMode
+    /// L-620: the song's voice set — the USER's choice, never a detection
+    /// (D-63 §3). `.mixed` is the one-vocal-track shape; a per-voice set asks
+    /// the import to split the voices (each gets its own notes and stem — a
+    /// best-effort split, D-63 §4).
+    public var voiceSet: VoiceSetPreset
 
     public init(instrumentRemoval: InstrumentRemovalMode = .remove,
-                thermalRegulator: ThermalRegulatorMode = .enabled) {
+                thermalRegulator: ThermalRegulatorMode = .enabled,
+                voiceSet: VoiceSetPreset = .mixed) {
         self.instrumentRemoval = instrumentRemoval
         self.thermalRegulator = thermalRegulator
+        self.voiceSet = voiceSet
     }
 
-    /// The defaults: remove instruments, keep the thermal regulator on.
+    /// The defaults: remove instruments, keep the thermal regulator on, and
+    /// keep the voices in one mixed track.
     public static let `default` = ImportOptions()
 }
 

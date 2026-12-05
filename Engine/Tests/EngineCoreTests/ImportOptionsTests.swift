@@ -221,4 +221,18 @@ final class ImportOptionsTests: XCTestCase {
         XCTAssertEqual(ThermalPacing.delays(for: .disabled), ThermalPacing.disabled)
         XCTAssertEqual(ThermalPacing.delays(for: .enabled), ThermalPacing.standard)
     }
+
+    /// L-620: the voice set is the user's choice, and the DEFAULT is today's
+    /// shape — one mixed vocal track. An import that says nothing behaves as
+    /// before.
+    func testTheVoiceSetDefaultsToTheMixedTrack() {
+        XCTAssertEqual(ImportOptions.default.voiceSet, .mixed)
+        XCTAssertEqual(ImportOptions().voiceSet, .mixed)
+        XCTAssertEqual(ImportOptions(instrumentRemoval: .bypass, voiceSet: .barbershopQuartet).voiceSet,
+                       .barbershopQuartet)
+        // The two older labels still compile without the new one (the app
+        // builds the options from its persisted settings).
+        XCTAssertEqual(ImportOptions(instrumentRemoval: .remove, thermalRegulator: .disabled).voiceSet, .mixed)
+        XCTAssertNotEqual(ImportOptions(voiceSet: .barbershopQuartet), ImportOptions.default)
+    }
 }
