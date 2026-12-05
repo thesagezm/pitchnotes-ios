@@ -86,7 +86,15 @@ struct TunerRibbonView: View {
                 }
             }
         }
-        .frame(maxHeight: .infinity)
+        // THE MINIMUM HEIGHT IS LOAD-BEARING (the human's device report:
+        // "texts are overlapping" in the Learn tab). The ribbon is the ONE
+        // flexible view in the Learn tab's column, so when the column is
+        // taller than the screen the ribbon used to collapse towards ZERO —
+        // and with a near-zero height `barH` collapsed too, so EVERY octave
+        // label (C2, C3, C4…) was drawn at the SAME y and the note names
+        // were printed on top of each other. A minimum height keeps the
+        // canvas legible (the column scrolls instead — LearnView).
+        .frame(minHeight: 260, maxHeight: .infinity)
         .background(Color.pnSurface, in: RoundedRectangle(cornerRadius: Token.Radius.card))
         .overlay(alignment: .topTrailing) { readout.padding(Token.Spacing.s3) }
         .opacity(model.centerIsHeld ? 0.85 : 1.0) // §3.3: held window dims
@@ -133,6 +141,14 @@ struct TunerRibbonView: View {
     private func drawGrid(_ context: inout GraphicsContext, _ geo: Geometry) {
         let lowMidi = Int((geo.centerCents - geo.halfSpanCents) / 100 - 1)
         let highMidi = Int((geo.centerCents + geo.halfSpanCents) / 100 + 1)
+        // THE LABEL SPACING RULE (the human's "texts are overlapping"): two
+        // octave labels are one octave apart (12 semitones = 12·barH). If
+        // that distance is smaller than the label's own height, the labels
+        // WOULD overlap — so they are not drawn at all (the gridlines still
+        // are). A squeezed canvas loses its labels; it never prints them on
+        // top of each other.
+        let labelHeight: CGFloat = 13
+        let labelsFit = (12 * geo.barH) >= labelHeight
         for midi in max(0, lowMidi)...min(127, highMidi) {
             let lineY = geo.y(Double(midi) * 100)
             guard lineY >= -geo.barH, lineY <= geo.size.height + geo.barH else { continue }
@@ -143,7 +159,7 @@ struct TunerRibbonView: View {
             context.stroke(path,
                            with: .color(isOctave ? Color.pnTextSecondary.opacity(0.45) : Color.pnTrack),
                            lineWidth: isOctave ? 1.5 : 0.75)
-            if isOctave {
+            if isOctave, labelsFit {
                 context.draw(
                     Text(PitchMath.noteName(forMidi: midi))
                         .font(.caption2)
@@ -353,46 +369,51 @@ struct TunerRibbonView: View {
             .pickerStyle(.segmented)
             .accessibilityLabel("Tolerance band")
 
-            HStack(spacing: Token.Spacing.s3) {
-                // J-FIX-104: mode selection is a segmented Picker — ONE tap
-                // toggles demo↔liveMic in EITHER direction, with fixed hit
-                // targets. The M1 defect had both modes inside one Menu whose
-                // content mutated on selection (taps raced the relayout and
-                // were dropped; →demo unreliable). Wiring data + regression
-                // tests live in PitchLogic (RibbonSourceMode).
-                Picker("Source", selection: $model.sourceMode) {
-                    ForEach(RibbonSourceMode.allCases) { m in
-                        Text(m.label).tag(m)
-                    }
+            // THE SOURCE PICKER AND THE DEMO-SCENARIO MENU ARE ON SEPARATE
+            // ROWS (the human's "texts are overlapping" report, part 2). They
+            // used to share one HStack: the segmented picker was
+            // `.fixedSize()` and the menu's label grows with its text ("Octave
+            // error"), so on a narrow phone the two together were wider than
+            // the screen and the menu's text ran into the picker's.
+            // J-FIX-104: mode selection is a segmented Picker — ONE tap
+            // toggles demo↔liveMic in EITHER direction, with fixed hit
+            // targets. The M1 defect had both modes inside one Menu whose
+            // content mutated on selection (taps raced the relayout and
+            // were dropped; →demo unreliable). Wiring data + regression
+            // tests live in PitchLogic (RibbonSourceMode).
+            Picker("Source", selection: $model.sourceMode) {
+                ForEach(RibbonSourceMode.allCases) { m in
+                    Text(m.label).tag(m)
                 }
-                .pickerStyle(.segmented)
-                .fixedSize()
-                .accessibilityLabel("Pitch source")
-                .accessibilityHint(model.sourceMode == .demo
-                    ? "Scripted demo singer. Tap Live mic to sing into the microphone."
-                    : "Real pitch engine on microphone input. Tap Demo for the scripted singer.")
+            }
+            .pickerStyle(.segmented)
+            .accessibilityLabel("Pitch source")
+            .accessibilityHint(model.sourceMode == .demo
+                ? "Scripted demo singer. Tap Live mic to sing into the microphone."
+                : "Real pitch engine on microphone input. Tap Demo for the scripted singer.")
 
-                if model.sourceMode.showsScenarioPicker {
-                    // J-105 demo-scenario menu — demo mode ONLY (it lists the
-                    // 8 scripted singer states; liveMic has no script). Kept
-                    // OUT of the mode selector so switching modes is always a
-                    // single reliable tap (J-FIX-104). The menu stays until
-                    // real capture is the only path (X-011a done; removal is a
-                    // one-line change, UX §3.9).
-                    Menu {
-                        ForEach(MockScenario.allCases, id: \.self) { s in
-                            Button(s.menuLabel) { model.demoScenario = s }
-                        }
-                    } label: {
-                        Label(model.demoScenario.menuLabel,
-                              systemImage: "person.wave.2.fill")
-                            .font(Token.Fonts.caption)
-                            .padding(.horizontal, Token.Spacing.s3)
-                            .padding(.vertical, Token.Spacing.s2)
-                            .background(Color.pnTrack, in: Capsule())
+            if model.sourceMode.showsScenarioPicker {
+                // J-105 demo-scenario menu — demo mode ONLY (it lists the
+                // 8 scripted singer states; liveMic has no script). Kept
+                // OUT of the mode selector so switching modes is always a
+                // single reliable tap (J-FIX-104). The menu stays until
+                // real capture is the only path (X-011a done; removal is a
+                // one-line change, UX §3.9).
+                Menu {
+                    ForEach(MockScenario.allCases, id: \.self) { s in
+                        Button(s.menuLabel) { model.demoScenario = s }
                     }
-                    .accessibilityLabel("Demo singer scenario, currently \(model.demoScenario.menuLabel)")
+                } label: {
+                    Label(model.demoScenario.menuLabel,
+                          systemImage: "person.wave.2.fill")
+                        .font(Token.Fonts.caption)
+                        .lineLimit(1)
+                        .padding(.horizontal, Token.Spacing.s3)
+                        .padding(.vertical, Token.Spacing.s2)
+                        .background(Color.pnTrack, in: Capsule())
                 }
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .accessibilityLabel("Demo singer scenario, currently \(model.demoScenario.menuLabel)")
             }
         }
     }

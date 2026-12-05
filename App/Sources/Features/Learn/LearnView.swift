@@ -32,10 +32,33 @@ struct LearnView: View {
     private var hasRealSongs: Bool { !libraryModel.songs.isEmpty }
 
     var body: some View {
-        VStack(spacing: Token.Spacing.s3) {
-            TunerRibbonView()
-            sessionEntry
-            vocalRanges
+        // L-632 (the human's device report: "texts are overlapping" in the
+        // Learn tab). **THE ROOT CAUSE WAS A LAYOUT CRUSH, NOT A FONT:** this
+        // column is the tuner + the graded-session card + the vocal-ranges
+        // card, and it no longer fits on a phone screen. The column was NOT
+        // scrollable, so the only flexible view in it — the ribbon canvas —
+        // was squeezed towards ZERO height. With a near-zero height the
+        // canvas's semitone spacing collapsed too, so EVERY octave label
+        // (C2, C3, C4…) was drawn at the SAME y and the note names were
+        // printed on top of each other. The same squeeze pushed the
+        // tuner's readout capsule out of the ribbon so it overlapped the
+        // controls under it.
+        //
+        // THE FIX: the column SCROLLS (the content is honestly taller than
+        // the screen — the ranges card alone is seven rows), the ribbon has
+        // a minimum height (TunerRibbonView), and the canvas refuses to
+        // draw labels that would collide. `minHeight: proxy.size.height`
+        // keeps the column one screen tall when the content is SHORTER than
+        // the screen, so the ribbon still fills the free space.
+        GeometryReader { proxy in
+            ScrollView {
+                VStack(spacing: Token.Spacing.s3) {
+                    TunerRibbonView()
+                    sessionEntry
+                    vocalRanges
+                }
+                .frame(minHeight: proxy.size.height, alignment: .top)
+            }
         }
         .sheet(isPresented: $isLauncherPresented) {
             SessionLauncherView(
