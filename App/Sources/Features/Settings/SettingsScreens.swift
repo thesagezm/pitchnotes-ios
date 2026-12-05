@@ -1,6 +1,7 @@
 import SwiftUI
 import PitchLogic
 import os
+import UniformTypeIdentifiers
 
 // J-204 Settings v1 screens: Storage (per-song + total + cleanup), Licenses
 // (LicensesCatalog — every shipped dep, honest tiers), Models (honest
@@ -308,6 +309,9 @@ final class ModelsScreenModel: ObservableObject {
         /// (it reads and checksums the file), so it shows a spinner, never a
         /// bar frozen at 0%.
         var progress: Double?
+        /// L-628: the file the manifest lists for this model ("nmp.onnx") — a
+        /// HINT for the picker, never a gate (the checksum decides).
+        let expectedFile: String?
     }
 
     @Published private(set) var downloadRows: [DownloadRow] = []
@@ -318,13 +322,21 @@ final class ModelsScreenModel: ObservableObject {
     private let service = ModelDownloadService()
     private var entries: [ModelManifestEntry] = []
 
+    /// L-628: the document picker is up (the binding `.fileImporter` drives).
+    @Published var isFilePickerPresented = false
+
+    /// The model the picker is choosing a file for. The row's button records
+    /// it BEFORE the picker presents: a modifier sits on a view, not on a row,
+    /// so the screen carries ONE picker and the target tells the rows apart.
+    private var pickerTarget: String?
+
     func load() {
         let entries = ModelCache.manifestEntries()
         self.entries = entries
         manifestBundled = !entries.isEmpty
         let location = ModelCache.bundledManifestLocation()
         manifestNote = entries.isEmpty
-            ? "This build has no bundled model manifest, so downloads are unavailable. Place the model file in the app's Files folder instead — its checksum is still verified."
+            ? "This build has no bundled model manifest, so no model can be downloaded or used from a file — there is no checksum to verify one against."
             : (location.map { "Manifest: \($0). " } ?? "")
                 + "Downloaded once, verified against the manifest checksum, then cached. After this, airplane mode works end to end."
         downloadRows = entries.map { entry in
@@ -337,7 +349,8 @@ final class ModelsScreenModel: ObservableObject {
                 statusText: cached ? "Downloaded and verified — cached on this device." : "Not downloaded yet.",
                 isCached: cached,
                 isBusy: false,
-                progress: 0)
+                progress: 0,
+                expectedFile: ModelFileAdoptionCopy.expectedFile(for: entry))
         }
     }
 
@@ -354,20 +367,46 @@ final class ModelsScreenModel: ObservableObject {
         }
     }
 
-    /// The gate's fallback: the human placed the file in the app's Files
-    /// container — adopt it, but ONLY after the checksum matches.
+    /// The row's "Use file from Files" button (L-628): open the REAL document
+    /// picker for this model. WHAT the human may pick is not restricted by
+    /// name or extension — the manifest's checksum decides whether the file
+    /// IS this model.
+    func chooseFile(for name: String) {
+        guard let entry = ModelManifest.entry(named: name, in: entries) else { return }
+        pickerTarget = entry.name
+        isFilePickerPresented = true
+    }
+
+    /// The picker's result. A dismissed picker says nothing; a file the human
+    /// chose is verified exactly the way a download is.
+    func handleFilePickerResult(_ result: Result<[URL], Error>) {
+        // The target is consumed ONCE — a late second callback must not adopt
+        // the same pick twice.
+        guard let name = pickerTarget else { return }
+        pickerTarget = nil
+        switch ModelFileAdoption.pick(from: result) {
+        case .dismissed:
+            break
+        case .failed(let reason):
+            statusMessage = ModelFileAdoptionCopy.couldNotOpenMessage(reason)
+        case .file(let url):
+            adopt(name: name, fileAt: url)
+        }
+    }
+
+    /// Adopt the chosen file for a model — ONLY after the checksum matches.
     ///
-    /// L-618: this path cannot report a fraction (it reads and checksums the
+    /// L-618: this path cannot report a fraction (it copies and checksums the
     /// file), so its indicator is INDETERMINATE — a spinner, not a bar
     /// frozen at 0%.
-    func adoptFromFiles(_ name: String) {
-        guard let entry = entries.first(where: { $0.name == name }) else { return }
+    private func adopt(name: String, fileAt url: URL) {
+        guard let entry = ModelManifest.entry(named: name, in: entries) else { return }
         setBusy(name, busy: true, progress: nil)
         setStatusText(name, LongOperationCopy.readingModelFile)
         statusMessage = nil
         Task {
-            let outcome = await service.adoptFromDocuments(entry: entry)
-            finish(name: name, outcome: outcome)
+            let outcome = await service.adopt(fileAt: url, entry: entry)
+            finishAdoption(entry: entry, picked: url, outcome: outcome)
         }
     }
 
@@ -406,6 +445,38 @@ final class ModelsScreenModel: ObservableObject {
             statusMessage = "Checksum mismatch for \(name) (expected \(expected), got \(actual)). Nothing was cached — please try again."
         case .failed(let message):
             downloadRows[index].statusText = "Download failed."
+            statusMessage = message
+        }
+    }
+
+    /// The end of the FILE route (L-628). It says what happened to the file
+    /// the human picked — never "downloaded" (nothing was), and never that
+    /// the model is clean: the license line on the row stays the manifest's
+    /// (D-46 — importing a file does not change a weight set's tier).
+    private func finishAdoption(
+        entry: ModelManifestEntry, picked: URL, outcome: ModelDownloadService.Outcome
+    ) {
+        let name = entry.name
+        setBusy(name, busy: false, progress: nil)
+        guard let index = downloadRows.firstIndex(where: { $0.id == name }) else { return }
+        switch outcome {
+        case .alreadyCached, .downloaded:
+            downloadRows[index].isCached = true
+            downloadRows[index].statusText = ModelFileAdoptionCopy.cachedStatus
+            statusMessage = ModelFileAdoptionCopy.cachedMessage(name: name)
+        case .verificationFailed(let expected, let actual):
+            // When the file is ANOTHER manifest model, say which row it
+            // belongs to (basic-pitch is the file "nmp.onnx" — the names do
+            // not match by eye).
+            let actuallyIs = ModelFileAdoption.identify(computedSHA256: actual, in: entries)?.name
+            downloadRows[index].statusText = ModelFileAdoptionCopy.refusedStatus
+            statusMessage = ModelFileAdoptionCopy.refusedMessage(
+                fileName: picked.lastPathComponent, name: name,
+                expected: expected, actual: actual,
+                expectedFile: ModelFileAdoptionCopy.expectedFile(for: entry),
+                actuallyIs: actuallyIs)
+        case .failed(let message):
+            downloadRows[index].statusText = ModelFileAdoptionCopy.failedStatus
             statusMessage = message
         }
     }
@@ -464,6 +535,13 @@ struct ModelsScreen: View {
                                 .foregroundStyle(Color.pnTextSecondary)
                         }
                         Text(row.statusText).font(Token.Fonts.caption)
+                        // L-628: which file to look for in the picker (a hint
+                        // — the checksum is what decides).
+                        if !row.isCached, let expectedFile = row.expectedFile {
+                            Text("Manifest file: \(expectedFile)")
+                                .font(Token.Fonts.caption)
+                                .foregroundStyle(Color.pnTextSecondary)
+                        }
                         if let license = row.licenseText {
                             Text(license).font(Token.Fonts.caption)
                                 .foregroundStyle(Color.pnTextSecondary)
@@ -489,10 +567,10 @@ struct ModelsScreen: View {
                                     .buttonStyle(.bordered)
                                     .disabled(row.isBusy)
                                     .accessibilityHint("Downloads once from the project model repo, then verifies the checksum.")
-                                Button("Use file from Files") { downloads.adoptFromFiles(row.id) }
+                                Button("Use file from Files") { downloads.chooseFile(for: row.id) }
                                     .buttonStyle(.borderless)
                                     .disabled(row.isBusy)
-                                    .accessibilityHint("Uses a model file you placed in the app's Files folder. Its checksum is still verified.")
+                                    .accessibilityHint("Opens the Files picker. Choose the file the manifest lists for this model; its checksum is verified before anything is cached.")
                             }
                         }
                     }
@@ -510,6 +588,15 @@ struct ModelsScreen: View {
         .background(Color.pnBackground)
         .navigationTitle("Models")
         .onAppear { downloads.load() }
+        // L-628: ONE picker for every row (a modifier sits on a view, not on a
+        // row). Model files are .onnx / .bin / extension-less weights, so the
+        // picker offers every file and the manifest's SHA256 is the gate —
+        // never the file's name or extension.
+        .fileImporter(
+            isPresented: $downloads.isFilePickerPresented,
+            allowedContentTypes: [UTType.data],
+            allowsMultipleSelection: false
+        ) { downloads.handleFilePickerResult($0) }
     }
 }
 

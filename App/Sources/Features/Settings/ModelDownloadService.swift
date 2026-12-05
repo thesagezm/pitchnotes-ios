@@ -104,12 +104,14 @@ struct ModelDownloadService {
     enum Outcome: Equatable {
         /// Already cached and verified earlier.
         case alreadyCached(URL)
-        /// Downloaded, verified and cached.
+        /// Downloaded — or adopted from a file the human chose (L-628) —
+        /// verified and cached.
         case downloaded(URL)
-        /// The file was fetched but did NOT match the manifest's SHA256 —
-        /// deleted, never cached.
+        /// The file was downloaded or picked but did NOT match the manifest's
+        /// SHA256 — deleted, never cached.
         case verificationFailed(expected: String, actual: String)
-        /// The download itself failed (offline, server, disk).
+        /// The download itself failed (offline, server, disk), or the picked
+        /// file could not be copied or read.
         case failed(String)
     }
 
@@ -153,41 +155,75 @@ struct ModelDownloadService {
         }
     }
 
-    /// Adopt a file the HUMAN placed in the app's Files container (the
-    /// gate's fallback when the download path is unavailable): the hash is
-    /// verified exactly as a downloaded file's, then the file is moved into
-    /// the cache under the canonical name.
+    /// Adopt a file the HUMAN CHOSE in the document picker (L-628 — the
+    /// human's checklist item 7.2, D-64 ruling 5).
     ///
-    /// - Returns: the cached URL when a file in the container matches the
-    ///   manifest's SHA256, nil when none does.
-    func adoptFromDocuments(entry: ModelManifestEntry) async -> Outcome {
-        let documents = (try? FileManager.default.url(
-            for: .documentDirectory, in: .userDomainMask, appropriateFor: nil, create: true))
-            ?? URL(fileURLWithPath: NSTemporaryDirectory())
-        guard let contents = try? FileManager.default.contentsOfDirectory(
-            at: documents, includingPropertiesForKeys: [.fileSizeKey],
-            options: [.skipsSubdirectoryDescendants]) else {
-            return .failed("The Files container could not be read.")
+    /// The picked file is COPIED, never moved: it is the human's file — it
+    /// may sit in iCloud Drive. The COPY is hashed (not the original: the
+    /// bytes that get cached are the bytes that were verified), and only a
+    /// copy that matches the manifest's SHA256 is moved into the cache under
+    /// the canonical name. A file that does not match is REFUSED and stated;
+    /// the temporary copy is deleted and nothing is cached.
+    ///
+    /// The security scope is held for the whole operation — for an iCloud file
+    /// `startAccessingSecurityScopedResource` is also what downloads it.
+    func adopt(fileAt url: URL, entry: ModelManifestEntry) async -> Outcome {
+        if FileManager.default.fileExists(atPath: ModelCache.cachedURL(for: entry).path) {
+            return .alreadyCached(ModelCache.cachedURL(for: entry))
         }
-        for candidate in contents {
-            guard FileManager.default.fileExists(atPath: candidate.path) else { continue }
-            guard let digest = try? SHA256.hexDigest(ofFileAt: candidate) else { continue }
-            guard SHA256.matches(computed: digest, expected: entry.sha256) else { continue }
+        // Copying and checksumming are blocking file I/O on up to 84 MB, so
+        // they run off the main actor: a detached task always does, whatever
+        // the caller's isolation.
+        return await Task.detached(priority: .userInitiated) {
+            Self.adoptBlocking(fileAt: url, entry: entry)
+        }.value
+    }
+
+    /// The blocking half of `adopt(fileAt:entry:)`: copy → hash the copy →
+    /// move the VERIFIED copy into the cache. The decision itself is the pure
+    /// `ModelFileAdoption.decide` — the same comparison the download makes.
+    private static func adoptBlocking(fileAt url: URL, entry: ModelManifestEntry) -> Outcome {
+        let files = FileManager.default
+        let scoped = url.startAccessingSecurityScopedResource()
+        defer { if scoped { url.stopAccessingSecurityScopedResource() } }
+
+        let temporary = URL(fileURLWithPath: NSTemporaryDirectory())
+            .appendingPathComponent("adopt-\(UUID().uuidString).part")
+        // Removed on every way out — a refusal leaves no copy behind either.
+        defer { try? files.removeItem(at: temporary) }
+
+        do {
+            try files.copyItem(at: url, to: temporary)
+        } catch {
+            return .failed("The file could not be copied: \(error.localizedDescription)")
+        }
+        let digest: String
+        do {
+            digest = try SHA256.hexDigest(ofFileAt: temporary)
+        } catch {
+            return .failed("The file could not be read: \(error.localizedDescription)")
+        }
+
+        switch ModelFileAdoption.decide(computedSHA256: digest, entry: entry) {
+        case .refuse(let expected, let actual):
+            // D-12 / D-64 ruling 5: a file that is not the manifest's model
+            // is NOT cached (the temporary copy goes with the defer above).
+            return .verificationFailed(expected: expected, actual: actual)
+        case .accept(let fileName):
             do {
-                try FileManager.default.createDirectory(
+                try files.createDirectory(
                     at: ModelCache.rootDirectory(), withIntermediateDirectories: true)
-                let destination = ModelCache.cachedURL(for: entry)
-                if FileManager.default.fileExists(atPath: destination.path) {
-                    try FileManager.default.removeItem(at: destination)
+                let destination = ModelCache.rootDirectory().appendingPathComponent(fileName)
+                if files.fileExists(atPath: destination.path) {
+                    try files.removeItem(at: destination)
                 }
-                try FileManager.default.moveItem(at: candidate, to: destination)
+                try files.moveItem(at: temporary, to: destination)
                 return .downloaded(destination)
             } catch {
-                return .failed(Self.describe(error))
+                return .failed(
+                    "The file was verified but could not be cached: \(error.localizedDescription)")
             }
         }
-        return .failed(
-            "No file in the Files container matches the manifest checksum for \(entry.name).")
     }
 
     // MARK: - Internals
