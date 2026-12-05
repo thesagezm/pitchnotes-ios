@@ -4,6 +4,10 @@ import PitchLogic
 // ModelDownloadService (J-207) — the on-device half of the AGENTS §0 rail:
 // fetch the model ONCE, verify it, cache it, then work offline forever.
 //
+// L-629 (D-64 ruling 4): the weights now ride INSIDE the app bundle, so the
+// download is the FALLBACK — `ModelCache.verifiedModelURL` answers from the
+// bundle first.
+//
 // What it does NOT do (hard rails):
 //   · no telemetry, no server, no upload — the fetch is a plain HTTPS GET of
 //     the project Hugging Face mirror URL that the MANIFEST names;
@@ -46,11 +50,28 @@ enum ModelCache {
             name: entry.name, sha256: entry.sha256, in: rootDirectory())
     }
 
-    /// The cached path of a model ONLY when the file is actually there.
+    /// The bundled copy of a model (L-629, D-64 ruling 4), or nil when this
+    /// build does not carry it. CI embedded it as a FOLDER REFERENCE
+    /// (`project.yml` → `<App>/bundled/`) after verifying it against the
+    /// manifest's SHA256 — once as a download and once more inside the
+    /// archived .app — under the same canonical name the cache uses.
+    static func bundledURL(for entry: ModelManifestEntry) -> URL? {
+        guard let root = Bundle.main.resourceURL else { return nil }
+        let url = ModelFileLocator.bundledURL(for: entry, in: root)
+        return FileManager.default.fileExists(atPath: url.path) ? url : nil
+    }
+
+    /// The model's VERIFIED file, or nil when it is not on this device.
+    ///
+    /// BUNDLED FIRST (L-629): a copy that rode inside the app and was verified
+    /// against the manifest when it was built. Then the cache — a one-time
+    /// download, or a file the human chose (L-628). Both are found under the
+    /// name the manifest implies (`ModelFileLocator`), so a file from an older
+    /// manifest is never picked up.
     static func verifiedModelURL(named name: String) -> URL? {
         guard let entry = manifestEntries().first(where: { $0.name == name }) else { return nil }
-        let url = cachedURL(for: entry)
-        return FileManager.default.fileExists(atPath: url.path) ? url : nil
+        return ModelFileLocator.locate(
+            entry, bundleRoot: Bundle.main.resourceURL, cacheDirectory: rootDirectory())?.url
     }
 
     /// The manifest entries from the BUNDLED manifest (X-207). Returns an
