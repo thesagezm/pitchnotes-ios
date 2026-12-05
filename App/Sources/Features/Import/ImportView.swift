@@ -35,14 +35,25 @@ struct ImportFlowSheet: View {
             .navigationTitle("Import song")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
-                // Hide the X while running — use [Cancel] (cooperative) instead.
-                if !model.isImportInFlight {
+                // L-630 (D-65): while an import runs there is no [Close] —
+                // there is [Hide]: the sheet goes away and the import KEEPS
+                // RUNNING ([Cancel import] is the way to stop it). With
+                // nothing in flight [Close] resets, as it always did.
+                if model.isImportInFlight {
+                    ToolbarItem(placement: .cancellationAction) {
+                        Button(ImportContinuationCopy.hideTitle) { model.hideImport() }
+                            .accessibilityHint(ImportContinuationCopy.hideHint)
+                    }
+                } else {
                     ToolbarItem(placement: .cancellationAction) {
                         Button("Close") { model.reset() }
                     }
                 }
             }
-            .interactiveDismissDisabled(model.isImportInFlight)
+            // L-630: the sheet CAN be swiped away while an import runs — the
+            // dismissal is routed through ImportModel.sheetDismissed(), which
+            // keeps the import alive (until L-630 a dismissal cancelled it, so
+            // the swipe had to be blocked).
         }
     }
 
@@ -175,7 +186,7 @@ struct ImportFlowSheet: View {
                 }
                 .buttonStyle(.borderedProminent)
                 .listRowBackground(Color.clear)
-                .accessibilityHint("Separation runs on this device; keep the app open until it finishes.")
+                .accessibilityHint(ImportContinuationCopy.startHint)
             }
         }
         .scrollContentBackground(.hidden)
@@ -201,13 +212,16 @@ struct ImportFlowSheet: View {
             progressBar
             detailLine
             liveMetricsLine
-            if model.importContinuesInBackground {
-                Text("Import continues in the background. If iOS suspends the app, this import is discarded — nothing partial is saved.")
-                    .font(Token.Fonts.caption)
-                    .foregroundStyle(Color.pnTextSecondary)
-                    .multilineTextAlignment(.center)
-                    .padding(.horizontal, Token.Spacing.s4)
-            }
+            // L-630 (D-65): shown for the WHOLE import — it is the line the
+            // human reads BEFORE deciding to put the sheet away or leave the
+            // app. (Until L-630 a background line appeared only while the app
+            // was in the background, where nobody could read it.) It names no
+            // duration and promises no resumption: iOS decides.
+            Text(ImportContinuationCopy.runningCaption)
+                .font(Token.Fonts.caption)
+                .foregroundStyle(Color.pnTextSecondary)
+                .multilineTextAlignment(.center)
+                .padding(.horizontal, Token.Spacing.s4)
             Spacer()
             cancelButton
         }

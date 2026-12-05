@@ -35,18 +35,26 @@ struct LibraryView: View {
                 } label: {
                     Image(systemName: "plus")
                 }
+                // L-630 (D-65): the import sheet can be put away while the
+                // import runs, so this button is reachable meanwhile — and a
+                // second pick would walk over a live import.
+                .disabled(importModel.isImportInFlight)
                 .accessibilityLabel("Import song")
-                .accessibilityHint("Pick an MP3, FLAC, WAV or M4A file to import")
+                .accessibilityHint(importModel.isImportInFlight
+                    ? ImportContinuationCopy.anotherImportHint
+                    : "Pick an MP3, FLAC, WAV or M4A file to import")
             }
         }
         .fileImporter(
             isPresented: $importModel.isImportPickerPresented,
             allowedContentTypes: ImportModel.supportedTypes,
             allowsMultipleSelection: false
-        ) { importModel.handlePickerResult($0) }
+        ) { importModel.handleFilePickerResult($0) }
+        // L-630 (D-65): the sheet is up unless the human put it away — and a
+        // dismissal with an import alive no longer cancels it.
         .sheet(isPresented: Binding(
-            get: { importModel.phase != .idle },
-            set: { if !$0 { importModel.reset() } }
+            get: { importModel.phase != .idle && !importModel.isImportHidden },
+            set: { if !$0 { importModel.sheetDismissed() } }
         )) {
             ImportFlowSheet(model: importModel)
         }
@@ -83,6 +91,11 @@ struct LibraryView: View {
 
     private var songList: some View {
         List {
+            // L-630 (D-65): an import whose sheet was put away — its progress
+            // while it runs, its outcome until it has been seen.
+            if importModel.importBanner.isShown {
+                ImportBannerView(model: importModel) { importModel.showImport() }
+            }
             if let error = model.loadErrorMessage {
                 errorBanner(error)
             }

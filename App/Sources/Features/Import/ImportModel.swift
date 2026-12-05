@@ -12,8 +12,14 @@ import PitchLogic
 // and state transitions.
 //
 // Interruption safety: a cancelled or killed import leaves no partial bundle
-// (engine removes staging per C-2.2); if iOS suspends the app mid-import the
-// Task dies and the UI resets on relaunch — nothing partial ever appears.
+// (engine removes staging per C-2.2); if iOS CLOSES the app mid-import the
+// process is gone and the UI is idle on relaunch — nothing partial ever
+// appears. A merely SUSPENDED process keeps the Task where it froze and may
+// carry on when iOS resumes it (not device-verified, D-51 §5).
+//
+// L-630 (D-65): the import sheet can be PUT AWAY while the import keeps
+// running — a dismissal no longer cancels. The pure decisions are PitchLogic's
+// `ImportContinuation`; the Library banner is the way back.
 
 @MainActor
 final class ImportModel: ObservableObject {
@@ -49,6 +55,10 @@ final class ImportModel: ObservableObject {
     @Published private(set) var recentRecords: [BundleRecord] = []
     /// True while the app is backgrounded mid-import (honest hint copy).
     @Published private(set) var importContinuesInBackground = false
+    /// L-630 (D-65): true while the import sheet is PUT AWAY — with the import
+    /// still running, or with an outcome that arrived out of sight still
+    /// waiting to be seen. The Library banner stands in for the sheet.
+    @Published private(set) var isImportHidden = false
 
     @Published var isImportPickerPresented = false
     /// Editable display title (prefilled from the filename at pick time).
@@ -220,6 +230,7 @@ final class ImportModel: ObservableObject {
             sizeBytes: size,
             formatLabel: ext.uppercased()))
         setupTitle = url.deletingPathExtension().lastPathComponent
+        isImportHidden = false
         refreshThermalAdvice()
     }
 
@@ -266,6 +277,7 @@ final class ImportModel: ObservableObject {
         importStartedAt = Date()
         metrics = nil
         livePeakResidentBytes = nil
+        isImportHidden = false
         // J-206: sample the resident footprint for the whole import; the
         // §8 budget is about the PEAK, not the last value.
         metricsCollector.start()
@@ -422,7 +434,39 @@ final class ImportModel: ObservableObject {
         importStartedAt = nil
         livePeakResidentBytes = metricsCollector.stop()
         phase = .idle
+        isImportHidden = false
         stopSecurityScope()
+    }
+
+    // MARK: - L-630: the sheet goes away, the import stays (D-65)
+
+    /// [Hide] — puts the sheet away; the import KEEPS RUNNING.
+    func hideImport() {
+        guard isImportInFlight else { return }
+        isImportHidden = true
+    }
+
+    /// The sheet was dismissed (a swipe, or [Close]). With an import alive
+    /// that only hides the sheet — it used to CANCEL the import, which made
+    /// the import modal in practice (D-65 §1). With nothing in flight it is
+    /// the plain reset it always was.
+    func sheetDismissed() {
+        // A dismissal this model asked for ([Hide]) is reported by SwiftUI a
+        // moment later; by then the import may have ended — its outcome still
+        // waits on the banner, so nothing is reset here.
+        guard !isImportHidden else { return }
+        switch ImportContinuation.sheetDismissal(inFlight: isImportInFlight) {
+        case .keepRunning:
+            isImportHidden = true
+        case .reset:
+            reset()
+        }
+    }
+
+    /// The Library banner's [Show] — brings the sheet back (to its progress,
+    /// or to an outcome that arrived out of sight).
+    func showImport() {
+        isImportHidden = false
     }
 
     // MARK: - Scene phase (interruption safety)
