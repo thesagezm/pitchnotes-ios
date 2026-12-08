@@ -206,11 +206,22 @@ targets:
         # there without copying it out of the container.
         UIFileSharingEnabled: true
         LSSupportsOpeningDocumentsInPlace: true
-        # Stem playback continues with the screen locked (J-203 mixer). Exactly
-        # [audio] — the build-ipa verify step guards against drift in both
-        # directions (speechnotes precedent).
+        # Stem playback continues with the screen locked (J-203 mixer), and —
+        # since L-630 (D-65) — the import may ASK iOS for time when the app is
+        # backgrounded (BGProcessingTask). EXACTLY [audio, processing]: the
+        # build-ipa verify step guards against drift in both directions
+        # (speechnotes precedent); a third mode needs a new ruling. This is
+        # reviewable behaviour and belongs in the App Store memo (L-602).
         UIBackgroundModes:
           - audio
+          - processing
+        # L-630 (D-65): the ONE background task the app may schedule — the
+        # identifier ImportContinuationCenter registers. A request is submitted
+        # when an import starts and HELD only while an import is alive in
+        # memory; it is never a promise that iOS grants any time. Pinned by
+        # the same verify step (the plist AND the Swift source).
+        BGTaskSchedulerPermittedIdentifiers:
+          - com.thesagezm.pitchnotes.import-processing
         # Import sources for the document picker (M2). LSHandlerRank Alternate:
         # we open these files, we are not their default player.
         CFBundleDocumentTypes:

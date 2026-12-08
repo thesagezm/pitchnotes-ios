@@ -44,7 +44,14 @@ final class ImportModel: ObservableObject {
         let formatLabel: String
     }
 
-    @Published private(set) var phase: Phase = .idle
+    @Published private(set) var phase: Phase = .idle {
+        didSet {
+            // L-630 (D-65): a phase change is the one moment an import starts
+            // or stops being alive — the continuation center asks iOS for time
+            // only while one is.
+            ImportContinuationCenter.shared.importInFlightChanged(isImportInFlight)
+        }
+    }
     @Published private(set) var progress: ImportProgress?
     /// Wall-clock start of the running import (elapsed display; nil when idle).
     @Published private(set) var importStartedAt: Date?
@@ -53,8 +60,6 @@ final class ImportModel: ObservableObject {
     @Published private(set) var thermalAdvice: ImportThermalGate.Advice = .none
     /// Recent imports (newest first; the "recent imports list" AC).
     @Published private(set) var recentRecords: [BundleRecord] = []
-    /// True while the app is backgrounded mid-import (honest hint copy).
-    @Published private(set) var importContinuesInBackground = false
     /// L-630 (D-65): true while the import sheet is PUT AWAY — with the import
     /// still running, or with an outcome that arrived out of sight still
     /// waiting to be seen. The Library banner stands in for the sheet.
@@ -488,10 +493,6 @@ final class ImportModel: ObservableObject {
               let available = values.volumeAvailableCapacityForImportantUsage,
               available >= 0 else { return nil }
         return available
-    }
-
-    func scenePhaseChanged(_ scene: ScenePhase) {
-        importContinuesInBackground = (scene == .background) && isImportInFlight
     }
 
     var isImportInFlight: Bool {

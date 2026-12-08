@@ -946,16 +946,35 @@ jobs:
 
       - name: Verify background modes
         run: |
-          # `audio` must be present and EXACT (background stem playback, J-203);
-          # any second mode (fetch, voip, location, processing) is review-bait
-          # and unused in v1. BGProcessingTask "quality mode" (§8) needs a
-          # documented Leto ruling before it touches this list.
+          # `audio` (background stem playback, J-203) and `processing` (the
+          # import's BGProcessingTask, L-630 — D-65) must be present and
+          # EXACT: any other mode (fetch, voip, location) is review-bait and
+          # unused, and a third mode needs a documented Leto ruling before it
+          # touches this list.
           APP_PATH="$(find build -path '*Products/Applications/*.app' -maxdepth 6 | head -n 1)"
           test -n "$APP_PATH" || { echo "::error::archived .app not found"; exit 1; }
           MODES=$(/usr/libexec/PlistBuddy -c 'Print :UIBackgroundModes' "$APP_PATH/Info.plist" 2>/dev/null | grep -vE '[{}]' | grep -E '^[[:space:]]*[^[:space:]]' | tr -d ' \t' | tr '\n' ',' | sed 's/,$//')
           echo "Archived UIBackgroundModes: $MODES"
-          test "$MODES" = "audio" || {
-            echo "::error::UIBackgroundModes must be exactly [audio] (got: $MODES)."
+          test "$MODES" = "audio,processing" || {
+            echo "::error::UIBackgroundModes must be exactly [audio, processing] (got: $MODES)."
+            exit 1
+          }
+          # L-630 (D-65): the ONE task the app may schedule — pinned on all
+          # three sides: the plist permits exactly this identifier, and the
+          # Swift source registers exactly this one.
+          TASK_ID="com.thesagezm.pitchnotes.import-processing"
+          PERMITTED=$(/usr/libexec/PlistBuddy -c 'Print :BGTaskSchedulerPermittedIdentifiers' "$APP_PATH/Info.plist" 2>/dev/null | grep -vE '[{}]' | grep -E '^[[:space:]]*[^[:space:]]' | tr -d ' \t' | tr '\n' ',' | sed 's/,$//')
+          echo "Archived BGTaskSchedulerPermittedIdentifiers: $PERMITTED"
+          test "$PERMITTED" = "$TASK_ID" || {
+            echo "::error::BGTaskSchedulerPermittedIdentifiers must be exactly [$TASK_ID] (got: $PERMITTED)."
+            exit 1
+          }
+          grep -q "\"$TASK_ID\"" App/Sources/Features/Import/ImportContinuationCenter.swift || {
+            echo "::error::$TASK_ID is permitted by the plist but not registered by ImportContinuationCenter.swift."
+            exit 1
+          }
+          test "$(grep -c 'BGTaskScheduler.shared.register' App/Sources/Features/Import/ImportContinuationCenter.swift)" = "1" || {
+            echo "::error::the app must register exactly ONE background task (the import's)."
             exit 1
           }
 

@@ -58,8 +58,10 @@ struct LibraryView: View {
         )) {
             ImportFlowSheet(model: importModel)
         }
-        .onChange(of: scenePhase) { phase in
-            importModel.scenePhaseChanged(phase)
+        .onChange(of: scenePhase) { _ in
+            // L-630 (D-65): the scene now reaches the import from the app
+            // root (PitchNotesApp → ImportContinuationCenter), so an import
+            // asks for background time whichever tab is in front.
             // Coming back from Settings → Models (the human downloaded the
             // weights there): the notice must disappear, and the import
             // sheet's badge must read "Real engine — ready".
