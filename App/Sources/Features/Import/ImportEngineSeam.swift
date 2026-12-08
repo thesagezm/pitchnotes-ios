@@ -73,6 +73,11 @@ struct PublishedImport: Sendable {
     /// notes — the honest "this import produced no note tracks" (the weights
     /// were not on the device), never a claim that notes exist.
     let noteTrackParts: [Part]
+    /// L-620: what the import did with the VOICES — the mixed set (the
+    /// default, and what the mock always reports), the split and its facts,
+    /// or the honest reason a requested split fell back to one mixed vocal
+    /// track. The done screen says it (D-63 §4); a fallback is never silent.
+    var voiceSplit: VoiceSplitOutcome = .notRequested
 }
 
 /// The engine plus the way to run an import through it.

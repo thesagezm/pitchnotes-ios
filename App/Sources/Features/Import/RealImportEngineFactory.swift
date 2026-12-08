@@ -90,6 +90,13 @@ struct RealImportEngineFactory: ImportEngineFactory {
         // commercial one (X-401). The CODE is Apache-2.0/MIT and unaffected.
         let noteTrackProduction = BasicPitchTranscriber.noteTrackProduction(
             modelPath: noteTrackModelURL?.path)
+        // L-620: the POSTERIOR seam — the same weights, the same staged vocal
+        // stem, read ONCE. A per-voice set assigns every voice's note track
+        // from that one posterior and masks a stem per voice by those tracks
+        // (a best-effort split, D-63 §4). nil weights ⇒ the seam returns nil
+        // and the orchestrator publishes the mixed shape and says why.
+        let posteriorProduction = BasicPitchTranscriber.posteriorProduction(
+            modelPath: noteTrackModelURL?.path)
 
         // THE BYPASS (L-611): no separation runs, so NO MODEL IS NEEDED. The
         // 84 MB htdemucs weights are only required when the accompaniment is
@@ -102,7 +109,9 @@ struct RealImportEngineFactory: ImportEngineFactory {
         if options.instrumentRemoval == .bypass {
             let engine = SongBundleImportEngine(libraryRoot: bundleRoot,
                                                  separator: SourceOnlySeparator.separationRun,
-                                                 noteTrackProduction: noteTrackProduction)
+                                                 noteTrackProduction: noteTrackProduction,
+                                                 voiceSet: options.voiceSet,
+                                                 posteriorProduction: posteriorProduction)
             return ImportEngineHandle(
                 engine: engine,
                 kind: .real,
@@ -112,7 +121,8 @@ struct RealImportEngineFactory: ImportEngineFactory {
                         bundleID: outcome.bundleID,
                         duration_s: outcome.manifest.duration_s,
                         stems: Self.publishedStems(in: outcome),
-                        noteTrackParts: Self.noteTrackParts(in: outcome))
+                        noteTrackParts: Self.noteTrackParts(in: outcome),
+                        voiceSplit: outcome.voiceSplit)
                 })
         }
 
@@ -144,7 +154,9 @@ struct RealImportEngineFactory: ImportEngineFactory {
             paceDelays: ThermalPacing.delays(for: options.thermalRegulator))
         let engine = SongBundleImportEngine(libraryRoot: bundleRoot,
                                              separator: demucs.separationRun(),
-                                             noteTrackProduction: noteTrackProduction)
+                                             noteTrackProduction: noteTrackProduction,
+                                             voiceSet: options.voiceSet,
+                                             posteriorProduction: posteriorProduction)
         return ImportEngineHandle(
             engine: engine,
             kind: .real,
@@ -164,7 +176,8 @@ struct RealImportEngineFactory: ImportEngineFactory {
                     bundleID: outcome.bundleID,
                     duration_s: outcome.manifest.duration_s,
                     stems: Self.publishedStems(in: outcome),
-                    noteTrackParts: Self.noteTrackParts(in: outcome))
+                    noteTrackParts: Self.noteTrackParts(in: outcome),
+                    voiceSplit: outcome.voiceSplit)
             })
     }
 

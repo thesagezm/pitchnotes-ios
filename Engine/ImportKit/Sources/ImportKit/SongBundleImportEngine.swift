@@ -17,10 +17,19 @@ import EngineCore
 // the app wires `DemucsEngine` into it (J-207/J-208's real-engine swap).
 //
 // The engine is deliberately honest about M2 scope: no live pitch (that is
-// LivePitchEngine/P-104), no per-voice stems (M3). The NOTE TRACKS are an
-// INJECTED seam (L-613): nil ⇒ the bundle carries no `notes/<PART>.json`
+// LivePitchEngine/P-104), no per-voice SEPARATION MODEL. The NOTE TRACKS are
+// an INJECTED seam (L-613): nil ⇒ the bundle carries no `notes/<PART>.json`
 // (the M2 shape); a conformer ⇒ each singable part's track is written into
 // the bundle before the manifest, and the manifest declares it (C-2.1).
+//
+// L-620 · THE PER-VOICE SPLIT is two more INJECTED seams, in the same
+// posture: `voiceSet` is the user's choice (D-63 §3 — never a detection) and
+// `posteriorProduction` is the model's multi-f0 posterior over the staged
+// VOCALS stem (the app injects the basic-pitch bridge). A per-voice set
+// turns the one VOCALS lane into T1 / T2 / (Baritenor) / Baritone / Bass,
+// each with its own stem and note track — a best-effort split (D-63 §4); a
+// split that cannot run publishes the mixed shape and the outcome says why.
+// The defaults keep the pre-L-620 engine exactly: `.mixed` and no posterior.
 
 public final class SongBundleImportEngine: ProgressReportingEngine, BundleProducingEngine, @unchecked Sendable {
 
@@ -28,6 +37,9 @@ public final class SongBundleImportEngine: ProgressReportingEngine, BundleProduc
     /// L-613: the note-track seam (nil ⇒ no note tracks are written — the
     /// M2 two-stem shape).
     private let noteTrackProduction: ImportOrchestrator.NoteTrackProduction?
+    /// L-620: the user's voice set and the posterior seam.
+    private let voiceSet: VoiceSetPreset
+    private let posteriorProduction: ImportOrchestrator.PosteriorProduction?
     private let emitter = ImportProgressEmitter()
     private let lock = NSLock()
     private var publishedBundleID: String?
@@ -72,12 +84,22 @@ public final class SongBundleImportEngine: ProgressReportingEngine, BundleProduc
     ///   - noteTrackProduction: L-613's note-track seam (the app injects the
     ///     basic-pitch bridge). nil ⇒ no `notes/<PART>.json` is written, which
     ///     is the honest "this build/device cannot transcribe" shape.
+    ///   - voiceSet: L-620 — the user's voice set. `.mixed` (the default) is
+    ///     the one-vocal-track shape as before; a per-voice set asks the
+    ///     orchestrator for the split.
+    ///   - posteriorProduction: L-620's posterior seam (the app injects the
+    ///     basic-pitch bridge's posterior). nil ⇒ a per-voice set cannot run
+    ///     and the import falls back to the mixed shape (and says so).
     public init(libraryRoot: URL,
                 separator: @escaping ImportOrchestrator.SeparationRun,
-                noteTrackProduction: ImportOrchestrator.NoteTrackProduction? = nil) {
+                noteTrackProduction: ImportOrchestrator.NoteTrackProduction? = nil,
+                voiceSet: VoiceSetPreset = .mixed,
+                posteriorProduction: ImportOrchestrator.PosteriorProduction? = nil) {
         self.libraryRoot = libraryRoot
         self.separator = separator
         self.noteTrackProduction = noteTrackProduction
+        self.voiceSet = voiceSet
+        self.posteriorProduction = posteriorProduction
         self.workDir = libraryRoot.appendingPathComponent(".work", isDirectory: true)
     }
 
@@ -129,7 +151,9 @@ public final class SongBundleImportEngine: ProgressReportingEngine, BundleProduc
             config: .init(title: title,
                           engineVersion: ImportPipeline.engineVersion,
                           instrumentalPresence: InstrumentalPresenceHeuristic.presence,
-                          noteTrackProduction: noteTrackProduction))
+                          noteTrackProduction: noteTrackProduction,
+                          voiceSet: voiceSet,
+                          posteriorProduction: posteriorProduction))
 
         // C-9 rule 1: the id is published only after the bundle is complete
         // and visible at its final path.
