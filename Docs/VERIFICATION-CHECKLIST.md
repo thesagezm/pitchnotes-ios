@@ -111,6 +111,8 @@ lands in the Library with its real title.
 | 2.8 | Cancel an import | NO partial bundle, NO residue (C-2.2 atomic publish) | CI | **PASS** |
 | 2.9 | A long import on a warm device | The progress keeps moving; the device's own thermal protection still applies | — | **PASS** (as reported — no thermal reading was taken) |
 | 2.10 | The done screen | What ACTUALLY happened: "Imported as-is — no separation was run" / "separated" / the note-track outcome and WHY (no model ⇒ no notes) | CI | **PASS** |
+| 2.11 | **Put the import screen away mid-import** (L-630) | The import KEEPS RUNNING while you use the rest of PitchNotes; the Library banner shows the stage and percent and [Show] brings the screen back; an import that finishes or fails while the sheet is away STAYS on the banner until you open it; + does nothing while an import runs | CI (compile + the pure rule `ImportContinuation`, 24 tests) | **NOT WALKED — a NEW item (the human's recommendation 1); L-630 landed 2026-12-05** |
+| 2.12 | **Leave the app mid-import** (L-630) | The app ASKS iOS for time — a background assertion when it leaves the foreground plus ONE `BGProcessingTask` held only while an import is alive. iOS decides how long it continues; the app never names a duration. If iOS CLOSES PitchNotes the import is lost, and nothing partial is saved (C-2.2) | — (the decision rule is tested; iOS's answer is a device fact) | **NOT WALKED — and only your device can answer it (D-51 §5): whether a sideloaded install is ever granted a processing wake is UNMEASURED. The import must be correct without it: for a song you care about, keep the app on screen** |
 
 ---
 
@@ -302,6 +304,7 @@ device pass until the human says so.
 | **3.7, 3.8** — the per-voice split | L-620 | The import produces T1 / T2 / … note tracks | The other Leto chat's row — read the row |
 | **8.1's "sing" half** | rides with 5.1 | — | — |
 | **Item 10** — the highway and the live trace | L-619 | The scrolling note highway + the live pitch trace | GREEN 9/9 (47130137396@85fa172) |
+| **2.11 / 2.12 — the import in and out of the foreground** (NOT a reported failure: this is the human's recommendation 1, new in this build) | L-630 | The sheet can be put away without cancelling; a Library banner carries the progress and the outcome; the caption names no duration and promises no resumption | Push 1 @147301e — its first run 47568877255 was RED on ONE retyped selector (this chat's slip; fixed @1ccf276, one line). **Compile proof: run 47570917969@d2acd7e, GREEN 9/9 — build-ipa included — the L-630 tree rides inside it.** Push 2 (asking iOS for time: `[audio, processing]` + the guard, D-65) is NOT in that run — on the build you install, `UIBackgroundModes` is still exactly `[audio]`. **NOT device-verified (D-51 §5)** |
 
 **Until the L-628 build is installed,** a model file still reaches the phone
 the way the walked build did it: download it on a computer, drop it into

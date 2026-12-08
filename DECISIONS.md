@@ -16,7 +16,77 @@ Entry format (one `##` block per decision):
 
 ---
 
+## D-65 | 2026-12-05 UTC | Leto | RULED (**L-630 — THE HONEST BACKGROUND IMPORT. D-64 RULING (3)'S PREMISE IS CORRECTED: the import was NOT "an async task, not a modal" — in practice it WAS modal, and the fix is the substance of L-630. `UIBackgroundModes` becomes EXACTLY `[audio, processing]` with the build-ipa guard re-pinned and ONE permitted task identifier, and NO line in the app promises a resumption or names a duration.**)
+
+**Context.** D-64 (3) ruled the import "already continues while the user moves around
+the app (it is an async task, not a modal)" and must keep doing so, plus a
+`BGProcessingTask` registration and an honest caption. **The premise was false**, and
+the human's report ("allow the import to take place in background while a person does
+other things in the app") was therefore about something that did not exist. Read of the
+tree at claim time (2026-12-05): `ImportView` pinned
+`.interactiveDismissDisabled(model.isImportInFlight)` and hid [Close] while an import
+ran, and the sheet's dismissal path was `ImportModel.reset()`, which cancels the Task.
+The import was an async Task behind a sheet that could not be put away — **modal in
+practice** — and the "import continues in the background" caption was drawn only while
+the app WAS in the background, where nobody can read it.
+
+**Ruling.**
+
+1. **PUTTING THE SHEET AWAY IS NOT CANCELLING.** A dismissal of the import sheet with
+   an import alive only HIDES the sheet; the import keeps running (`ImportModel.sheetDismissed`
+   → `ImportContinuation.sheetDismissal(inFlight:)`, a pure rule with tests). With
+   nothing in flight a dismissal is the plain reset it always was. The Library carries a
+   banner while the sheet is away: the progress and stage while the import runs, the
+   outcome after it — an import that finishes or fails out of sight STAYS on the banner
+   until the human opens it, never dropped silently. `+` is disabled while an import
+   runs (a second pick would walk over a live import). This is L-630 push 1.
+2. **THE APP ASKS iOS FOR TIME; IT IS NEVER PROMISED ANY** (push 2,
+   `ImportContinuationCenter`): (a) leaving the foreground with an import alive takes a
+   standard background assertion and hands it back when the app returns or the import
+   ends; the assertion's expiration does NOT cancel the import — an import is never
+   cancelled because iOS ran out of patience; (b) ONE `BGProcessingTask`
+   (`com.thesagezm.pitchnotes.import-processing`) is registered at launch and its request
+   submitted when an import starts, and the launch handler HOLDS the task only while an
+   import is still alive in this process — otherwise it completes at once, because there
+   is no persisted job to pick up.
+3. **WHAT THIS CANNOT DO IS SAID IN THE RULING, the code, and the UI alike:** there is no
+   persisted job. If iOS CLOSES the process the import is gone and nothing resumes it.
+   A resumable import is a FOLLOW-UP ROW (L-634), not a claim. Whether a sideloaded
+   (unsigned, SideStore/LiveContainer-signed) install is ever granted a processing wake
+   is **UNMEASURED — a device fact (D-51 §5)**, and the import is correct with or without
+   it. No entitlement is requested (`CODE_SIGN_ENTITLEMENTS` stays empty; CI keeps
+   archiving unsigned).
+4. **D-64 RULING (3)'s SUGGESTED CAPTION IS WITHDRAWN.** "…if iOS suspends the app,
+   re-open it and the import resumes from its last completed stage" describes a feature
+   that does not exist, and shipping the sentence would be a claim (D-12). The app's
+   sentence is: *"The import keeps running while you use other parts of PitchNotes. Once
+   you leave the app, iOS decides how long it continues — if PitchNotes is closed, this
+   import is lost and nothing partial is saved."* Every line lives in PitchLogic's
+   `ImportContinuationCopy`, and two tests pin the honesty of that copy: no line contains
+   a digit (nobody has taken a duration measurement), and none contains a promise of
+   resumption or unbounded time.
+5. **`UIBackgroundModes` IS EXACTLY `[audio, processing]`** (`audio` — J-203 background
+   playback; `processing` — this ruling, L-630). The build-ipa guard is re-pinned to that
+   exact list; a second assertion pins `BGTaskSchedulerPermittedIdentifiers` to the one
+   identifier AND that identifier to the Swift source that registers it (grep both sides).
+   A third mode needs a new ruling. **This is App-Store-relevant behaviour**: the mode,
+   the task and the entitlement question belong in the L-602 App Store memo beside the
+   Tier C weights.
+6. **THE HUMAN'S WORDS ARE THE REQUIREMENT.** "allow the import to take place in
+   background while a person does other things in the app" is satisfied by (1) — the
+   import now survives the human doing other things in the app — and by (2) the app
+   *asks* for background time, which the human cannot be promised. "While a person does
+   other things in the app" is what is claimed; nothing beyond it is.
+
+**Affects:** `project.yml` (background modes + permitted identifiers),
+`.github/workflows/build.yml` (the guard), `App/Sources/Features/Import/ImportModel.swift`,
+`ImportView.swift`, `ImportContinuationCenter.swift` (new),
+`App/Sources/Features/Library/{LibraryView,ImportBannerView}.swift`,
+`App/Sources/PitchNotesApp.swift`, `Tests/Logic/Sources/PitchLogic/ImportContinuation.swift`
++ `ImportContinuationTests.swift`, `Docs/VERIFICATION-CHECKLIST.md`, `Docs/UX.md`,
+`QUEUE.md` rows L-630 + L-634, and L-602 (the memo must name the mode).
 ## D-64 | 2026-12-03 UTC | Leto | RULED (**THE FIRST REAL DEVICE TRIP. THE HUMAN WALKED `Docs/VERIFICATION-CHECKLIST.md` ON AN iPHONE AND REPORTED THE RESULTS. EVERY FAIL IS LOGGED VERBATIM, EVERY ROOT CAUSE IS READ (NOT GUESSED), AND THE THREE RECOMMENDATIONS BECOME RULINGS: (a) THE IMPORT MUST BE ABLE TO RUN IN THE BACKGROUND, (b) THE TIER C WEIGHTS GO IN THE APP "FOR NOW" (STUDY / SIDELOAD ONLY — THE RAIL IS UNCHANGED), (c) THE APP MUST LET A HUMAN IMPORT A MODEL FILE FROM FILES SO THEY CAN USE TIER B / STRICTLY-PERMISSED WEIGHTS PERSONALLY.**)
+
 
 **Context:** the checklist the human asked for was written by CI and LOCAL
 proof only — D-51 §5 says nothing is device-verified, and every number in

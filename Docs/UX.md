@@ -381,9 +381,24 @@ The M0 drawing's 4-stage bar and the "Remove instruments?" toggle are both
   Swift Task; the engine throws `CancellationError`, the staging directory
   (`<id>.tmp`, C-2.2) is removed, and the Library never shows a partial song
   (BundleStore.scan ignores `*.tmp`). UI resets to idle on the thrown error.
-- **Interruption-safe:** backgrounding mid-import keeps the Task running with
-  an honest hint ("import continues in background"); the scenePhase hint does
-  not mutate engine behavior.
+- **The sheet can be put away (L-630, D-65):** while an import runs there is
+  no [Close] — there is [Hide] (or a swipe): the sheet goes away and the
+  import KEEPS RUNNING. The Library carries the banner instead: the stage and
+  percent while it runs, and its OUTCOME afterwards — an import that finishes
+  or fails out of sight STAYS on the banner until [Show] opens it (it is
+  never dropped silently). [Cancel import] remains the only way to stop one.
+- **Interruption-safe (L-630, D-65): the app ASKS, iOS decides.** Leaving the
+  foreground with an import alive takes a standard background assertion
+  (system-sized — its expiration does NOT cancel the import) and ONE
+  `BGProcessingTask` is HELD only while an import is alive in memory
+  (`ImportContinuationCenter`; `UIBackgroundModes: [audio, processing]`). The
+  caption names no duration and promises no resumption: *"The import keeps
+  running while you use other parts of PitchNotes. Once you leave the app,
+  iOS decides how long it continues — if PitchNotes is closed, this import is
+  lost and nothing partial is saved."* If iOS closes the process the import
+  is gone — and nothing partial is saved either way (C-2.2's atomic publish).
+  A resumable import (the job persists; the next launch offers "Resume") is
+  the follow-up row L-634, not a claim.
 - **Accessibility:** every stage row has a combined VoiceOver label/value
   ("Separating, 43 percent, chunk 7 of 40"); dynamic type scales; the cancel
   button is a 44 pt target.
