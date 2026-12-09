@@ -135,6 +135,26 @@ struct ImportFlowSheet: View {
                         .foregroundStyle(Color.octaveWarn)
                 }
 
+                // L-620: the VOICE-SET picker. It is a PICKER, never a
+                // toggle: the number of voices cannot be read off a mix
+                // reliably (a unison looks like one voice, a five-part stack
+                // on one pitch looks like one voice), and the WRONG choice
+                // produces a wrong reference — a "T1" that is really the bass
+                // is worse than no T1 at all. So the human says what the song
+                // is (D-63 §3) and the assignment fits the voices to it.
+                Picker(selection: Binding(get: { model.importSettings.voiceSet },
+                                           set: { model.setVoiceSet($0) })) {
+                    ForEach(VoiceSetPreset.allCases, id: \.rawValue) { set in
+                        Text(set.displayName).tag(set)
+                    }
+                } label: {
+                    Text(ImportVoiceSplitCopy.pickerTitle)
+                        .font(Token.Fonts.body)
+                }
+                Text(ImportVoiceSplitCopy.explanation(for: model.importSettings.voiceSet))
+                    .font(Token.Fonts.caption)
+                    .foregroundStyle(Color.pnTextSecondary)
+
                 // J-208: the badge the demo reads BEFORE the import (UX §10.2
                 // step 0 — "the badge must read 'Real engine'"). It says what
                 // the NEXT import will actually do, so a mock demo can never
@@ -374,6 +394,18 @@ struct ImportFlowSheet: View {
                 .font(Token.Fonts.caption)
                 .foregroundStyle(Color.pnTextSecondary)
                 .multilineTextAlignment(.center)
+            // L-620: the honest report of what the import did with the
+            // VOICES — which voices were assigned and how many notes each
+            // got, the "best guess / other voices may bleed through"
+            // caveat, the named DOUBLED lane when the chosen voice set was
+            // bigger than the song, or the reason the split did not run (the
+            // bundle is then the mixed shape). The mixed set says NOTHING.
+            ForEach(ImportVoiceSplitCopy.report(for: model.lastImportVoiceSplit), id: \.self) { line in
+                Text(line)
+                    .font(Token.Fonts.caption)
+                    .foregroundStyle(Color.pnTextSecondary)
+                    .multilineTextAlignment(.center)
+            }
             // J-206: the import-pass numbers the M2 gate records (separation
             // RTF, peak footprint, thermal). Copyable so the demo script can
             // paste them into the QUEUE LOG verbatim.

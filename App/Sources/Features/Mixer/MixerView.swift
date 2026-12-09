@@ -216,6 +216,19 @@ struct MixerView: View {
 
     private var honestyFooter: some View {
         Section {
+            // L-620: when THIS bundle's voices were split, the mixer says
+            // so — one line, above the standing honesty text. The label is
+            // DERIVED from the manifest (the parts + the engine's version
+            // name — C-2.1 frozen, no contract field is added), and it names
+            // the split for what it is: a best-effort separation with audible
+            // bleed, and a near-silent lane where a voice has no notes.
+            if let splitLine = ImportVoiceSplitCopy.laneFooter(
+                parts: player.song.manifest.parts.map(\.part),
+                engineVersion: player.song.manifest.engineVersion) {
+                Text(splitLine)
+                    .font(Token.Fonts.caption)
+                    .foregroundStyle(Color.pnTextSecondary)
+            }
             Text("Focus keeps every other stem audible at −12 dB — separated stems bleed into each other, so no preset promises isolation. Solo does mute the other lanes, but bleed into the soloed stem remains. Audio is never retuned (D-22).")
                 .font(Token.Fonts.caption)
                 .foregroundStyle(Color.pnTextSecondary)

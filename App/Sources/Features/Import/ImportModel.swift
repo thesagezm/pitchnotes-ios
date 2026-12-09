@@ -102,6 +102,12 @@ final class ImportModel: ObservableObject {
     /// says it; it never shows a note-track badge for a bundle that has
     /// none (D-12 honesty).
     @Published private(set) var lastImportNoteTracks: ImportNoteTracks = .modelNotInstalled
+    /// L-620: what the LAST import did with the VOICES — `.notRequested` for
+    /// the mixed set, the split's summary when it ran, and the honest REASON
+    /// when a per-voice set was chosen and the split could not run (the
+    /// bundle is then the mixed shape). The done screen says it; it never
+    /// shows a split badge for a bundle that was not split (D-12 honesty).
+    @Published private(set) var lastImportVoiceSplit: VoiceSplitOutcome = .notRequested
 
     // FLAC has no static UTType member (UniformTypeIdentifiers ships
     // .mp3/.wav/.mpeg4Audio/.aiff); the system-declared UTI is org.xiph.flac,
@@ -186,6 +192,18 @@ final class ImportModel: ObservableObject {
     /// Turns the thermal regulator on or off and persists it.
     func setThermalRegulatorEnabled(_ enabled: Bool) {
         importSettings.thermalRegulatorEnabled = enabled
+        ImportSettingsStore.save(importSettings)
+    }
+
+    /// L-620: chooses the song's VOICE SET and persists it.
+    ///
+    /// The voice set is the USER's call (D-63 §3) — the engine never guesses
+    /// a voicing from the mix. The choice sticks across imports (the human
+    /// should not have to re-pick it for every song) and the sheet always
+    /// shows the CURRENT value, so the picker never lies about what the
+    /// next import will do.
+    func setVoiceSet(_ voiceSet: VoiceSetPreset) {
+        importSettings.voiceSet = voiceSet
         ImportSettingsStore.save(importSettings)
     }
 
@@ -407,6 +425,10 @@ final class ImportModel: ObservableObject {
                 self.lastImportNoteTracks = ImportNoteTracks.outcome(
                     parts: published.noteTrackParts,
                     modelInstalled: ModelCache.verifiedModelURL(named: "basic-pitch") != nil)
+                // L-620: the voice outcome — the split's summary, or the
+                // honest reason the split could not run (the bundle is then
+                // the mixed shape). `.notRequested` for the mixed set.
+                self.lastImportVoiceSplit = published.voiceSplit
                 self.phase = .completed(title: title)
                 self.refreshRecentRecords()
                 self.stopSecurityScope()

@@ -366,6 +366,19 @@ struct BundleInspectorView: View {
 
     private var partsSection: some View {
         Section("Parts") {
+            // L-620: when THIS bundle's voices were split, the inspector
+            // says so — the lanes are a BEST-EFFORT separation with audible
+            // bleed, never isolated voices. The label is DERIVED from the
+            // manifest (C-2.1 frozen — no contract field is added), and it
+            // is the same line the mixer shows, so the two screens cannot
+            // tell the human different stories.
+            if let splitNote = ImportVoiceSplitCopy.laneFooter(
+                parts: song.manifest.parts.map(\.part),
+                engineVersion: song.manifest.engineVersion) {
+                Text(splitNote)
+                    .font(Token.Fonts.caption)
+                    .foregroundStyle(Color.pnTextSecondary)
+            }
             ForEach(song.manifest.parts, id: \.part) { partInfo in
                 let part = partInfo.part
                 // notesFile is OPTIONAL since contract v1.0 (C-2.1: M2
