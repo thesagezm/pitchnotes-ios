@@ -84,6 +84,64 @@ final class ImportSettingsTests: XCTestCase {
         XCTAssertEqual(standard.thermalRegulator, .enabled)
     }
 
+    // MARK: - The voice set (L-620)
+
+    /// The DEFAULT voice set is `.mixed` — today's one-vocal-track shape.
+    /// The split is opt-in: an import must never start splitting voices
+    /// because the app guessed a voicing (D-63 §3).
+    func testTheDefaultVoiceSetIsMixed() {
+        XCTAssertEqual(ImportSettings.default.voiceSet, .mixed)
+        XCTAssertEqual(ImportSettings().voiceSet, .mixed)
+    }
+
+    /// A round trip keeps the voice set.
+    func testTheVoiceSetSurvivesARoundTrip() {
+        let defaults = makeDefaults()
+        let settings = ImportSettings(removeInstruments: false,
+                                      thermalRegulatorEnabled: true,
+                                      voiceSet: .barbershopQuintet)
+        ImportSettingsStore.save(settings, from: defaults)
+        let loaded = ImportSettingsStore.load(from: defaults)
+        XCTAssertEqual(loaded.voiceSet, .barbershopQuintet)
+        XCTAssertFalse(loaded.removeInstruments)
+        XCTAssertTrue(loaded.thermalRegulatorEnabled)
+    }
+
+    /// An OLD payload (written before the voice set existed) reads `.mixed`
+    /// — the absence is the default, never a failure.
+    func testAnOldPayloadWithoutTheVoiceSetReadsMixed() {
+        let defaults = makeDefaults()
+        defaults.set("{\"removeInstruments\":false,\"thermalRegulatorEnabled\":false}",
+                     forKey: ImportSettingsStore.defaultsKey)
+        let settings = ImportSettingsStore.load(from: defaults)
+        XCTAssertEqual(settings.voiceSet, .mixed)
+        XCTAssertFalse(settings.removeInstruments, "the other choices are untouched")
+        XCTAssertFalse(settings.thermalRegulatorEnabled)
+    }
+
+    /// An UNKNOWN voice-set name reads `.mixed` — and it must NOT take the
+    /// other two choices down with it. A synthesized enum decode would
+    /// THROW, the whole payload would fail, and the store would fall back
+    /// to `.default` — silently resetting choices the human had already
+    /// made.
+    func testAnUnknownVoiceSetNameReadsMixedAndKeepsTheOtherChoices() {
+        let defaults = makeDefaults()
+        defaults.set("{\"removeInstruments\":false,\"thermalRegulatorEnabled\":true,\"voiceSet\":\"aCapellaSextet\"}",
+                     forKey: ImportSettingsStore.defaultsKey)
+        let settings = ImportSettingsStore.load(from: defaults)
+        XCTAssertEqual(settings.voiceSet, .mixed, "an unknown name is never a guess")
+        XCTAssertFalse(settings.removeInstruments, "the stored choice survives")
+        XCTAssertTrue(settings.thermalRegulatorEnabled, "the stored choice survives")
+    }
+
+    /// The voice set reaches the engine's options — the app and the engine
+    /// name the SAME value (one source of truth).
+    func testTheVoiceSetCarriesIntoTheImportOptions() {
+        let settings = ImportSettings(voiceSet: .barbershopQuartet)
+        XCTAssertEqual(settings.importOptions.voiceSet, .barbershopQuartet)
+        XCTAssertEqual(ImportSettings.default.importOptions.voiceSet, .mixed)
+    }
+
     // MARK: - The copy
 
     /// The instrument-removal copy states what the NEXT IMPORT will do — the

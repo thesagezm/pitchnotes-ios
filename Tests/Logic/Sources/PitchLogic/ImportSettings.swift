@@ -1,8 +1,8 @@
 import Foundation
 import EngineCore
 
-// L-611 / L-612 · The IMPORT SETTINGS — the device-local store behind the
-// human's two optional choices.
+// L-611 / L-612 / L-620 · The IMPORT SETTINGS — the device-local store
+// behind the human's optional choices.
 //
 //   · "that instrument remover should allow an option to bypass it — it
 //     should be optional"  → `removeInstruments` (default TRUE = today's
@@ -10,6 +10,10 @@ import EngineCore
 //   · "that thermal throttling or regulator should also be optional" →
 //     `thermalRegulatorEnabled` (default TRUE = today's behaviour; FALSE = no
 //     artificial waits between separation windows).
+//   · "… is not being seperated based on the voice e.g T1" → `voiceSet`
+//     (default `.mixed` = today's one-vocal-track shape; a per-voice set
+//     asks the import to split the voices — the USER's choice, never a
+//     detection, D-63 §3).
 //
 // PERSISTENCE (the GradingSettingsStore / J-405 precedent): ONE UserDefaults
 // key holding a JSON payload; absent or corrupt ⇒ the defaults; the values
@@ -29,13 +33,20 @@ public struct ImportSettings: Codable, Equatable, Sendable {
     /// TRUE (default): the driver paces itself against the thermal state
     /// (AGENTS §8). FALSE: no artificial waits.
     public var thermalRegulatorEnabled: Bool
+    /// L-620: the song's VOICE SET — the user's choice, never a detection
+    /// (D-63 §3). `.mixed` is today's one-vocal-track shape; a per-voice set
+    /// asks the import to split the voices (each gets its own notes and its
+    /// own best-effort stem — D-63 §4).
+    public var voiceSet: VoiceSetPreset
 
     public static let `default` = ImportSettings()
 
     public init(removeInstruments: Bool = true,
-                thermalRegulatorEnabled: Bool = true) {
+                thermalRegulatorEnabled: Bool = true,
+                voiceSet: VoiceSetPreset = .mixed) {
         self.removeInstruments = removeInstruments
         self.thermalRegulatorEnabled = thermalRegulatorEnabled
+        self.voiceSet = voiceSet
     }
 
     /// The engine-facing mode for the instrument-removal choice.
@@ -51,22 +62,33 @@ public struct ImportSettings: Codable, Equatable, Sendable {
     /// The options handed to the engine for the NEXT import.
     public var importOptions: ImportOptions {
         ImportOptions(instrumentRemoval: instrumentRemovalMode,
-                      thermalRegulator: thermalRegulatorMode)
+                      thermalRegulator: thermalRegulatorMode,
+                      voiceSet: voiceSet)
     }
 
     // MARK: Codable — EVERY key is optional in the payload: ABSENT ⇒ the
     // default applies. The synthesized decoder would demand every key; this
     // one never rejects a partial payload (the GradingSettings posture).
+    //
+    // L-620: the VOICE SET is decoded LENIENTLY, as a raw STRING: an
+    // unknown name is `.mixed` (never a guess — D-63 §3) and it must NOT
+    // take the other two choices down with it. A synthesized `decode` of
+    // the enum would THROW on an unknown name, the whole payload would
+    // fail, and the store would fall back to `.default` — silently
+    // resetting the instrument-removal and thermal choices the human had
+    // already made. So the raw string is read and mapped.
 
     private enum CodingKeys: String, CodingKey {
-        case removeInstruments, thermalRegulatorEnabled
+        case removeInstruments, thermalRegulatorEnabled, voiceSet
     }
 
     public init(from decoder: Decoder) throws {
         let container = try decoder.container(keyedBy: CodingKeys.self)
+        let rawVoiceSet = try container.decodeIfPresent(String.self, forKey: .voiceSet)
         self.init(
             removeInstruments: try container.decodeIfPresent(Bool.self, forKey: .removeInstruments) ?? true,
-            thermalRegulatorEnabled: try container.decodeIfPresent(Bool.self, forKey: .thermalRegulatorEnabled) ?? true)
+            thermalRegulatorEnabled: try container.decodeIfPresent(Bool.self, forKey: .thermalRegulatorEnabled) ?? true,
+            voiceSet: rawVoiceSet.flatMap(VoiceSetPreset.init(rawValue:)) ?? .mixed)
     }
 }
 

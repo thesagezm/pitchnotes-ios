@@ -54,7 +54,11 @@ public final class MockEngine: EngineAPI, ProgressReportingEngine, @unchecked Se
 
     // MARK: - Scripted song (C-major hymn-style progression, 5-part male ensemble)
 
-    static let engineVersion = "engine-mock-0.0.0"
+    /// The engine version every mock bundle's manifest carries. It is PUBLIC because the
+    /// app derives "was this bundle split by the per-voice path?" from the
+    /// manifest (L-620) — and the mock is the one shape with voice parts that
+    /// was NOT split, so it must be recognisable by name, never by guess.
+    public static let engineVersion = "engine-mock-0.0.0"
     /// 4 chords × 3 s; each note ends 0.2 s before the next onset (V8 gaps).
     static let duration_s: Double = 12.0
 
