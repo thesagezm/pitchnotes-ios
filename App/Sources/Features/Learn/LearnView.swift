@@ -149,5 +149,10 @@ struct LearnView: View {
 /// Identifiable so the model can drive a fullScreenCover(item:) — the id is
 /// the OBJECT's identity (stable for the session's lifetime; not a timestamp).
 extension LearnSessionModel: Identifiable {
-    var id: ObjectIdentifier { ObjectIdentifier(self) }
+    // `nonisolated`: the witness touches no isolated state (it only forms the
+    // object's identity), but a @MainActor class's default-isolated witness
+    // would cross into main-actor-isolated code wherever `Identifiable` is
+    // required from a nonisolated context. The conformance stays — the model
+    // still drives .fullScreenCover(item:) in LearnView and BundleInspectorView.
+    nonisolated var id: ObjectIdentifier { ObjectIdentifier(self) }
 }

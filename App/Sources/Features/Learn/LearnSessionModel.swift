@@ -703,6 +703,15 @@ final class LearnSessionModel: ObservableObject {
         let createdAt = ISO8601Timestamp.now()
         let id = bundleId
         Task.detached(priority: .userInitiated) { [weak self] in
+            // ONE immutable snapshot before the first await. Swift 6 rejects a
+            // captured VAR ('self') that is read inside a concurrently-executing
+            // closure; `let model = self` binds the weak reference once, so the
+            // hops below read a constant. NOTE: this is NOT the same lifetime
+            // semantics as using the weak capture directly — the snapshot holds
+            // the model alive until grading finishes, so the result still lands
+            // if the view is torn down mid-grade (the direct weak capture would
+            // silently drop it). That is the behaviour we want.
+            let model = self
             do {
                 try environment.validatedForGrading()
                 let result = try SessionGrader.grade(
@@ -717,12 +726,12 @@ final class LearnSessionModel: ObservableObject {
                     sessionStart_s: 0,
                     duration_s: nil)
                 await MainActor.run {
-                    self?.result = result
-                    self?.recordInHistory(result)
+                    model?.result = result
+                    model?.recordInHistory(result)
                 }
             } catch {
                 await MainActor.run {
-                    self?.errorMessage = "The session could not be graded: \(error)"
+                    model?.errorMessage = "The session could not be graded: \(error)"
                 }
             }
         }

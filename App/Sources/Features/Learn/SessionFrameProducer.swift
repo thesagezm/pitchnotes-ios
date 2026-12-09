@@ -98,15 +98,20 @@ final class DemoSessionFrameProducer: SessionFrameProducing, @unchecked Sendable
         task = Task(priority: .userInitiated) { [weak self] in
             while !Task.isCancelled {
                 guard let self else { return }
-                var emitted: (frame: PitchFrame, handler: @Sendable (PitchFrame) -> Void)?
-                self.lock.lock()
-                if self.running, self.nextIndex < self.frames.count,
-                   let handler = self.handler {
-                    emitted = (self.frames[self.nextIndex], handler)
-                    self.nextIndex += 1
+                // `withLock` (iOS 16+; the deployment target IS 16.0): the
+                // scoped form is the ONLY one legal from an async context —
+                // `lock()`/`unlock()` are unavailable from asynchronous code
+                // under Swift 6. The closure returns both values so no state
+                // is read outside the lock.
+                let (emitted, over) = self.lock.withLock { () -> ((frame: PitchFrame, handler: @Sendable (PitchFrame) -> Void)?, Bool) in
+                    var emitted: (frame: PitchFrame, handler: @Sendable (PitchFrame) -> Void)?
+                    if self.running, self.nextIndex < self.frames.count,
+                       let handler = self.handler {
+                        emitted = (self.frames[self.nextIndex], handler)
+                        self.nextIndex += 1
+                    }
+                    return (emitted, self.nextIndex >= self.frames.count)
                 }
-                let over = self.nextIndex >= self.frames.count
-                self.lock.unlock()
                 if let ready = emitted { ready.handler(ready.frame) }
                 if over { return }
                 try? await Task.sleep(nanoseconds: UInt64(SessionGrader.hop_s * 1_000_000_000))
