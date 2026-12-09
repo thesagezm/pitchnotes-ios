@@ -16,6 +16,106 @@ Entry format (one `##` block per decision):
 
 ---
 
+## D-66 | 2026-12-09 UTC | Leto | RULED (**L-620 — THE STEM CHOICE, CLOSED: A PER-VOICE STEM IS A PITCH-TRACKED ISOLATION, NOT A GUIDE STEM. It is a best-effort separation with audible bleed, the app says exactly that, and NOTHING in this ruling is device-verified.**)
+
+**Context.** D-63 §4 left the stem question OPEN: a manifest part REQUIRES a stem
+file, so a per-voice part needs per-voice audio, and two shapes were on the table
+— **(a) a pitch-tracked isolation** (a best-effort separation with audible bleed)
+and **(b) a guide stem** (the mix gated to one voice's notes, which is NOT a
+separation). The human's complaint was exact: *"everything is being taken as
+vocals and is not being seperated based on the voice e.g T1"*. The build is now
+in — the STFT isolation (`PitchTrackedIsolation`, EngineCore, Foundation-only),
+the orchestrator's stage 3a, the posterior capture, the picker, and the copy.
+This ruling closes the open question and records the evidence it rests on.
+
+**Ruling.**
+
+1. **THE STEM IS A PITCH-TRACKED ISOLATION.** An STFT harmonic mask built from
+   the ASSIGNED notes, in EngineCore, **Foundation-only, no new dependency and NO
+   contract change.** The contract already sanctions voice parts in `parts[]`
+   (C-2.1); V3/D-8 want voice stems MONO; V15 ties INSTRUMENTAL to
+   `hasInstrumental`; and **no rule asks for a VOCALS part** — so a bundle that
+   carries voice parts WAS split by this path, and the app DERIVES "this bundle
+   was split" from `parts[]` plus the engine's version name. The split REPLACES
+   the staged VOCALS stem; the INSTRUMENTAL stem is untouched.
+2. **WHY NOT A GUIDE STEM.** A guide stem leaves every lane carrying ALL the
+   voices — it is the mix gated to one voice's notes, so every lane plays the
+   whole mix. That is precisely the human's complaint, restated: "everything is
+   being taken as vocals and is not being seperated based on the voice". A guide
+   stem would produce a "T1" lane that still contains the bass. It is rejected
+   on the product's own terms, not on a quality comparison.
+3. **THE LABEL RULE (D-63 §4).** A per-voice stem is a **best-effort separation
+   with audible bleed** — NEVER "an isolated voice", NEVER "clean", NEVER
+   "perfect". The app says which one the human is hearing: the done screen says
+   the split is a best guess and that other voices may bleed through; the mixer
+   and the bundle inspector say each lane is a best-effort separation and that a
+   voice with no notes has a near-silent lane. The word "isolated" does not
+   appear in any of the copy — a test pins that over the whole copy.
+4. **THE NAMED, UNTUNED DEFAULTS.** Window = the shortest power of two lasting
+   at least **0.17 s** (8192 at 44.1/48 kHz, 4096 at 22.05 kHz); hop = **N/4**;
+   tolerance **80 cents**; comb half-width **2…12 bins**; shoulder **0.4**;
+   harmonic roll-off **1** (harmonic *h* claims with weight `h^(−1)`); residual
+   floor **−24 dB** (gain 0.063); silent floor **−40 dB** (0.010); unvoiced
+   floor **−18 dB** (0.1255). They are named, defaulted, validated and printed
+   by the code — **chosen from the geometry of the window and the combs and
+   measured on synthetic voices, NEVER tuned on real audio.** The isolation
+   version string is **`pitch-tracked-isolation-0.1.0`**.
+5. **THE MEASURED NUMBERS (runner, synthetic, NOT device-verified).** Two
+   voices a fifth apart (C3+G3): each lane keeps ~100% of its own fundamental
+   and carries the other's at ~6% (the residual floor); the shared 392 Hz
+   harmonic splits **40% / 60%**. A minor third apart in the bass (E2+G2): own
+   ~100%, the other's ~7%. A **semitone** apart (E2+F2): the other's fundamental
+   ~44% — **both lanes carry both voices, and the test SAYS so.** The synthetic
+   quartet (A2 = 110, C3 = 130.8128, E3 = 164.8138, G3 = 195.9977), measured on
+   the **PUBLISHED stems** of a quartet import: BASS/BARITONE/T1 keep 100% of
+   their own fundamental and T2 keeps 99%, while every lane carries **6% of
+   each other voice's** fundamental.
+6. **THE UNISON-FILL CONSEQUENCE (P-303 / D-41 §3).** A voice set with MORE
+   parts than the song has voices does **NOT** give the extra part an empty
+   lane: the assignment lets a unison **fill a gap**, so the extra part gets a
+   unison-flagged doubled note and **both lanes carry that voice halved**. In
+   the measured quintet on that four-voice song, T2 and T1 both get MIDI 55,
+   both flagged `unison` at confidence 0.4134 (the other notes: 0.682 / 0.727 /
+   0.931), and each of those two lanes carries 50% of the shared voice. The
+   summary's `unisonNoteCounts` is what lets the done screen **NAME** the
+   doubled lane instead of leaving the human to discover it by ear.
+7. **THE FALLBACK IS A SHAPE, NOT A FAILURE.** When a per-voice set is chosen
+   and the split cannot run, the import publishes today's MIXED bundle and
+   REPORTS why — no vocal stem to split, the note-reading model not on this
+   device, no notes found in the vocal track, the posterior failed, or the
+   split failed — with the engine's own message. **A cancelled import is NEVER
+   a fallback.** The mixed path's progress numbers are unchanged
+   bit-for-bit; a per-voice set's split runs in [0.90, 0.93) and its note
+   lines in [0.93, 0.96).
+8. **THE ONE-INFERENCE RULE AND THE TIER C RAIL.** The import runs the
+   basic-pitch bridge **ONCE**; its multi-F0 posterior is captured BEFORE the
+   bridge frees it; the per-voice note tracks are ASSIGNED from that one
+   posterior (P-303) and the stems are MASKED from it. The note-track seam is
+   not asked for anything. **`nmp.onnx` stays TIER C** (D-46/D-53): study /
+   sideload only, never "clean", never commercial — no sign-off promotes it,
+   because the constraint is the training DATA's licence. The D-46/D-53 rail
+   and the D-51 §5 no-fabrication rail are both untouched by this ruling.
+9. **NOTHING HERE IS DEVICE-VERIFIED (D-51 §5).** Every number above is a
+   runner number on synthetic fixtures. What the human will hear on a phone —
+   how much bleed a real quartet actually carries, whether the assignment picks
+   the right voices on a real song — is **UNMEASURED** and is the human's
+   device walk. The split is a heuristic the human checks on the piano roll
+   and corrects.
+
+**Affects:** `Engine/Sources/EngineCore/Transcription/PitchTrackedIsolation.swift`
+(+ `ComplexFFT.swift`), `Engine/Sources/EngineCore/Bundle/VoiceSplit.swift`,
+`VoiceSplitAssembly.swift`, `ImportOrchestrator.swift`, `ImportOptions.swift`,
+`Engine/Transcription/BasicPitchTranscriber.swift`,
+`Engine/ImportKit/.../SongBundleImportEngine.swift`,
+`App/Sources/Features/Import/{ImportModel,ImportView,RealImportEngineFactory,ImportEngineSeam}.swift`,
+`App/Sources/Features/Mixer/MixerView.swift`,
+`App/Sources/Features/Library/BundleInspectorView.swift`,
+`Tests/Logic/Sources/PitchLogic/{ImportVoiceSplit,ImportSettings}.swift` (+ their
+tests). Contracts: **UNCHANGED** (C-2.1 frozen — no field is added; the label is
+derived). Task: **L-620**.
+
+---
+
 ## D-65 | 2026-12-05 UTC | Leto | RULED (**L-630 — THE HONEST BACKGROUND IMPORT. D-64 RULING (3)'S PREMISE IS CORRECTED: the import was NOT "an async task, not a modal" — in practice it WAS modal, and the fix is the substance of L-630. `UIBackgroundModes` becomes EXACTLY `[audio, processing]` with the build-ipa guard re-pinned and ONE permitted task identifier, and NO line in the app promises a resumption or names a duration.**)
 
 **Context.** D-64 (3) ruled the import "already continues while the user moves around
