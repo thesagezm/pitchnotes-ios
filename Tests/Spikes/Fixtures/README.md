@@ -38,3 +38,19 @@ recorded sha — never re-encode-and-compare. A deliberate re-encode updates
 
 Verify locally: `sha256sum -c fixtures.sha256` (from this directory) or
 `python3 scripts/fixtures/gen.py --check` (repo root, path-independent).
+
+## R-01 (R1): the progression at the app's own rate
+
+| Fixture | Bytes | SHA256 | Purpose |
+|---|---|---|---|
+| satb5_prog_44100.wav | 705644 | `77bc8603aa62f954b1c9bddf591b6fd0b4b3061c22979794f1cbfa8ed1def203` | R-01 resolution fixture: the same four chords and notes as `satb5_prog_22050.wav`, rendered at 44.1 kHz — the rate the app decodes songs at |
+
+Its truth sidecar is `satb5_prog_44100_truth.json` (same table as the
+22.05 kHz sidecar, `sample_rate` 44100). Why it exists: at 44.1 kHz a
+4096-point FFT is a 10.77 Hz bin and a semitone at the progression's bass
+note (C3, 130.8 Hz) is 0.72 of a bin, so MIDI 46..49 read one identical
+fundamental amplitude. A 22.05 kHz fixture has bins half as wide and cannot
+show it. `python3 scripts/groundtruth/regress.py` runs it (CI:
+`groundtruth-regress`): the default annotator must find 19/20 notes at BOTH
+n_fft 4096 and 16384, and two configurations MUST FAIL — the plateau itself,
+and tracking without peak spacing at 4096 (8/20).

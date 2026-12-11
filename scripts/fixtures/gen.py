@@ -525,6 +525,54 @@ def satb5_prog_parts() -> dict[str, list[int]]:
     return parts
 
 
+# --- R-01: the SAME progression at the APP'S OWN RATE -----------------------
+#
+# WHY: every five-part fixture above is 22.05 kHz (basic-pitch's native rate).
+# The app decodes songs at 44.1 kHz, and at 44.1 kHz a 4096-point FFT has a
+# 10.77 Hz bin while a semitone at this progression's bass note (C3 =
+# 130.8 Hz) is 7.8 Hz — 0.72 of a bin. MIDI 46..49 then read ONE identical
+# fundamental amplitude: the bass neighbourhood is a plateau, one voice
+# wears four labels, and a strongest-k candidate set spends its whole budget
+# on it and starves the upper parts (8 of the progression's 20 notes). On
+# the real recording (R-01) the same plateau froze an earlier tracker on one
+# chord for over a second. No 22.05 kHz fixture can show it, because its
+# bins are half as wide. This is the same four-chord progression rendered at
+# 44.1 kHz, so the defect has a committed, synthetic, reproducible case:
+# scripts/groundtruth/regress.py pins BOTH the plateau and the starvation as
+# MUST-FAIL rows. (With peak spacing the clean fixture survives the coarse
+# bin; the real recording needs both fixes.)
+#
+# The renderer is a separate copy of gen_satb5_prog's loop on purpose: that
+# function's bytes are pinned by fixtures.sha256, and a shared helper would
+# put them at risk for the sake of six lines.
+R1_SR = SR_HIGH
+R1_SATB5_PROG_44100 = "satb5_prog_44100.wav"
+R1_SATB5_PROG_44100_TRUTH = "satb5_prog_44100_truth.json"
+
+
+def gen_satb5_prog_44100() -> np.ndarray:
+    """8 s FIVE-VOICE SATB PROGRESSION at 44.1 kHz (R-01 resolution fixture).
+
+    BP_SATB5_PROG_CHORDS at the app's decode rate: the same notes and times
+    as satb5_prog_22050.wav, so both truth sidecars carry the same table."""
+    total = BP_SATB5_PROG_CHORD_DUR * len(BP_SATB5_PROG_CHORDS)
+    n = int(R1_SR * total)
+    buf = np.zeros(n, dtype=np.float64)
+    length = int(round(BP_SATB5_PROG_CHORD_DUR * R1_SR))
+    for chord_index, chord in enumerate(BP_SATB5_PROG_CHORDS):
+        start = chord_index * BP_SATB5_PROG_CHORD_DUR
+        for _part, midi in chord:
+            piece = tone(midi_hz(float(midi)), length, R1_SR, amp=BP_SATB5_AMP,
+                         harmonics=BP_SATB5_HARMONICS)
+            place(buf, start, R1_SR, piece)
+    rng = np.random.default_rng(0x5A7B7)
+    buf += 0.0015 * rng.standard_normal(n)
+    peak = float(np.max(np.abs(buf)))
+    if peak > 0:
+        buf *= (BP_SATB5_PEAK / peak)
+    return buf
+
+
 # --- P-304: the score fixture ------------------------------------------------
 #
 # The score is DERIVED FROM BP_SATB5_PROG_CHORDS — the same synthesis table the
@@ -664,11 +712,11 @@ def satb5_prog_score_check() -> list[str]:
 
 
 def write_truth_json(path: Path, fixture: str, notes: list[dict],
-                     extra: dict | None = None) -> None:
+                     extra: dict | None = None, sample_rate: int = SR_BP) -> None:
     """Write a deterministic truth sidecar (sorted keys, fixed formatting)."""
     import json
 
-    payload = {"fixture": fixture, "sample_rate": SR_BP, "notes": notes}
+    payload = {"fixture": fixture, "sample_rate": sample_rate, "notes": notes}
     if extra:
         payload["parts"] = extra
     path.write_text(json.dumps(payload, indent=2, sort_keys=True) + "\n")
@@ -695,6 +743,9 @@ FIXTURES = [
     # P-303/P-306: the MOVING five-voice progression (the part-aware number
     # must not be measured on one frozen chord).
     ("satb5_prog_22050.wav", gen_satb5_prog, SR_BP),
+    # R-01: the same progression at the app's decode rate — the resolution
+    # fixture (at 44.1 kHz a 4096-point FFT makes bass semitones read alike).
+    (R1_SATB5_PROG_44100, gen_satb5_prog_44100, R1_SR),
 ]
 
 # Truth sidecars for the P-301 fixtures (JSON, committed next to the WAVs).
@@ -715,6 +766,13 @@ TRUTH_EXTRAS = {
     "satb5_22050_truth.json": satb5_parts,
     "satb5_prog_22050_truth.json": satb5_prog_parts,
 }
+
+# R-01 truth sidecars: (sidecar, fixture, notes, sample rate, parts). The
+# same notes and parts as satb5_prog_22050 — only the rate differs.
+R1_TRUTH_FIXTURES = [
+    (R1_SATB5_PROG_44100_TRUTH, R1_SATB5_PROG_44100, satb5_prog_truth, R1_SR,
+     satb5_prog_parts),
+]
 
 # Encoded format fixtures (P-203): ffmpeg encodes of the canonical mono 44.1k
 # mixture, COMMITTED to git. ffmpeg is only invoked when the file is missing
@@ -803,6 +861,9 @@ def regenerate() -> list[tuple[str, str]]:
         extra_fn = TRUTH_EXTRAS.get(name)
         write_truth_json(OUT_DIR / name, fixture, truth_fn(),
                          extra_fn() if extra_fn is not None else None)
+    for name, fixture, truth_fn, sr, parts_fn in R1_TRUTH_FIXTURES:
+        write_truth_json(OUT_DIR / name, fixture, truth_fn(), parts_fn(),
+                         sample_rate=sr)
     # The P-304 score fixture — deterministic TEXT derived from the truth
     # table (P-304: the alignment's demonstration fixture).
     (OUT_DIR / BP_SATB5_PROG_SCORE_NAME).write_text(satb5_prog_score())
@@ -812,6 +873,7 @@ def regenerate() -> list[tuple[str, str]]:
     names = ([n for n, _, _, _ in ENCODED_FIXTURES]
              + [n for n, _, _ in FIXTURES]
              + [n for n, _, _ in TRUTH_FIXTURES]
+             + [n for n, _, _, _, _ in R1_TRUTH_FIXTURES]
              + [BP_SATB5_PROG_SCORE_NAME])
     rows = [(name, sha256(OUT_DIR / name)) for name in names]
     SHA_FILE.write_text("".join(f"{h}  {n}\n" for n, h in rows))
@@ -885,6 +947,31 @@ def check() -> bool:
             ok = False
         extra_fn = TRUTH_EXTRAS.get(name)
         if extra_fn is not None and payload.get("parts") != extra_fn():
+            print(f"FAIL: {name} parts differ from the synthesis truth", file=sys.stderr)
+            ok = False
+    # R-01 sidecars: the same two guarantees (pinned by sha, re-derived from
+    # the synthesis tables), plus the rate the fixture is really rendered at.
+    for name, fixture, truth_fn, sr, parts_fn in R1_TRUTH_FIXTURES:
+        path = OUT_DIR / name
+        if not path.exists():
+            print(f"FAIL: {name} missing", file=sys.stderr)
+            ok = False
+            continue
+        actual = hashlib.sha256(path.read_bytes()).hexdigest()
+        if expected.get(name) != actual:
+            print(f"FAIL: {name} hash drift (committed {expected.get(name)}, actual {actual})", file=sys.stderr)
+            ok = False
+        payload = json.loads(path.read_text())
+        if payload.get("fixture") != fixture:
+            print(f"FAIL: {name} names fixture {payload.get('fixture')!r}, expected {fixture!r}", file=sys.stderr)
+            ok = False
+        if payload.get("sample_rate") != sr:
+            print(f"FAIL: {name} says sample_rate {payload.get('sample_rate')}, expected {sr}", file=sys.stderr)
+            ok = False
+        if payload.get("notes") != truth_fn():
+            print(f"FAIL: {name} notes differ from the synthesis truth", file=sys.stderr)
+            ok = False
+        if payload.get("parts") != parts_fn():
             print(f"FAIL: {name} parts differ from the synthesis truth", file=sys.stderr)
             ok = False
     # The P-304 score fixture: pinned by sha AND re-derived from the truth
