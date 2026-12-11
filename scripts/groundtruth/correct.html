@@ -1,0 +1,974 @@
+<!doctype html>
+<!--
+  PitchNotes — the ground-truth correction page (R-40, milestone R1).
+
+  WHAT IT IS FOR. scripts/groundtruth/annotate.py produces a machine first
+  pass at a per-part label of a real recording (Tests/Spikes/GroundTruth/
+  spirit_of_god_90-130_proxy.csv). That file is NOT ground truth — on the
+  real excerpt its own left and right channel versions agree on only 58% of
+  the part-frames — and turning it into a reference is listening work. This
+  page is where that listening happens: play the song (looped, slowed, with
+  the balance or the frequency band moved towards one voice), hear the
+  label's notes as tones over it, and fix what is wrong.
+
+  HOW TO USE IT. Open this file in a browser (double-click; it works from
+  file://). Pick the recording, then the label CSV, or drop both on the
+  page. Nothing leaves the machine: the page makes NO network request and
+  loads nothing external. Download the result as the TRUTH file (the format
+  the scorer reads) and as a SESSION file (the same, plus which notes were
+  checked, so the work can be resumed later).
+
+  WHAT IT DOES NOT DO. It does not separate voices, it does not suggest
+  notes, and it does not decide anything: every note in the truth file was
+  put there or left there by a listener.
+
+  FORMAT. In:  part,start_s,end_s,midi[,support[,checked]]  — comma or tab,
+  header optional, '#' lines ignored, the same rows score.py reads.
+  Times are seconds from the start of the RECORDING; if the audio file you
+  open does not start at the recording's start, say where it starts.
+  Out (truth):    part,start_s,end_s,midi[,support]
+  Out (session):  part,start_s,end_s,midi[,support],checked
+  A label that is loaded and saved with no edit comes out byte for byte.
+
+  scripts/groundtruth/test_correct_page.js runs this page's code without a
+  browser and checks the round trip and every edit operation.
+-->
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>PitchNotes — correct a ground-truth label</title>
+<style>
+  :root { --bg:#14171c; --panel:#1d222a; --line:#2c3340; --fg:#e6e9ef; --dim:#9aa3b2; --acc:#7cc4ff; }
+  html, body { height: 100%; margin: 0; }
+  body { background:var(--bg); color:var(--fg); font:14px/1.35 system-ui, sans-serif;
+         display:flex; flex-direction:column; height:100vh; user-select:none; }
+  header { padding:7px 14px; background:var(--panel); border-bottom:1px solid var(--line);
+           display:flex; gap:16px; align-items:baseline; flex-wrap:wrap; }
+  header h1 { font-size:15px; margin:0; }
+  .muted { color:var(--dim); }
+  #msg { color:#ffb86b; }
+  .bar { padding:6px 14px; background:var(--panel); border-bottom:1px solid var(--line);
+         display:flex; gap:12px; align-items:center; flex-wrap:wrap; font-size:13px; }
+  .bar label { display:flex; gap:5px; align-items:center; }
+  button, select, input[type=number] { background:#12151a; color:var(--fg); border:1px solid var(--line);
+         border-radius:5px; padding:3px 9px; font:inherit; }
+  button { cursor:pointer; }
+  button:disabled { opacity:.4; cursor:default; }
+  button.on { border-color:var(--acc); color:var(--acc); }
+  button.primary { background:#24405a; border-color:var(--acc); }
+  input[type=range] { width:96px; }
+  input[type=file] { max-width:230px; font-size:12.5px; }
+  .sep { width:1px; height:20px; background:var(--line); }
+  #wrap { flex:1; min-height:0; padding:6px 14px 4px; display:flex; flex-direction:column; }
+  #roll { flex:1; min-height:0; width:100%; display:block; background:#0f1116; border:1px solid var(--line);
+          border-radius:6px; cursor:crosshair; touch-action:none; }
+  #foot { padding:5px 14px 7px; font-size:12.5px; color:var(--dim); display:flex; gap:16px; flex-wrap:wrap; align-items:center; }
+  #counts { color:var(--fg); }
+  kbd { background:#2a3140; border-radius:3px; padding:0 4px; font:12px ui-monospace, Menlo, Consolas, monospace; color:var(--fg); }
+  .sw { display:inline-block; width:10px; height:10px; border-radius:2px; margin-right:5px; vertical-align:-1px; }
+</style>
+</head>
+<body>
+<header>
+  <h1>Correct a ground-truth label</h1>
+  <span class="muted">everything stays on this machine — the page makes no network request</span>
+  <span id="msg"></span>
+</header>
+
+<div class="bar">
+  <label>Recording <input type="file" id="audioFile" accept="audio/*,.flac,.wav,.m4a,.mp3,.aiff,.ogg"></label>
+  <label>that file starts at <input type="number" id="fileStart" value="0" min="0" step="1" style="width:72px"> s</label>
+  <label>Label <input type="file" id="csvFile" accept=".csv,.txt,.tsv"></label>
+  <span class="sep"></span>
+  <button id="play" title="Space">▶ play</button>
+  <button id="stopBtn" title="stop, back to the start of the loop">■ stop</button>
+  <span id="time">–</span>
+  <label>speed <select id="speed">
+    <option value="1">1×</option><option value="0.75">0.75×</option><option value="0.5">0.5×</option>
+    <option value="0.35">0.35×</option><option value="0.25">0.25×</option></select></label>
+  <button id="loopBtn" title="L: loop on/off. Drag on the ruler to set where.">loop off</button>
+  <span class="sep"></span>
+  <label>balance L <input type="range" id="balance" min="0" max="100" value="50"> R</label>
+  <select id="mode" title="mid only: what is the same in both channels. side only: what differs — voices panned to one side.">
+    <option value="normal">stereo</option><option value="mid">mid only (L+R)</option><option value="side">side only (L−R)</option></select>
+  <label>low cut <input type="range" id="lowcut" min="0" max="25" value="25"> <span id="lowcutV">off</span></label>
+  <label>high cut <input type="range" id="highcut" min="0" max="25" value="0"> <span id="highcutV">off</span></label>
+  <select id="ear" title="quick settings that bring one register forward">
+    <option value="">ear preset…</option><option value="bass">bass (below 500 Hz)</option>
+    <option value="inner">inner voices (250–1600 Hz)</option><option value="top">top (above 600 Hz)</option>
+    <option value="flat">flat</option></select>
+  <span class="sep"></span>
+  <label title="the label's notes, played as tones over the song">tones <input type="range" id="toneVol" min="0" max="100" value="22"></label>
+  <label title="how sharp or flat of A440 the recording sings; the proxy JSON's tuning_cents">tuning <input type="number" id="tuning" value="16" step="1" style="width:58px"> c</label>
+  <span id="partTones" title="which parts' tones sound"></span>
+</div>
+
+<div class="bar">
+  <button id="prevBtn" title="Shift+N">◀</button>
+  <button id="nextBtn" title="N">next unchecked ▶</button>
+  <button id="checkBtn" title="V">✓ mark checked</button>
+  <label title="loop from just before the note to just after it, and start there"><input type="checkbox" id="autoLoop" checked> loop around it</label>
+  <label>order <select id="order"><option value="support">least support first</option><option value="time">by time</option></select></label>
+  <span class="sep"></span>
+  <button id="splitBtn" title="S: cut the selected note (or the note under the playhead in the lane you last clicked)">split at playhead</button>
+  <button id="mergeBtn" title="J: join with the next note of the same pitch">join with next</button>
+  <button id="delBtn" title="Delete — or right-click a note">delete</button>
+  <button id="undoBtn" title="Ctrl+Z">undo</button>
+  <button id="redoBtn" title="Ctrl+Shift+Z">redo</button>
+  <span class="sep"></span>
+  <button id="zoomIn" title="+">zoom +</button><button id="zoomOut" title="-">zoom −</button><button id="fitBtn" title="F">fit</button>
+  <span class="sep"></span>
+  <button id="dlSession" title="the label plus which notes are checked — open this to resume">save session .csv</button>
+  <button id="dlTruth" class="primary" title="the reference the scorer reads">download truth .csv</button>
+</div>
+
+<div id="wrap"><canvas id="roll"></canvas></div>
+
+<div id="foot">
+  <span id="counts"></span>
+  <span><kbd>Space</kbd> play · click seek · drag on the ruler loop · <kbd>dbl-click</kbd> add note (or drag on empty space) ·
+    drag note move · drag its edges resize · right-click delete · <kbd>V</kbd> check · <kbd>N</kbd> next (<kbd>⇧N</kbd> back) · <kbd>S</kbd> split ·
+    <kbd>J</kbd> join · <kbd>↑↓</kbd> pitch (<kbd>Alt</kbd> other part) · <kbd>←→</kbd> move 10 ms (<kbd>⇧</kbd> 100 ms) ·
+    <kbd>[ ]</kbd> end · <kbd>, .</kbd> start ·
+    <kbd>Ctrl</kbd>+wheel zoom · <kbd>Ctrl</kbd>+<kbd>Z</kbd> undo</span>
+</div>
+
+<script>
+(() => {
+"use strict";
+
+/* ---------------------------------------------------------------- constants */
+
+const PARTS = ["BASS", "BARITONE", "BARITENOR", "T2", "T1"];      // lowest part first
+const LANES = PARTS.slice().reverse();                            // top lane first
+const PART_RANGE = { BASS: [33, 62], BARITONE: [41, 67], BARITENOR: [47, 72], T2: [52, 77], T1: [57, 82] };
+const PART_COLOUR = { BASS: "#7fb3ff", BARITONE: "#85e0a9", BARITENOR: "#ffd479", T2: "#ffa877", T1: "#f0a0ff" };
+const SUP_COLOUR = ["#ff5c5c", "#ff9e4a", "#e8d44d", "#9ad96a", "#3fbf6f"];
+const NO_SUP = "#a3adbd", ADDED = "#7cc4ff";
+const FREQS = [50, 60, 80, 100, 125, 150, 200, 250, 300, 400, 500, 600, 800, 1000, 1200, 1600,
+               2000, 2500, 3000, 4000, 5000, 6000, 8000, 10000, 12000];
+const RULER = 28, LABEL_W = 64, MIN_LEN = 0.02;
+const NAMES = ["C", "C#", "D", "D#", "E", "F", "F#", "G", "G#", "A", "A#", "B"];
+
+const midiName = m => NAMES[((m % 12) + 12) % 12] + (Math.floor(m / 12) - 1);
+const clamp = (x, a, b) => Math.min(Math.max(x, a), b);
+const r3 = x => Math.round(x * 1000) / 1000;
+const el = id => document.getElementById(id);
+
+/* -------------------------------------------------------------------- state */
+
+const S = {
+  notes: [],                 // in file order; notes added here come last
+  hasSupport: false, eol: "\r\n", trailing: true, baseName: "label",
+  view: { t0: 0, pps: 40 },
+  sel: null,                 // id of the selected note
+  active: PARTS[0],          // the lane last clicked in
+  loop: { on: false, a: 0, b: 0 },
+  ph: 0,                     // the playhead, seconds from the start of the recording
+  fileStart: 0,              // where the loaded audio file starts, in recording time
+  tMin: 0, tMax: 0,
+  speed: 1, toneVol: 0.22, tuning: 16, autoLoop: true, order: "support",
+  toneOn: Object.fromEntries(PARTS.map(p => [p, true])),
+  dirty: false,
+};
+let nextId = 1;
+const undoStack = [], redoStack = [];
+const byId = id => S.notes.find(n => n.id === id) || null;
+const fileEnd = () => (buf ? S.fileStart + buf.duration : Infinity);
+
+/* -------------------------------------------------------------------- label */
+
+function parseCSV(text, name = "label") {
+  const eol = text.includes("\r\n") ? "\r\n" : "\n";
+  const trailing = /\n$/.test(text);
+  const lines = text.split(/\r?\n/);
+  const first = lines.find(l => l.trim() && !l.trim().startsWith("#")) || "";
+  const delim = first.includes("\t") ? "\t" : ",";
+  const notes = [];
+  let hasSupport = false;
+  lines.forEach((line, i) => {
+    line = line.trim();
+    if (!line || line.startsWith("#")) return;
+    const c = line.split(delim).map(x => x.trim());
+    if (c[0].toLowerCase() === "part") return;
+    if (c.length < 4) throw new Error(`line ${i + 1}: need part,start_s,end_s,midi`);
+    const part = c[0].toUpperCase();
+    if (!PARTS.includes(part)) throw new Error(`line ${i + 1}: unknown part "${c[0]}" — use ${PARTS.join(", ")}`);
+    const s = Number(c[1]), e = Number(c[2]), m = Math.round(Number(c[3]));
+    if (![s, e, m].every(Number.isFinite)) throw new Error(`line ${i + 1}: a number is missing or not a number`);
+    if (e <= s) throw new Error(`line ${i + 1}: end is not after start`);
+    if (c.length > 4) hasSupport = true;
+    const supTxt = c.length > 4 ? c[4] : "";
+    const supN = supTxt === "" ? NaN : Number(supTxt);
+    notes.push({ id: nextId++, part, s, e, midi: m, sTxt: c[1], eTxt: c[2], mTxt: c[3], supTxt, supN,
+                 part0: part, midi0: m, supN0: supN, supTxt0: supTxt,
+                 checked: c.length > 5 && /^(1|y|yes|true|x|✓)$/i.test(c[5]),
+                 raw: true, added: false });
+  });
+  if (!notes.length) throw new Error("no note rows");
+  Object.assign(S, { notes, hasSupport, eol, trailing, baseName: name.replace(/\.(csv|txt|tsv)$/i, "") });
+}
+
+// A note that has not been touched prints exactly the text it was loaded
+// from, so a no-edit round trip is byte for byte. A touched one is re-formatted.
+function cell(n, k) {
+  if (n.raw) return { s: n.sTxt, e: n.eTxt, m: n.mTxt, sup: n.supTxt }[k];
+  if (k === "s" || k === "e") return n[k].toFixed(3);
+  if (k === "m") return String(n.midi);
+  return Number.isNaN(n.supN) ? "" : String(n.supN);
+}
+
+function exportTruth() {
+  const out = ["part,start_s,end_s,midi" + (S.hasSupport ? ",support" : "")];
+  for (const n of S.notes) {
+    const row = [n.part, cell(n, "s"), cell(n, "e"), cell(n, "m")];
+    if (S.hasSupport) row.push(cell(n, "sup"));
+    out.push(row.join(","));
+  }
+  return out.join(S.eol) + (S.trailing ? S.eol : "");
+}
+
+function exportSession() {
+  const out = ["part,start_s,end_s,midi" + (S.hasSupport ? ",support" : "") + ",checked"];
+  for (const n of S.notes) {
+    const row = [n.part, cell(n, "s"), cell(n, "e"), cell(n, "m")];
+    if (S.hasSupport) row.push(cell(n, "sup"));
+    row.push(n.checked ? "1" : "0");
+    out.push(row.join(","));
+  }
+  return out.join(S.eol) + (S.trailing ? S.eol : "");
+}
+
+function loadCSVText(text, name) {
+  parseCSV(text, name);
+  S.tMin = Math.floor(Math.min(...S.notes.map(n => n.s)));
+  S.tMax = Math.ceil(Math.max(...S.notes.map(n => n.e)));
+  S.ph = S.tMin;
+  S.sel = null; S.dirty = false;
+  undoStack.length = redoStack.length = 0;
+  S.loop = { on: false, a: S.tMin, b: S.tMax };
+  fit();
+  const low = S.notes.filter(n => n.supN <= 1).length;
+  say(`${S.notes.length} notes loaded${low ? ` — ${low} of them have support ≤ 1: start there (N)` : ""}`);
+  update();
+}
+
+/* ------------------------------------------------------------------- edits */
+
+function pushUndo() {
+  undoStack.push(JSON.stringify(S.notes));
+  if (undoStack.length > 400) undoStack.shift();
+  redoStack.length = 0;
+}
+function undo() {
+  if (!undoStack.length) return;
+  redoStack.push(JSON.stringify(S.notes));
+  S.notes = JSON.parse(undoStack.pop());
+  if (!byId(S.sel)) S.sel = null;
+  S.dirty = true; update();
+}
+function redo() {
+  if (!redoStack.length) return;
+  undoStack.push(JSON.stringify(S.notes));
+  S.notes = JSON.parse(redoStack.pop());
+  if (!byId(S.sel)) S.sel = null;
+  S.dirty = true; update();
+}
+function touch(n) { n.raw = false; S.dirty = true; }
+
+function addNote(part, midi, s, e) {
+  const n = { id: nextId++, part, s: r3(s), e: r3(Math.max(e, s + MIN_LEN)), midi,
+              sTxt: "", eTxt: "", mTxt: "", supTxt: "", supN: NaN,
+              part0: part, midi0: midi, supN0: NaN, supTxt0: "",
+              checked: false, raw: false, added: true };
+  S.notes.push(n); S.sel = n.id; S.active = part; S.dirty = true;
+  return n;
+}
+function removeNote(n) {
+  S.notes = S.notes.filter(o => o !== n);
+  if (S.sel === n.id) S.sel = null;
+  S.dirty = true;
+}
+// Support says how often the machine found THIS note (this pitch, in this
+// part). Given another pitch or part the note is a different one and has
+// none; brought back, it has its support again.
+function rePitch(n, part, midi) {
+  const same = part === n.part0 && midi === n.midi0;
+  n.supN = same ? n.supN0 : NaN; n.supTxt = same ? n.supTxt0 : "";
+  n.part = part; n.midi = midi; touch(n);
+}
+
+function splitAtPlayhead() {
+  const t = S.ph, sel = byId(S.sel);
+  const spans = n => n.s < t - 0.005 && n.e > t + 0.005;
+  const targets = sel && spans(sel) ? [sel] : S.notes.filter(n => n.part === S.active && spans(n));
+  if (!targets.length) {
+    return say("nothing to split: put the playhead inside the selected note, or inside a note of the lane you last clicked");
+  }
+  pushUndo();
+  for (const n of targets) {
+    const k = { ...n, id: nextId++, s: r3(t), e: n.e, raw: false, added: false };
+    n.e = r3(t); touch(n);
+    S.notes.push(k); S.sel = k.id;
+  }
+}
+function mergeNext() {
+  const n = byId(S.sel);
+  if (!n) return say("select the first of the two notes to join");
+  const m = S.notes.find(o => o !== n && o.part === n.part && o.midi === n.midi
+                               && o.s >= n.e - 0.02 && o.s - n.e < 0.6);
+  if (!m) return say("no next note with the same pitch within 0.6 s");
+  pushUndo();
+  n.e = m.e; n.checked = n.checked && m.checked; touch(n);
+  S.notes = S.notes.filter(o => o !== m); S.sel = n.id;
+}
+function deleteSelected() {
+  const n = byId(S.sel);
+  if (!n) return say("select a note first");
+  pushUndo(); removeNote(n); update();
+}
+
+/* ------------------------------------------------------- the review queue */
+
+function reviewOrder() {
+  const key = n => (S.order === "time" ? [n.s] : [Number.isNaN(n.supN) ? 9 : n.supN, n.s]);
+  return S.notes.map((_, i) => i).sort((a, b) => {
+    const x = key(S.notes[a]), y = key(S.notes[b]);
+    return x[0] - y[0] || x[1] - y[1] || a - b;
+  });
+}
+function step(dir) {
+  if (!S.notes.length) return;
+  const full = reviewOrder(), unchecked = full.filter(i => !S.notes[i].checked);
+  if (!unchecked.length) return say("every note is checked");
+  const pos = full.findIndex(i => S.notes[i].id === S.sel);
+  let pick;
+  if (pos < 0) pick = dir > 0 ? unchecked[0] : unchecked[unchecked.length - 1];
+  else if (dir > 0) pick = unchecked.find(i => full.indexOf(i) > pos) ?? unchecked[0];
+  else {
+    const before = unchecked.filter(i => full.indexOf(i) < pos);
+    pick = before.length ? before[before.length - 1] : unchecked[unchecked.length - 1];
+  }
+  goTo(S.notes[pick]);
+}
+function goTo(n) {
+  S.sel = n.id; S.active = n.part;
+  const a = Math.max(S.tMin - 1, n.s - 0.75), b = Math.max(n.e + 0.4, a + 0.3);
+  if (S.autoLoop) S.loop = { on: true, a: r3(a), b: r3(Math.min(b, Math.max(fileEnd(), a + 0.3))) };
+  if ((n.e - n.s) * S.view.pps < 30) S.view.pps = clamp(30 / (n.e - n.s), S.view.pps, 300);
+  const span = (layout().W - LABEL_W) / S.view.pps;
+  if (n.s < S.view.t0 || n.e > S.view.t0 + span) S.view.t0 = n.s - 0.3 * span;
+  seek(S.autoLoop ? S.loop.a : n.s);
+}
+function markChecked() {
+  const n = byId(S.sel);
+  if (!n) { step(1); return; }
+  if (!n.checked) { pushUndo(); n.checked = true; S.dirty = true; }
+  step(1);
+}
+
+/* ------------------------------------------------------------------ layout */
+
+let L = null;                       // the last computed layout (pixels)
+function layout() {
+  const cv = el("roll");
+  const W = cv.clientWidth, H = cv.clientHeight;
+  const laneH = (H - RULER) / LANES.length;
+  const ranges = {};
+  for (const p of PARTS) {
+    let [lo, hi] = PART_RANGE[p];
+    for (const n of S.notes) if (n.part === p) { lo = Math.min(lo, n.midi - 2); hi = Math.max(hi, n.midi + 2); }
+    ranges[p] = [lo, hi];
+  }
+  L = { W, H, laneH, ranges };
+  return L;
+}
+const X = t => LABEL_W + (t - S.view.t0) * S.view.pps;
+const laneTop = p => RULER + LANES.indexOf(p) * L.laneH;
+const semiH = p => L.laneH / (L.ranges[p][1] - L.ranges[p][0] + 1);
+const yOf = (p, midi) => laneTop(p) + (L.ranges[p][1] - midi) * semiH(p);
+const midiAt = (p, y) => clamp(L.ranges[p][1] - Math.floor((y - laneTop(p)) / semiH(p)), L.ranges[p][0], L.ranges[p][1]);
+
+function locate(ev) {
+  const r = el("roll").getBoundingClientRect();
+  layout();
+  const x = clamp(ev.clientX - r.left, 0, L.W);
+  const held = drag && drag.kind !== "ruler";          // a drag in the lanes never leaves them
+  const y = clamp(ev.clientY - r.top, held ? RULER : 0, L.H);
+  const lane = y >= RULER ? LANES[clamp(Math.floor((y - RULER) / L.laneH), 0, LANES.length - 1)] : null;
+  return { x, y, t: S.view.t0 + (x - LABEL_W) / S.view.pps, lane };
+}
+function noteAt(p) {
+  if (!p.lane) return null;
+  const m = midiAt(p.lane, p.y), tol = 4 / S.view.pps;
+  for (let i = S.notes.length - 1; i >= 0; i--) {
+    const n = S.notes[i];
+    if (n.part === p.lane && n.midi === m && p.t >= n.s - tol && p.t <= n.e + tol) return n;
+  }
+  return null;
+}
+function fit() {
+  layout();
+  S.view.pps = clamp((L.W - LABEL_W - 12) / Math.max(1, S.tMax - S.tMin), 2, 400);
+  S.view.t0 = S.tMin;
+}
+function setZoom(pps, anchorX) {
+  layout();
+  anchorX = anchorX ?? LABEL_W + (L.W - LABEL_W) / 2;
+  const t = S.view.t0 + (anchorX - LABEL_W) / S.view.pps;
+  S.view.pps = clamp(pps, 2, 400);
+  S.view.t0 = t - (anchorX - LABEL_W) / S.view.pps;
+  update();
+}
+
+/* ------------------------------------------------------------------ drawing */
+
+function roundRect(g, x, y, w, h, r) {
+  g.beginPath();
+  g.moveTo(x + r, y); g.lineTo(x + w - r, y); g.quadraticCurveTo(x + w, y, x + w, y + r);
+  g.lineTo(x + w, y + h - r); g.quadraticCurveTo(x + w, y + h, x + w - r, y + h);
+  g.lineTo(x + r, y + h); g.quadraticCurveTo(x, y + h, x, y + h - r);
+  g.lineTo(x, y + r); g.quadraticCurveTo(x, y, x + r, y);
+  g.closePath();
+}
+
+function draw() {
+  const cv = el("roll"), dpr = window.devicePixelRatio || 1;
+  const { W, H, laneH, ranges } = layout();
+  if (cv.width !== Math.round(W * dpr) || cv.height !== Math.round(H * dpr)) {
+    cv.width = Math.round(W * dpr); cv.height = Math.round(H * dpr);
+  }
+  const g = cv.getContext("2d");
+  g.setTransform(dpr, 0, 0, dpr, 0, 0);
+  g.clearRect(0, 0, W, H);
+  g.textBaseline = "middle";
+  g.lineWidth = 1;
+  g.fillStyle = "#171b22"; g.fillRect(0, 0, W, RULER);
+  g.fillStyle = "#1d222a"; g.fillRect(0, RULER, LABEL_W, H - RULER);
+
+  // time grid + ruler
+  const step = [0.1, 0.2, 0.5, 1, 2, 5, 10, 20, 60].find(s => s * S.view.pps >= 70) || 60;
+  const tB = S.view.t0 + (W - LABEL_W) / S.view.pps;
+  g.font = "11px ui-monospace, Menlo, Consolas, monospace";
+  for (let t = Math.ceil(S.view.t0 / step) * step; t <= tB; t += step) {
+    const x = X(t);
+    g.strokeStyle = "#262c37"; g.beginPath(); g.moveTo(x, 0); g.lineTo(x, H); g.stroke();
+    g.fillStyle = "#aab3c2"; g.fillText(t.toFixed(step < 1 ? 1 : 0), x + 3, RULER / 2);
+    for (let k = 1; k < 5; k++) {
+      const xs = X(t + k * step / 5);
+      g.strokeStyle = "#1b2029"; g.beginPath(); g.moveTo(xs, RULER); g.lineTo(xs, H); g.stroke();
+    }
+  }
+
+  // lanes: the lowest part at the bottom, the highest pitch at the top of each lane
+  for (const p of LANES) {
+    const y = laneTop(p), [lo, hi] = ranges[p], sh = semiH(p);
+    g.fillStyle = PART_COLOUR[p] + "14"; g.fillRect(LABEL_W, y, W - LABEL_W, laneH);
+    g.strokeStyle = "#39424f"; g.beginPath(); g.moveTo(0, y); g.lineTo(W, y); g.stroke();
+    g.beginPath(); g.moveTo(LABEL_W - 0.5, y); g.lineTo(LABEL_W - 0.5, y + laneH); g.stroke();
+    g.fillStyle = PART_COLOUR[p]; g.font = "bold 11px system-ui, sans-serif";
+    g.fillText(p, 4, y + sh / 2);
+    g.font = "11px ui-monospace, Menlo, Consolas, monospace";
+    for (let m = lo; m <= hi; m++) {
+      const my = yOf(p, m), isC = m % 12 === 0;
+      g.strokeStyle = isC ? "#343c48" : "#222832";
+      g.beginPath(); g.moveTo(LABEL_W, my); g.lineTo(W, my); g.stroke();
+      if (isC && my > y + sh) { g.fillStyle = "#8d97a7"; g.fillText(midiName(m), 4, my + sh / 2); }
+    }
+  }
+
+  if (S.loop.on) {
+    const a = X(S.loop.a), w = (S.loop.b - S.loop.a) * S.view.pps;
+    g.fillStyle = "rgba(124,196,255,0.06)"; g.fillRect(a, RULER, w, H - RULER);
+    g.fillStyle = "#7cc4ff"; g.fillRect(a, 0, w, 3);
+  }
+
+  for (const n of S.notes) {
+    const x0 = X(n.s), w = Math.max(2, (n.e - n.s) * S.view.pps);
+    if (x0 > W || x0 + w < LABEL_W) continue;
+    const x = Math.max(x0, LABEL_W), y = yOf(n.part, n.midi), h = Math.max(2, semiH(n.part) - 1);
+    g.fillStyle = n.added ? ADDED : Number.isNaN(n.supN) ? NO_SUP : SUP_COLOUR[clamp(n.supN, 0, 4)];
+    g.globalAlpha = n.checked ? 0.5 : 1;
+    roundRect(g, x, y, w, h, 2); g.fill();
+    g.globalAlpha = 1;
+    if (n.id === S.sel) { g.strokeStyle = "#ffffff"; g.lineWidth = 1.5; roundRect(g, x - 0.5, y - 0.5, w + 1, h + 1, 3); g.stroke(); g.lineWidth = 1; }
+    if (n.checked) { g.strokeStyle = "#0f1116"; g.beginPath(); g.moveTo(x + 3, y + h / 2); g.lineTo(x + 5.5, y + h - 2); g.lineTo(x + 9, y + 2); g.stroke(); }
+    if (w > 30 && h >= 10) { g.fillStyle = "#10131a"; g.fillText(midiName(n.midi), x + 11, y + h / 2); }
+  }
+
+  if (drag && drag.kind === "blank" && drag.moved && drag.cur) {
+    const a = Math.min(drag.t0, drag.cur.t), b = Math.max(drag.t0, drag.cur.t);
+    g.fillStyle = "rgba(124,196,255,0.5)";
+    g.fillRect(X(a), yOf(drag.lane, drag.midi), Math.max(2, (b - a) * S.view.pps), Math.max(2, semiH(drag.lane) - 1));
+  }
+
+  const px = X(S.ph);
+  if (px >= LABEL_W - 1 && px <= W) {
+    g.fillStyle = "#7cc4ff"; g.fillRect(px - 0.5, 0, 1.5, H);
+    g.beginPath(); g.moveTo(px - 5, 0); g.lineTo(px + 6, 0); g.lineTo(px + 0.5, 9); g.closePath(); g.fill();
+  }
+}
+
+/* -------------------------------------------------------------------- audio */
+
+let ctx = null, buf = null, src = null, playing = false;
+let pCtx0 = 0, pBuf0 = 0;                       // context time <-> buffer position at the last rebase
+const scheduled = new Set(), voices = new Set();
+let mat = null, hp = null, lp = null, master = null, toneBus = null;
+
+function ensureCtx() {
+  if (ctx) return;
+  ctx = new (window.AudioContext || window.webkitAudioContext)();
+  master = ctx.createGain();
+  hp = ctx.createBiquadFilter(); hp.type = "highpass"; hp.Q.value = 0.7071;
+  lp = ctx.createBiquadFilter(); lp.type = "lowpass"; lp.Q.value = 0.7071;
+  hp.connect(lp); lp.connect(master); master.connect(ctx.destination);
+  toneBus = ctx.createGain(); toneBus.connect(master);
+  applyFilters();
+}
+
+// The 2x2 gain matrix from (L, R) to (left ear, right ear). It is the
+// balance control and, with the off-diagonal entries, the mid/side modes.
+function buildMatrix(channels) {
+  if (mat) mat.nodes.forEach(n => n.disconnect());
+  if (channels >= 2) {
+    const sp = ctx.createChannelSplitter(2), mg = ctx.createChannelMerger(2);
+    const g = [[0, 0], [0, 0]].map(() => [ctx.createGain(), ctx.createGain()]);
+    sp.connect(g[0][0], 0); sp.connect(g[0][1], 1);
+    sp.connect(g[1][0], 0); sp.connect(g[1][1], 1);
+    g[0][0].connect(mg, 0, 0); g[0][1].connect(mg, 0, 0);
+    g[1][0].connect(mg, 0, 1); g[1][1].connect(mg, 0, 1);
+    mg.connect(hp);
+    mat = { nodes: [sp, mg, ...g.flat()], in: [sp], g };
+  } else {
+    const gn = ctx.createGain(); gn.connect(hp);
+    mat = { nodes: [gn], in: [gn], g: null };
+  }
+  applyMatrix();
+}
+function applyMatrix() {
+  if (!ctx || !mat) return;
+  const b = Number(el("balance").value) / 100, mode = el("mode").value;
+  let m;
+  if (mode === "mid") m = [[0.5, 0.5], [0.5, 0.5]];
+  else if (mode === "side") m = [[0.5, -0.5], [-0.5, 0.5]];
+  else { const a = b * Math.PI / 2; m = [[Math.SQRT2 * Math.cos(a), 0], [0, Math.SQRT2 * Math.sin(a)]]; }
+  const t = ctx.currentTime;
+  if (mat.g) mat.g.forEach((row, i) => row.forEach((gn, j) => gn.gain.setTargetAtTime(m[i][j], t, 0.02)));
+  else mat.nodes[0].gain.setTargetAtTime(mode === "side" ? 0 : 1, t, 0.02);
+}
+function lowcutHz() { const i = Number(el("lowcut").value); return i >= FREQS.length ? 0 : FREQS[i]; }
+function highcutHz() { const i = Number(el("highcut").value); return i <= 0 ? Infinity : FREQS[i - 1]; }
+function applyFilters() {
+  const lo = lowcutHz(), hi = highcutHz();
+  if (ctx) {
+    hp.frequency.setTargetAtTime(lo || 10, ctx.currentTime, 0.03);
+    lp.frequency.setTargetAtTime(Number.isFinite(hi) ? hi : ctx.sampleRate / 2, ctx.currentTime, 0.03);
+  }
+  el("lowcutV").textContent = lo ? lo + " Hz" : "off";
+  el("highcutV").textContent = Number.isFinite(hi) ? hi + " Hz" : "off";
+}
+
+function stopSrc() {
+  if (src) { const s = src; src = null; s.onended = null; try { s.stop(); } catch (e) { /* already stopped */ } s.disconnect(); }
+  playing = false;
+  if (ctx && voices.size) {
+    const t = ctx.currentTime;
+    for (const v of voices) { v.g.gain.cancelScheduledValues(t); v.g.gain.setTargetAtTime(0, t, 0.008); v.o.stop(t + 0.06); }
+  }
+}
+
+function play() {
+  if (!buf) return say("load the recording first — a label cannot be heard without it");
+  ensureCtx();
+  ctx.resume();
+  stopSrc();
+  const at = clamp(S.ph - S.fileStart, 0, Math.max(0, buf.duration - 0.01));
+  const s = ctx.createBufferSource();
+  s.buffer = buf; s.playbackRate.value = S.speed;
+  const loopable = S.loop.on && S.loop.b - S.fileStart <= buf.duration + 0.001 && S.loop.b - S.loop.a >= 0.05;
+  if (loopable) { s.loop = true; s.loopStart = Math.max(0, S.loop.a - S.fileStart); s.loopEnd = Math.min(buf.duration, S.loop.b - S.fileStart); }
+  s.connect(mat.in[0]);
+  s.start(0, at);
+  src = s; pCtx0 = ctx.currentTime; pBuf0 = at; playing = true; scheduled.clear();
+  s.onended = () => { if (src === s) { src = null; playing = false; S.ph = fileEnd(); update(); } };
+  update();
+}
+function posBuf() {
+  if (!playing) return null;
+  let p = pBuf0 + (ctx.currentTime - pCtx0) * S.speed;
+  if (src && src.loop) {
+    const a = src.loopStart, b = src.loopEnd;
+    if (p >= b) { p = a + ((p - a) % (b - a)); pCtx0 = ctx.currentTime; pBuf0 = p; scheduled.clear(); }
+  }
+  return p;
+}
+function pause() {
+  const p = posBuf();
+  stopSrc();
+  if (p != null) S.ph = S.fileStart + p;
+  update();
+}
+function seek(t) {
+  if (playing) { S.ph = clamp(t, 0, fileEnd()); play(); } else { S.ph = clamp(t, 0, fileEnd()); }
+  update();
+}
+function setLoop(a, b, on = true) {
+  const lo = Math.min(a, b), hi = Math.max(a, b);
+  a = clamp(lo, 0, fileEnd());
+  b = clamp(hi, a + 0.05, Math.max(fileEnd(), a + 0.05));
+  S.loop = { on, a: r3(a), b: r3(b) };
+  if (playing) play();
+  update();
+}
+
+// The label, audible: every note that is about to sound gets a tone. Runs
+// once a frame and looks 200 ms of real time ahead.
+function scheduleTones(p) {
+  if (!ctx || S.toneVol <= 0) return;
+  const fs = S.fileStart, ahead = p + 0.2 * S.speed;
+  const la = S.loop.on ? S.loop.a - fs : -Infinity, lb = S.loop.on ? S.loop.b - fs : Infinity;
+  for (const n of S.notes) {
+    if (scheduled.has(n.id) || !S.toneOn[n.part]) continue;
+    const s = n.s - fs, e = n.e - fs;
+    if (e <= p || s >= ahead || e <= la || s >= lb) continue;
+    scheduled.add(n.id);
+    const se = Math.max(s, p, la);
+    if (e - se >= 0.03) tone(n.midi, ctx.currentTime + (se - p) / S.speed, (e - se) / S.speed);
+  }
+}
+function tone(midi, t0, dur) {
+  const o = ctx.createOscillator(), f = ctx.createBiquadFilter(), g = ctx.createGain();
+  o.type = "sawtooth";
+  o.frequency.value = 440 * Math.pow(2, (midi - 69) / 12 + S.tuning / 1200);
+  f.type = "lowpass"; f.frequency.value = 1800; f.Q.value = 0.5;
+  const a = 0.012, rel = Math.min(0.04, dur / 3);
+  g.gain.setValueAtTime(0, t0);
+  g.gain.linearRampToValueAtTime(S.toneVol, t0 + a);
+  g.gain.setValueAtTime(S.toneVol, t0 + Math.max(a, dur - rel));
+  g.gain.linearRampToValueAtTime(0, t0 + dur);
+  o.connect(f); f.connect(g); g.connect(toneBus);
+  const v = { o, g }; voices.add(v);
+  o.onended = () => { voices.delete(v); o.disconnect(); f.disconnect(); g.disconnect(); };
+  o.start(t0); o.stop(t0 + dur + 0.03);
+}
+
+async function loadAudio(file) {
+  try {
+    const ab = await file.arrayBuffer();
+    ensureCtx();
+    buf = await ctx.decodeAudioData(ab);
+  } catch (e) {
+    buf = null;
+    // What a listener will meet: FFmpeg-made stems are ALAC .m4a, which no
+    // browser decodes. Say so, instead of only "could not decode".
+    const why = /\.(m4a|mp4|aif|aiff)$/i.test(file.name)
+      ? " Browsers do not decode ALAC or AIFF, and many do not decode AAC — open the original MP3 or FLAC,"
+        + " or convert that file to WAV or FLAC once." : "";
+    return say(`could not decode ${file.name}: ${e && e.message ? e.message : e}.${why} Try a WAV or FLAC.`, 20000);
+  }
+  buildMatrix(buf.numberOfChannels);
+  S.fileStart = Number(el("fileStart").value) || 0;
+  if (!S.notes.length) { S.tMin = S.fileStart; S.tMax = fileEnd(); fit(); }
+  S.ph = clamp(S.ph, 0, fileEnd());
+  if (S.loop.b > fileEnd()) S.loop.b = fileEnd();
+  say(`recording: ${buf.numberOfChannels === 1 ? "mono" : "stereo"}, ${buf.duration.toFixed(1)} s, ${buf.sampleRate} Hz` + (S.notes.length ? "" : " — now load the label"));
+  update();
+}
+
+/* ---------------------------------------------------------------- interface */
+
+let needDraw = false, drag = null, sayTimer = 0;
+function say(text, ms = 9000) {
+  el("msg").textContent = text;
+  clearTimeout(sayTimer);
+  sayTimer = setTimeout(() => { el("msg").textContent = ""; }, ms);
+}
+function update() { needDraw = true; status(); }
+function status() {
+  const c = {};
+  for (const n of S.notes) c[n.part] = (c[n.part] || 0) + 1;
+  el("counts").textContent = S.notes.length
+    ? `${S.notes.length} notes · checked ${S.notes.filter(n => n.checked).length} · `
+      + PARTS.map(p => `${p} ${c[p] || 0}`).join(" · ")
+      + (S.dirty ? " · MODIFIED — download the session or the truth file" : "")
+    : "no label loaded";
+  el("loopBtn").textContent = S.loop.on ? `loop ${S.loop.a.toFixed(2)}–${S.loop.b.toFixed(2)} s` : "loop off";
+  el("loopBtn").classList.toggle("on", S.loop.on);
+  el("undoBtn").disabled = !undoStack.length;
+  el("redoBtn").disabled = !redoStack.length;
+  el("play").textContent = playing ? "❚❚ pause" : "▶ play";
+}
+function tick() {
+  if (playing) {
+    const p = posBuf();
+    if (p != null) {
+      S.ph = S.fileStart + p;
+      scheduleTones(p);
+      layout();
+      const px = X(S.ph);
+      if (px > L.W || px < LABEL_W) S.view.t0 = S.ph - 0.1 * (L.W - LABEL_W) / S.view.pps;
+    }
+    needDraw = true;
+    el("time").textContent = S.ph.toFixed(3) + " s";
+  }
+  if (needDraw) { needDraw = false; draw(); el("time").textContent = S.ph.toFixed(3) + " s"; }
+  requestAnimationFrame(tick);
+}
+
+function download(name, text) {
+  const a = document.createElement("a");
+  a.href = URL.createObjectURL(new Blob([text], { type: "text/csv" }));
+  a.download = name;
+  document.body.appendChild(a);
+  a.click();
+  setTimeout(() => { URL.revokeObjectURL(a.href); a.remove(); }, 1000);
+}
+
+function wire() {
+  const cv = el("roll");
+  cv.addEventListener("pointerdown", ev => {
+    if (ev.button === 2) return;
+    cv.setPointerCapture(ev.pointerId);
+    const p = locate(ev);
+    if (p.y < RULER) { drag = { kind: "ruler", x0: p.x, t0: p.t, moved: false }; seek(p.t); return; }
+    if (p.x < LABEL_W) return;
+    const hit = noteAt(p);
+    S.active = p.lane;
+    if (hit) {
+      S.sel = hit.id;
+      const w = (hit.e - hit.s) * S.view.pps;
+      const kind = w > 14 && p.x < X(hit.s) + 5 ? "l" : w > 14 && p.x > X(hit.e) - 5 ? "r" : "move";
+      drag = { kind, id: hit.id, x0: p.x, y0: p.y, s0: hit.s, e0: hit.e, pushed: false, moved: false };
+    } else {
+      drag = { kind: "blank", x0: p.x, y0: p.y, t0: p.t, lane: p.lane, midi: midiAt(p.lane, p.y), moved: false, cur: null };
+    }
+    update();
+  });
+  cv.addEventListener("pointermove", ev => {
+    if (!drag) return;
+    const p = locate(ev);
+    if (drag.kind === "ruler") {
+      if (!drag.moved && Math.abs(p.x - drag.x0) > 4) drag.moved = true;
+      if (drag.moved) setLoop(drag.t0, p.t);
+      return;
+    }
+    if (!drag.moved && (Math.abs(p.x - drag.x0) > 3 || Math.abs(p.y - drag.y0) > 3)) drag.moved = true;
+    if (!drag.moved) return;
+    if (drag.kind === "blank") { drag.cur = p; update(); return; }
+    const n = byId(drag.id);
+    if (!n) return;
+    if (!drag.pushed) { pushUndo(); drag.pushed = true; }
+    if (drag.kind === "move") {
+      const dt = (p.x - drag.x0) / S.view.pps;
+      let s = drag.s0 + dt, e = drag.e0 + dt;
+      if (s < 0) { e -= s; s = 0; }
+      n.s = r3(s); n.e = r3(e);
+      rePitch(n, p.lane, midiAt(p.lane, p.y));
+    } else if (drag.kind === "l") {
+      n.s = r3(Math.min(Math.max(0, p.t), n.e - MIN_LEN)); touch(n);
+    } else {
+      n.e = r3(Math.max(p.t, n.s + MIN_LEN)); touch(n);
+    }
+    update();
+  });
+  const end = ev => {
+    if (!drag) return;
+    const d = drag; drag = null;
+    const p = locate(ev);
+    if (d.kind === "ruler") return;
+    if (d.kind === "blank") {
+      if (d.moved) { pushUndo(); addNote(d.lane, d.midi, d.t0, p.t); }
+      else { S.sel = null; seek(p.t); }
+    }
+    update();
+  };
+  cv.addEventListener("pointerup", end);
+  cv.addEventListener("pointercancel", () => { drag = null; update(); });
+  cv.addEventListener("dblclick", ev => {
+    const p = locate(ev);
+    if (p.y < RULER || p.x < LABEL_W || noteAt(p)) return;
+    const next = S.notes.filter(o => o.part === p.lane && o.s > p.t).map(o => o.s).sort((a, b) => a - b)[0];
+    pushUndo(); addNote(p.lane, midiAt(p.lane, p.y), p.t, Math.min(p.t + 0.4, next ?? Infinity));
+    seek(p.t); update();
+  });
+  cv.addEventListener("contextmenu", ev => {
+    ev.preventDefault();
+    const n = noteAt(locate(ev));
+    if (n) { pushUndo(); removeNote(n); update(); }
+  });
+  cv.addEventListener("wheel", ev => {
+    ev.preventDefault();
+    const dy = ev.deltaMode === 1 ? ev.deltaY * 16 : ev.deltaY;
+    const dx = ev.deltaMode === 1 ? ev.deltaX * 16 : ev.deltaX;
+    if (ev.ctrlKey || ev.metaKey) setZoom(S.view.pps * Math.exp(-dy * 0.002), ev.clientX - cv.getBoundingClientRect().left);
+    else { S.view.t0 += (dy + dx) / S.view.pps * 0.8; update(); }
+  }, { passive: false });
+
+  el("audioFile").addEventListener("change", ev => { if (ev.target.files[0]) loadAudio(ev.target.files[0]); });
+  el("fileStart").addEventListener("change", () => {
+    const old = S.fileStart;
+    S.fileStart = Number(el("fileStart").value) || 0;
+    S.ph += S.fileStart - old;
+    update();
+  });
+  el("csvFile").addEventListener("change", ev => {
+    const f = ev.target.files[0];
+    if (!f) return;
+    f.text().then(t => loadCSVText(t, f.name)).catch(e => say(`not a label: ${e.message}`));
+  });
+  const drop = ev => {
+    ev.preventDefault();
+    for (const f of ev.dataTransfer.files) {
+      if (/\.(csv|txt|tsv)$/i.test(f.name)) f.text().then(t => loadCSVText(t, f.name)).catch(e => say(`not a label: ${e.message}`));
+      else loadAudio(f);
+    }
+  };
+  window.addEventListener("dragover", ev => ev.preventDefault());
+  window.addEventListener("drop", drop);
+
+  el("play").addEventListener("click", () => (playing ? pause() : play()));
+  el("stopBtn").addEventListener("click", () => { stopSrc(); seek(S.loop.on ? S.loop.a : S.tMin); });
+  el("speed").addEventListener("change", ev => {
+    if (playing && src) { const p = posBuf(); if (p != null) { pBuf0 = p; pCtx0 = ctx.currentTime; } src.playbackRate.value = Number(ev.target.value); }
+    S.speed = Number(ev.target.value);
+  });
+  el("loopBtn").addEventListener("click", () => { if (!S.loop.on) setLoop(S.loop.a, S.loop.b, true); else { S.loop.on = false; if (playing) play(); update(); } });
+  el("balance").addEventListener("input", applyMatrix);
+  el("mode").addEventListener("change", applyMatrix);
+  el("lowcut").addEventListener("input", () => { el("ear").value = ""; applyFilters(); });
+  el("highcut").addEventListener("input", () => { el("ear").value = ""; applyFilters(); });
+  el("ear").addEventListener("change", ev => {
+    const v = ev.target.value;
+    if (!v) return;
+    const set = (lo, hi) => { el("lowcut").value = String(lo); el("highcut").value = String(hi); };
+    if (v === "bass") set(FREQS.length, FREQS.indexOf(500) + 1);
+    else if (v === "inner") set(FREQS.indexOf(250), FREQS.indexOf(1600) + 1);
+    else if (v === "top") set(FREQS.indexOf(600), 0);
+    else set(FREQS.length, 0);
+    applyFilters();
+  });
+  el("toneVol").addEventListener("input", ev => { S.toneVol = Number(ev.target.value) / 100; });
+  el("tuning").addEventListener("change", ev => { S.tuning = Number(ev.target.value) || 0; });
+  el("autoLoop").addEventListener("change", ev => { S.autoLoop = ev.target.checked; });
+  el("order").addEventListener("change", ev => { S.order = ev.target.value; });
+  // After a POINTER use of a control the keyboard belongs to the roll again:
+  // a slider or check box that keeps the focus would take the arrow keys, and
+  // Space would do nothing. A field is left by Enter (a click into it must not
+  // take the caret away).
+  for (const id of ["balance", "lowcut", "highcut", "toneVol", "autoLoop"]) {
+    el(id).addEventListener("pointerup", () => el(id).blur());
+  }
+  for (const id of ["speed", "mode", "ear", "order"]) el(id).addEventListener("change", () => el(id).blur());
+  for (const id of ["fileStart", "tuning"]) el(id).addEventListener("keydown", ev => { if (ev.key === "Enter") el(id).blur(); });
+  for (const p of PARTS) {
+    const b = document.createElement("button");
+    b.className = "pt on"; b.textContent = p;
+    b.title = `tones of the ${p} part on/off`;
+    b.prepend(Object.assign(document.createElement("span"), { className: "sw" }));
+    b.firstChild.style.background = PART_COLOUR[p];
+    b.addEventListener("click", () => { S.toneOn[p] = !S.toneOn[p]; b.classList.toggle("on", S.toneOn[p]); });
+    el("partTones").appendChild(b);
+  }
+
+  el("nextBtn").addEventListener("click", () => step(1));
+  el("prevBtn").addEventListener("click", () => step(-1));
+  el("checkBtn").addEventListener("click", markChecked);
+  el("splitBtn").addEventListener("click", () => { splitAtPlayhead(); update(); });
+  el("mergeBtn").addEventListener("click", () => { mergeNext(); update(); });
+  el("delBtn").addEventListener("click", deleteSelected);
+  el("undoBtn").addEventListener("click", undo);
+  el("redoBtn").addEventListener("click", redo);
+  el("zoomIn").addEventListener("click", () => setZoom(S.view.pps * 1.5));
+  el("zoomOut").addEventListener("click", () => setZoom(S.view.pps / 1.5));
+  el("fitBtn").addEventListener("click", () => { fit(); update(); });
+  el("dlTruth").addEventListener("click", () => {
+    if (!S.notes.length) return say("nothing to save");
+    download(`${S.baseName.replace(/_(proxy|session|truth)$/, "")}_truth.csv`, exportTruth());
+    say(`truth file saved — ${S.notes.filter(n => !n.checked).length} of ${S.notes.length} notes are not marked checked`);
+  });
+  el("dlSession").addEventListener("click", () => {
+    if (!S.notes.length) return say("nothing to save");
+    download(`${S.baseName.replace(/_(proxy|session|truth)$/, "")}_session.csv`, exportSession());
+  });
+
+  window.addEventListener("keydown", ev => {
+    const tag = ev.target.tagName;
+    // A field the listener is typing or stepping in, a check box (Space ticks
+    // it) and a list (its arrow keys are the list's) keep their keys. A slider
+    // keeps its arrow keys, but Space is still play.
+    if (tag === "TEXTAREA" || tag === "SELECT" || (tag === "INPUT" && ev.target.type !== "range")) return;
+    const k = ev.key, n = byId(S.sel), step_s = ev.shiftKey ? 0.1 : 0.01;
+    if ((ev.ctrlKey || ev.metaKey) && k.toLowerCase() === "z") { ev.preventDefault(); if (ev.shiftKey) redo(); else undo(); return; }
+    if ((ev.ctrlKey || ev.metaKey) && k.toLowerCase() === "y") { ev.preventDefault(); redo(); return; }
+    if ((tag === "BUTTON" || tag === "INPUT") && k === " ") ev.preventDefault();   // one Space press, one play/pause
+    if (k === "Enter") return;
+    if (tag === "INPUT" && k !== " ") return;               // a slider keeps its arrow keys; Space is still play
+    // touch() after fn(): an untouched note saves its loaded text, so a nudge
+    // that did not mark the note would move it on screen and not in the file.
+    const edit = fn => { if (!n) return say("select a note first"); pushUndo(); fn(n); touch(n); update(); };
+    switch (k) {
+      case " ": ev.preventDefault(); if (playing) pause(); else play(); break;
+      case "Delete": case "Backspace": ev.preventDefault(); deleteSelected(); break;
+      case "s": case "S": splitAtPlayhead(); update(); break;
+      case "j": case "J": mergeNext(); update(); break;
+      case "v": case "V": markChecked(); break;
+      case "n": if (ev.shiftKey) step(-1); else step(1); break;
+      case "N": step(-1); break;
+      case "l": case "L":
+        if (S.loop.on) { S.loop.on = false; if (playing) play(); } else setLoop(S.loop.a, S.loop.b, true);
+        break;
+      case "Escape": S.loop.on = false; S.sel = null; if (playing) play(); break;
+      case "Home": seek(S.loop.on ? S.loop.a : S.tMin); break;
+      case "f": case "F": fit(); break;
+      case "+": case "=": setZoom(S.view.pps * 1.5); break;
+      case "-": case "_": setZoom(S.view.pps / 1.5); break;
+      case "ArrowUp": ev.preventDefault();
+        if (!n) break;
+        if (ev.altKey) { const i = PARTS.indexOf(n.part); if (i < PARTS.length - 1) edit(o => rePitch(o, PARTS[i + 1], o.midi)); }
+        else edit(o => rePitch(o, o.part, clamp(o.midi + (ev.shiftKey ? 12 : 1), 0, 127)));
+        break;
+      case "ArrowDown": ev.preventDefault();
+        if (!n) break;
+        if (ev.altKey) { const i = PARTS.indexOf(n.part); if (i > 0) edit(o => rePitch(o, PARTS[i - 1], o.midi)); }
+        else edit(o => rePitch(o, o.part, clamp(o.midi - (ev.shiftKey ? 12 : 1), 0, 127)));
+        break;
+      case "ArrowLeft": ev.preventDefault();
+        if (n) edit(o => { const d = Math.min(step_s, o.s); o.s = r3(o.s - d); o.e = r3(o.e - d); });
+        else seek(S.ph - (ev.shiftKey ? 1 : 0.05)); break;
+      case "ArrowRight": ev.preventDefault();
+        if (n) edit(o => { o.s = r3(o.s + step_s); o.e = r3(o.e + step_s); });
+        else seek(S.ph + (ev.shiftKey ? 1 : 0.05)); break;
+      case "[": if (n) edit(o => { o.e = r3(Math.max(o.s + MIN_LEN, o.e - step_s)); }); break;
+      case "]": if (n) edit(o => { o.e = r3(o.e + step_s); }); break;
+      case ",": if (n) edit(o => { o.s = r3(Math.max(0, o.s - step_s)); }); break;
+      case ".": if (n) edit(o => { o.s = r3(Math.min(o.e - MIN_LEN, o.s + step_s)); }); break;
+      default:
+    }
+  });
+  window.addEventListener("beforeunload", ev => { if (S.dirty) { ev.preventDefault(); ev.returnValue = ""; } });
+}
+
+/* ................................................................ test access */
+
+window.GT = {
+  loadCSVText, exportTruth, exportSession, seek, setZoom, undo, redo,
+  notes: () => S.notes.map(n => ({ ...n })),
+  state: () => ({ sel: S.sel, ph: S.ph, loop: { ...S.loop }, active: S.active, view: { ...S.view },
+                  tMin: S.tMin, tMax: S.tMax, hasSupport: S.hasSupport, dirty: S.dirty,
+                  undo: undoStack.length, redo: redoStack.length }),
+  layout: () => (L ? { W: L.W, H: L.H, laneH: L.laneH } : null),
+  xOf: t => { layout(); return X(t); },
+  yOf: (part, midi) => { layout(); return yOf(part, midi); },
+  RULER, LABEL_W,
+};
+
+wire();
+layout();
+if (typeof requestAnimationFrame === "function") requestAnimationFrame(tick);
+say("load the recording, then the label CSV — or drop both on the page");
+})();
+</script>
+</body>
+</html>
