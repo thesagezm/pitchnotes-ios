@@ -16,6 +16,67 @@ Entry format (one `##` block per decision):
 
 ---
 
+## D-71 | 2026-12-11 UTC | Leto | OPEN (**R-01's HAND LABEL NEEDS A HUMAN EAR — THE GATE OF D-70 CANNOT BE COMPUTED UNTIL THE HUMAN PROVIDES, OR CORRECTS, A REFERENCE. THE HUMAN DECIDES; LETO DOES NOT WAIT.**)
+
+**Question.** Which reference does the human provide for the R1 gate — the
+corrected machine proxy, a label made from scratch or from an arrangement,
+or a re-ruled acceptance — and when?
+
+**Context.** R-01 set out to hand-label 30–60 s of one real SDA a cappella
+recording, per part. Leto, working solo, has no ear to hand-label with, so
+R-01's machine half was built first and its limits were MEASURED rather than
+assumed (all of it on the Linux dev box, numpy only, no model — none of it a
+device number, none of it an accuracy on real audio):
+- **The excerpt is fixed:** 'Shower Power – Spirit Of God', 90.000–130.000 s
+  (samples 3,969,000–5,733,000 at 44.1 kHz; source BLAKE3
+  `8a15a704…baaa5a8`; the recording sings +16 cents sharp of A440). The audio
+  is copyrighted and stays out of git; only its hashes are committed.
+- **The tooling works on clean audio:** the model-free annotator finds 5/5
+  and 19/20 notes on the synthetic fixtures (frame F1 0.994–0.997), and
+  `scripts/groundtruth/score.py` scores any estimate against a CSV at the
+  gate's own tolerances (±50 cents, ±100 ms; its `coverage` is the gate's
+  voiced-time coverage).
+- **It does not work on the recording:** the left and right channels of the
+  stereo mix, annotated separately, agree on note F1 **0.335** and on pitch
+  and part in **58%** of part-frames; of the proxy's 346 notes, 19% reappear
+  in at most one of four other mix balances. The proxy never rests a part
+  and never splits a repeated pitch.
+- **So the committed proxy is a first pass, not a reference.** A gate number
+  computed against it would measure the proxy, not the app.
+- **A machine cannot close this gap here.** "Correcting" the reference with
+  the app's own pipeline would make the gate circular; the label-free
+  measures available (split-half agreement, coverage against a voiced mask
+  of the mix) say nothing about per-part recall.
+- **Rests cannot be tested on this material:** neither recording on the dev
+  box has a quiet passage (no 10-second block is more than 6 dB below the
+  median).
+
+**Options.**
+1. **Correct the proxy by ear** (the committed CSV, ordered by `support`:
+  the 65 notes of support ≤ 1 first, then the 116 of support 2, then rests).
+  Gives a per-part reference for 40 s, so the gate as written is computable.
+  Cost: the human's listening time.
+2. **Label from scratch, or from an arrangement** if one exists. Same result;
+  slower unless a score is at hand — a hymn score carries at most the lead
+  and the bass, an a cappella arrangement re-harmonises the inner parts.
+3. **Re-rule the acceptance** to label-free measures. NOT recommended as the
+  gate: it cannot say how many of the song's notes were found. It can serve
+  as a progress indicator beside the gate.
+
+**Recommendation.** Option 1. Leto builds a local correction page (row
+R-40: load the recording and the proxy, audition the label against the song,
+edit, export the CSV) so the human's half is listening and deciding, not
+spreadsheet work — then continues with R-02, which needs no hand label.
+
+**What proceeds meanwhile.** R-02 (stage instrumentation) measures where the
+app's own pipeline loses notes, against a voiced mask of the mix, labelled as
+such. R-01 stays `BLOCKED(human-ear)` — that blocks one row, not the
+milestone (AGENTS §2, §11).
+
+**Affects:** `QUEUE.md` (R-01 `BLOCKED(human-ear)`, new row R-40),
+`Tests/Spikes/GroundTruth/` (the proxy, the README), `scripts/groundtruth/`,
+`Docs/BENCHMARKS.md` §5.5, the gate of D-70.
+
 ## D-70 | 2026-12-11 UTC | Leto | RULED (**R1 IS OPEN — THE SONG-SIDE ACCURACY RESCUE MILESTONE. THE HUMAN'S ORDER IS THE REQUIREMENT: THE SONG IS THE PRIMARY REFERENCE, THE SCORE IS A SECONDARY AID, RECALL COMES FIRST, AND THE APP MUST SHOW A TRUTHFUL PICTURE OF THE SINGERS EVEN WHERE THE NOTES ARE NOT PERFECT.**)
 
 **Context.** The human reported the one failure that matters: *"up to M4 the
