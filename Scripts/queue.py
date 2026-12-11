@@ -11,6 +11,8 @@ Usage
 -----
   Scripts/queue.py status
   Scripts/queue.py pause --ids L-620,J-621 --reason "R1"
+  Scripts/queue.py set-status --ids R-01 --status DOING
+  Scripts/queue.py set-note --id R-01 --note "the handoff"
   Scripts/queue.py insert-before --header "## Milestone: M5 ..." --file block.md
   Scripts/queue.py insert-rows --section "## Leto" --file rows.md [--at-top]
   Scripts/queue.py prepend-log --file log.md
@@ -116,6 +118,25 @@ class Board:
                 raise SystemExit(f"queue: no such row: {rid!r}")
         return changed
 
+    def set_note(self, row_id: str, note: str) -> str:
+        """Replace the `note:` field of a row (the handoff).
+
+        The note is the ONLY prose a row carries, so the handoff is written
+        here rather than by hand: the board is edited through this tool, and
+        the LOG rebuild rule exists for the same reason — a hand-spliced
+        board is how a line gets lost.
+        """
+        for i, line in enumerate(self.lines):
+            m = ROW_RE.match(line)
+            if not m or m.group(1) != row_id:
+                continue
+            head, sep, tail = line.partition("| note:")
+            if not sep:
+                raise SystemExit(f"queue: row {row_id!r} has no `note:` field")
+            self.lines[i] = f"{head}| note:{note}"
+            return f"{row_id}: note set"
+        raise SystemExit(f"queue: no such row: {row_id!r}")
+
     def insert_before(self, header: str, block: str) -> None:
         idx = self.section_indices()
         if header not in idx:
@@ -191,6 +212,17 @@ def main(argv: list[str]) -> int:
     p.add_argument("--reason", default="R1")
     p.add_argument("--dry-run", action="store_true")
 
+    p = sub.add_parser("set-status")
+    p.add_argument("--ids", required=True, help="comma-separated row ids")
+    p.add_argument("--status", required=True,
+                   help="the status token, e.g. DOING, REVIEW, DONE, "
+                        "BLOCKED(reason), PAUSED(reason)")
+    p.add_argument("--dry-run", action="store_true")
+
+    p = sub.add_parser("set-note")
+    p.add_argument("--id", required=True, help="one row id")
+    p.add_argument("--note", required=True, help="the replacement handoff text")
+
     p = sub.add_parser("insert-before")
     p.add_argument("--header", required=True)
     p.add_argument("--file", required=True)
@@ -224,6 +256,21 @@ def main(argv: list[str]) -> int:
             return 0
         board.save()
         print("\n".join(changed))
+        return 0
+
+    if args.cmd == "set-status":
+        ids = [i.strip() for i in args.ids.split(",") if i.strip()]
+        changed = board.set_status(ids, args.status)
+        if args.dry_run:
+            print("\n".join(changed))
+            return 0
+        board.save()
+        print("\n".join(changed))
+        return 0
+
+    if args.cmd == "set-note":
+        print(board.set_note(args.id, args.note))
+        board.save()
         return 0
 
     if args.cmd == "insert-before":
