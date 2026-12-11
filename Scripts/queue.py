@@ -13,6 +13,7 @@ Usage
   Scripts/queue.py pause --ids L-620,J-621 --reason "R1"
   Scripts/queue.py set-status --ids R-01 --status DOING
   Scripts/queue.py set-note --id R-01 --note "the handoff"
+  Scripts/queue.py set-build --id R-01 --build "48878153183@abc0f42 BUILD_PENDING"
   Scripts/queue.py insert-before --header "## Milestone: M5 ..." --file block.md
   Scripts/queue.py insert-rows --section "## Leto" --file rows.md [--at-top]
   Scripts/queue.py prepend-log --file log.md
@@ -118,6 +119,33 @@ class Board:
                 raise SystemExit(f"queue: no such row: {rid!r}")
         return changed
 
+    def _set_field(self, row_id: str, field: str, text: str, last: bool) -> str:
+        """Replace one `field:` of a row: the handoff, or the build.
+
+        `last` says the field is the row's final one (`note:`), so everything
+        after it goes. A field in the middle (`build:`) keeps the fields that
+        follow it.
+        """
+        if " | " in text:
+            raise SystemExit(f"queue: {field} text must not contain ' | '")
+        for i, line in enumerate(self.lines):
+            m = ROW_RE.match(line)
+            if not m or m.group(1) != row_id:
+                continue
+            head, sep, tail = line.partition(f"| {field}:")
+            if not sep:
+                raise SystemExit(f"queue: row {row_id!r} has no `{field}:` field")
+            rest = ""
+            if not last:
+                at = tail.find(" | ")
+                if at < 0:
+                    raise SystemExit(f"queue: row {row_id!r}: {field} is not "
+                                     f"followed by another field")
+                rest = tail[at:]
+            self.lines[i] = f"{head}| {field}:{text}{rest}"
+            return f"{row_id}: {field} set"
+        raise SystemExit(f"queue: no such row: {row_id!r}")
+
     def set_note(self, row_id: str, note: str) -> str:
         """Replace the `note:` field of a row (the handoff).
 
@@ -126,16 +154,11 @@ class Board:
         the LOG rebuild rule exists for the same reason — a hand-spliced
         board is how a line gets lost.
         """
-        for i, line in enumerate(self.lines):
-            m = ROW_RE.match(line)
-            if not m or m.group(1) != row_id:
-                continue
-            head, sep, tail = line.partition("| note:")
-            if not sep:
-                raise SystemExit(f"queue: row {row_id!r} has no `note:` field")
-            self.lines[i] = f"{head}| note:{note}"
-            return f"{row_id}: note set"
-        raise SystemExit(f"queue: no such row: {row_id!r}")
+        return self._set_field(row_id, "note", note, last=True)
+
+    def set_build(self, row_id: str, build: str) -> str:
+        """Replace the `build:` field of a row (the CI run it rides in)."""
+        return self._set_field(row_id, "build", build, last=False)
 
     def insert_before(self, header: str, block: str) -> None:
         idx = self.section_indices()
@@ -223,6 +246,11 @@ def main(argv: list[str]) -> int:
     p.add_argument("--id", required=True, help="one row id")
     p.add_argument("--note", required=True, help="the replacement handoff text")
 
+    p = sub.add_parser("set-build")
+    p.add_argument("--id", required=True, help="one row id")
+    p.add_argument("--build", required=True,
+                   help="the CI run the row rides in, e.g. 48878153183@abc0f42")
+
     p = sub.add_parser("insert-before")
     p.add_argument("--header", required=True)
     p.add_argument("--file", required=True)
@@ -270,6 +298,11 @@ def main(argv: list[str]) -> int:
 
     if args.cmd == "set-note":
         print(board.set_note(args.id, args.note))
+        board.save()
+        return 0
+
+    if args.cmd == "set-build":
+        print(board.set_build(args.id, args.build))
         board.save()
         return 0
 
