@@ -20,14 +20,18 @@ channels, so that the file states its own uncertainty.
 WHAT SUPPORT DOES NOT SAY. A note that is wrong in every balance — a
 systematic error of the tracker — has support 4. On the one real recording
 measured so far the left and right channels agree on pitch and part in only
-59% of the part-frames where both are voiced, so read support as "where to
+58% of the part-frames where both are voiced, so read support as "where to
 start listening", never as "already checked".
 
     python3 scripts/groundtruth/support.py song_stereo.wav 90 130 \
         --out proxy.json --csv proxy.csv --note "what this file is"
 
 Views are processed one at a time: the 16384-point spectrum of a 40 s
-excerpt is 113 MB, and this runs on a 7.6 GB dev box.
+excerpt is 113 MB, and this runs on a 7.6 GB dev box. Five views of 40 s
+take 38 s and 338 MB peak RSS there.
+
+In the output, `frames[part]` is the pitch of every frame as a fractional
+MIDI number; 0.0 means UNVOICED (no part's range reaches MIDI 0).
 """
 import argparse
 import csv
@@ -65,8 +69,9 @@ def add_support(mid, others, names, tol_s=0.1):
     return hist
 
 
-def channel_agreement(left, right, names, tol_s=0.1):
-    """Note-level and frame-level agreement between the two channels."""
+def channel_agreement(left, right, mid, names, tol_s=0.1):
+    """Note-level and frame-level agreement between the two channels, and how
+    much of the excerpt the OUTPUT (the mid view) leaves voiced."""
     notes = {}
     tot = [0, 0, 0]
     for p in names:
@@ -90,8 +95,8 @@ def channel_agreement(left, right, names, tol_s=0.1):
         frames[p] = _shares(row)
     frames["ALL"] = _shares(acc)
     return {"note_level": notes, "frame_level": frames,
-            "voiced_part_frames": {p: float((np.asarray(mid_path) >= 0).mean())
-                                   for p, mid_path in left["path"].items()}}
+            "voiced_part_frames": {p: float((np.asarray(path) >= 0).mean())
+                                   for p, path in mid["path"].items()}}
 
 
 def _agree(ref, est, tol_s):
@@ -165,7 +170,7 @@ def main(argv=None):
         "notes_by_pan": {str(w): sum(len(v) for v in o["parts"].values())
                          for w, o in views.items()},
         "support_histogram": {str(k): v for k, v in enumerate(hist)},
-        "left_vs_right": channel_agreement(left, right, names)}
+        "left_vs_right": channel_agreement(left, right, mid, names)}
     # the integer frame path was needed for the agreement above and for
     # nothing downstream (score.py reads `frames`); it is also half the file
     for v in views.values():
