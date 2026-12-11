@@ -16,6 +16,286 @@ Entry format (one `##` block per decision):
 
 ---
 
+## D-70 | 2026-12-11 UTC | Leto | RULED (**R1 IS OPEN — THE SONG-SIDE ACCURACY RESCUE MILESTONE. THE HUMAN'S ORDER IS THE REQUIREMENT: THE SONG IS THE PRIMARY REFERENCE, THE SCORE IS A SECONDARY AID, RECALL COMES FIRST, AND THE APP MUST SHOW A TRUTHFUL PICTURE OF THE SINGERS EVEN WHERE THE NOTES ARE NOT PERFECT.**)
+
+**Context.** The human reported the one failure that matters: *"up to M4 the
+app/engines/architecture work, EXCEPT the most important feature — song-side
+note recognition fails badly on real SDA a cappella recordings. The mic-side
+input tracking works well. Notes from the SONG are missed almost completely."*
+M5 is HALTED and no further milestone work proceeds until this is fixed. The
+human has also **already ruled out the obvious suspect**: htdemucs instrumental
+stripping is OPTIONAL, the bypass is DONE, and bypassing it did **not** fix it
+— so the failure is **DOWNSTREAM of separation**: the transcriber, its
+thresholds, or the assignment/filter stages. **This milestone does not
+re-litigate separation.** The human's priorities, in order, are: (1) notes
+recognised as completely as possible from the song — **recall first**;
+(2) separating the voices comes **second**; (3) the **song** is the primary
+reference and the hymn score is a **secondary aid only**; (4) this is **personal
+use**, licences are deprioritised for now; (5) a **truthful visual
+representation** (spectrogram / salience / frequency view) that lets the user
+see and follow the singers is explicitly wanted, even if note extraction stays
+imperfect.
+
+**Ruling.**
+1. **R1 — "Song-side accuracy rescue" — is OPEN**, owned entirely by Leto,
+   running SOLO. It is inserted ahead of M4's resumption and ahead of M5.
+   **M5 stays HALTED** until the human agrees song-side recognition is
+   acceptable. **M4's code milestone was CLOSED on 2026-11-29 (L-403) and `m4`
+   IS TAGGED** — "pause M4" therefore means **pause M4's OPEN continuation
+   rows** (the M5-prep/device-trip rows L-620…L-634), **not** reopen M4.
+   Every paused row is **marked, never deleted** (AGENTS §2).
+2. **THE ARCHITECTURE IS TO BE VALIDATED WITH NUMBERS, NOT ADOPTED ON
+   TASTE.** Three candidates are on the bench, ranked, and the ranking is a
+   HYPOTHESIS until the real-song bake-off (R-22) says otherwise:
+   **(PRIMARY HYPOTHESIS)** original mix → **per-part separation** (jaCappella
+   MRDLA/XUMX, SepACap) → **monophonic pitch per stem** (SwiftF0 +
+   Praat-style autocorrelation cross-check) → notes. The rationale is
+   structural: *the mic-side monophonic tracking already works well, so give it
+   monophonic input.*
+   **(FALLBACK A)** a **recall-first polyphonic ensemble** on the original mix —
+   dettato (transcriber + evidence repairer, relaxed thresholds) ∪ Silvet ∪
+   Melodia ∪ Basic Pitch → merge/dedupe → confidence-weighted NoteTrack; keep
+   the hypotheses and let confidence + manual correction absorb the false
+   positives.
+   **(FALLBACK B)** **CQT / harmonic-salience** spectrogram + user
+   lasso-to-select-a-line → a monophonic tracker follows that line.
+   **(SECONDARY AID)** score alignment (MusicXML + DTW) **only when a score
+   exists** — never the main path, and a missing score degrades to detection,
+   never to failure.
+   **(IMMEDIATE HATCH)** external analysis import (MIDI / MusicXML / CSV from
+   Melodyne / RipX / AnthemScore / Sonic Annotator) — local, offline at
+   runtime — so the app is usable **today** while the on-device engines mature.
+   **The winning architecture is written into PLAN.md + CONTRACTS.md (additive)
+   at R-22, and it may be a chain that is NOT in the list above if the
+   measurements say so.**
+3. **THE ENGINE VERDICT TO ADOPT, WITH ITS LIMITS RECORDED.** **dettato is the
+   PRIMARY transcription engine; Basic Pitch is a fast fallback only.** The
+   evidence: dettato's published Dagstuhl ChoirSet row (onset 55.9 / frame 82.0
+   / offset 44.4, against MuScriptor's 14.4 / 80.7 / 11.5), **2 voices per
+   key** (unison handling), **tuning estimation + retune** (≥10 cents off
+   A440 — old SDA recordings drift), an **evidence repairer** that adds missed
+   notes and repairs boundaries, and performance-timing MIDI. Basic Pitch has
+   **no comparable choral evidence**, is **failing in our own bench** (P-306),
+   and is **TIER C (D-46)**. **P-307 (the dettato port) is PROMOTED TO GATING
+   FOR R1.** **dettato's limits are recorded here, not buried:** **at most 2
+   notes on the same key; no metre and no downbeat; CPU cost — the author's
+   own figure is a 15 s clip → 87 s on a laptop CPU, model load included.**
+4. **R1's acceptance is MEASURED ON REAL AUDIO and is HONEST:** note recall
+   **≥ 0.80** at **±50 cents / ±100 ms** onset tolerance and **voiced-time
+   coverage ≥ 0.90** on the hand-labelled excerpt, **reported per part**. If a
+   target is unreachable, **the real number is reported and an amended target
+   is ruled** — a number is never faked. **Every number is environment-labelled
+   (runner / dev-box / device); no device result is fabricated (D-51 §5).**
+5. **A VISUAL SALIENCE VIEW MUST SHIP** so the app is usable regardless of
+   detection quality (R-17 + R-18), and the honesty UI (R-19) keeps
+   detected / uncertain / not-assessable VISIBLE with manual correction
+   first-class. **§11's rail stands: perfect 5-way isolation is never
+   promised.**
+6. **R-01 (GROUND TRUTH) AND R-02 (STAGE INSTRUMENTATION) ARE THE FIRST TWO
+   TASKS, in that order, because they are the only two that can tell us
+   whether the notes were never found or were found and then thrown away by
+   the assignment / range-filter stages.** Every other R1 task is downstream
+   of that answer.
+7. **THE PRE-FLIGHT DELTA IS LOGGED (the repo is trusted over the brief):**
+   **(a)** the board is at **2026-12-09** (`main` @ `4a47bb0`), eleven days
+   past the brief's mental model; `origin/paul` is **fully merged** into
+   `main` (0 commits ahead), so `main` is the single R1 baseline; **(b)** **M4
+   is CLOSED and tagged (`m4`)**, not merely open — see (1); **(c)** **M5 is
+   OPEN but UNBUILT** (L-501 DONE; L-502/503/504, J-501…J-505, P-501…P-503 all
+   TODO); **(d)** **P-307 is TODO in Paul's lane** with D-45's Tier B note
+   already on it, and **X-302** (the per-singer model-evaluation memo, which
+   names SepACap and jaCappella) is TODO in Leto's lane — **R-13/R-14 carry
+   X-302's evaluation work**; **(e)** **THE REAL SDA RECORDING IS NOT ON THE
+   DEV BOX.** An exhaustive sweep of the home tree found no SDA / barbershop /
+   a cappella recording — the audio books present are medical lectures and
+   audiobooks, and the one SDA-adjacent item installed is `vocalinux` (an SDA
+   choir-practice app with no bundled cappella corpus). **R-01 therefore needs
+   the HUMAN's file**, which is a legitimate `BLOCKED(human)` on the *asset*,
+   never a silent substitution: **R-01 must NOT be met with a synthetic
+   fixture and called "real audio".** **(f)** the first `git fetch` failed with
+   a transient DNS error and the retry succeeded — **the refs below are
+   verified, not assumed.**
+8. **A NEW BOARD STATUS `PAUSED(reason)` IS INTRODUCED** by this ruling (the
+   human's word, "mark PAUSED, do not delete"), in the same
+   `STATUS(reason)` shape as the existing `BLOCKED(reason)`. It is a **STOP
+   state, not a completion state** — a paused row is resumed by the human's
+   word, not by an agent's judgement. The device-trip rows (J-206, J-207,
+   J-208, J-210, L-205) are **NOT** paused: the human's outstanding device ask
+   under D-56 is not withdrawn by R1 — but it must be **re-walked after R1**,
+   because R1 changes the engine under it.
+
+**Affects:** `QUEUE.md` (the R1 milestone + the 23 R-01…R-23 rows + the M4/M5
+pause), `PLAN.md` (the R1 milestone), `DECISIONS.md` (D-67, D-68, D-69, this
+entry), `CONTRACTS.md` (additive, at R-22), `Docs/RESEARCH.md`,
+`Docs/ENGINE.md`, `Docs/BENCHMARKS.md`, `project.yml` (the
+`PERSONAL_RESEARCH_STACK` condition, D-68).
+
+## D-69 | 2026-12-11 UTC | Leto | RULED (**COREML / ANE AND DESKTOP PREPROCESSING ARE ALLOWED FOR R1 ACCURACY WORK. THE CPU-FIRST RULE IS RELAXED **FOR R1 ONLY**, AND A CPU FALLBACK PATH IS KEPT — NEVER DELETED.**)
+
+**Context.** AGENTS §0 hard-constraint 2 makes CPU-first inference via ONNX
+Runtime non-negotiable, with CoreML EP as "a later acceleration phase, same
+ONNX models, no retrain". R1's whole purpose is to recover **accuracy** on
+real a cappella, and the human has ruled that accuracy and usefulness come
+first and that licences are deprioritised for now. The dettato transcriber is
+a **GRU** network (dettato's `dettato` transcriber + evidence repairer), and
+the brief's own engineering note is that CoreML GRUs can be slow, in which
+case the graph is split at the GRUs and the GRUs run on Accelerate/BNNS (the
+Muskey recipe). A GRU-heavy model on a CPU-only path is a real risk to R1's
+wall-clock budget, and R1's own budget is already measured to be brutal (the
+author's 15 s clip → 87 s on a laptop CPU).
+
+**Ruling.**
+1. **FOR R1, CoreML / ANE inference IS ALLOWED as an ACCELERATION AND
+   ACCURACY PATH, and desktop preprocessing IS ALLOWED** (i.e. the offline
+   Python/ONNX toolchains in `scripts/models/**` and `Tests/Spikes/**` may
+   preprocess, convert, quantise, retune and bake artefacts for the device —
+   this is already the established build-pipeline pattern and is not a
+   relaxation of anything).
+2. **THE CPU FALLBACK PATH IS KEPT AND MUST CONTINUE TO EXIST.** Every
+   R1 engine keeps a **working ONNX Runtime CPU path**; the CoreML path is an
+   **additional** path, never a replacement. A model that ships **only** as
+   CoreML would violate AGENTS §0's constraint 2 and §11's "no CoreML-only
+   models (CPU path must exist)" — **that rail is suspended for the
+   *choice* of backend, NOT for the requirement that a CPU path exists.**
+3. **NO RETRAINING OF THE EXISTING SHIPPED MODELS.** CoreML/ANE may run the
+   SAME ONNX graphs (converted), with the same weights. Any weight set that is
+   trained in R1 (e.g. a synthetic-SATB replacement, X-301's path) stays
+   governed by D-30's three-tier policy and D-46's `nmp.onnx` Tier C ruling.
+4. **THIS RELAXATION IS BOUNDED TO R1 AND EXPIRES WITH IT.** When R1 closes,
+   the CPU-first rule returns in force, and R-22's bake-off must record which
+   path was used for every number. **The device numbers stay honest:** no
+   device measurement is fabricated (D-51 §5), and the CPU-vs-CoreML
+   comparison is labelled by environment.
+5. **THE NO-SECOND-RUNTIME RAIL STILL STANDS.** CoreML is not a "second
+   inference runtime" in the sense AGENTS §0 means (a second *framework* like
+   TensorFlow Lite / MNN / ncnn): it is the platform's own accelerator over
+   the same ONNX graphs. **PyTorch, TensorFlow, TFLite and any other
+   third-party runtime remain BANNED on device.** ONNX Runtime remains the
+   only third-party runtime.
+
+**Affects:** `project.yml` (CoreML EP / `.mlmodelc` resources, if and only if
+R-07 lands one), `Engine/**`, `scripts/models/**`, `Tests/Spikes/**`,
+R-07, R-15, R-22, AGENTS §0 constraint 2 (relaxed for R1 only).
+
+## D-68 | 2026-12-11 UTC | Leto | RULED (**A SCOPED LICENCE EXCEPTION — GPL / AGPL / NC COMPONENTS ARE PERMITTED IN THE **PERSONAL** BUILD ONLY, BEHIND THE `PERSONAL_RESEARCH_STACK` COMPILE FLAG. THE COMMERCIAL-EXCLUSION PATH (L-602) STAYS INTACT AND SWITCHABLE. NO PROVENANCE RECORD IS DELETED.**)
+
+**Context.** AGENTS §9 bans copyleft code from shipped targets, bans NC
+training data for weights WE train, and classifies weights in three tiers
+(D-30). The human's order for R1 is explicit: **"This is PERSONAL USE.
+Licences are deprioritised for now — the human will handle commercial
+distribution later. Accuracy and usefulness come first."** The R1 work
+contemplates exactly the components that §9 bans: the **Vamp** plugin
+ecosystem (**vamp-plugin-sdk / vamp-hostsdk**, and plugins such as **Silvet**,
+**pYIN**, **Melodia**, **NNLS Chroma**, **Chordino** — several GPL), and the
+**Praat**-style autocorrelation (Praat itself is GPL — R-12 is therefore an
+explicit **clean-room implementation from the published method**, never a copy
+of Praat's source). Separately, `nmp.onnx` (basic-pitch) is already **TIER C
+(D-46)** and `nmp.onnx` is already in the **personal/sideload** build via
+L-629; the dettato weights are **TIER B (D-45)** with the human sign-off
+outstanding.
+
+**Ruling.**
+1. **A NEW COMPILATION CONDITION `PERSONAL_RESEARCH_STACK` IS INTRODUCED**,
+   declared on the **app target** in `project.yml` exactly as
+   `SEPARATION_IMPORT_ENGINE` is (D-36 §7's precedent — it is a
+   `SWIFT_ACTIVE_COMPILATION_CONDITIONS` entry, and the guarded code is
+   `#if … && PERSONAL_RESEARCH_STACK`). **Every GPL / AGPL / NC-licensed
+   component R1 adds is behind that condition.** The **commercial build sets
+   it OFF** and the code disappears — the switch is the deliverable, so the
+   exclusion is a **flip, not a rip-out**.
+2. **THE SCOPE IS THE PERSONAL BUILD ONLY.** The exception covers the
+   **personal / sideload / research** build. It does **not** change any
+   existing ruling: **D-30's three tiers stand**, **D-45's dettato Tier B
+   risk + outstanding human sign-off stand**, **D-46's `nmp.onnx` TIER C
+   standing stands and NO human sign-off can promote it** (MAESTRO +
+   MedleyDB-pitch are CC BY-NC-SA 4.0 and were training data), and
+   **L-602's App Store memo + X-401's replacement path remain OPEN and
+   gating for L-602**.
+3. **NO PROVENANCE RECORD IS DELETED OR REWRITTEN.** Every GPL/AGPL/NC
+   component's licence, upstream URL, attribution and NOTICE requirement is
+   RECORDED in `DECISIONS.md` + `Docs/RESEARCH.md` + the in-app licences
+   screen **exactly as it is** — the licence is not laundered by being behind
+   a compile flag. **A commercial build that accidentally carries the flag is a
+   release-blocking defect**, and `build-ipa` gains a guard that ASSERTS the
+   commercial configuration's exclusion (the same style as D-65's
+   `UIBackgroundModes` / `BGTaskSchedulerPermittedIdentifiers` guards).
+4. **STUDY-ONLY IS NOT "PERSONAL-USE-ONLY" FOR EVERYTHING.** The exception
+   covers **CODE LICENCES** (GPL/AGPL linking in the personal build) and the
+   human's explicit acceptance of **NC-licensed material in the personal
+   build**. It does **not** license *new training* on NC data: **D-30's ban
+   on training commercial weights on NC data stands unchanged**, and a model
+   R1 *trains* still has to be classified before it ships (D-30's tiers).
+5. **R-12's PRAAT IS CLEAN-ROOM, EXPLICITLY, AND ALWAYS.** Praat's GPL source
+   is **never copied, linked, or transcribed**. R-12 implements Boersma's
+   published autocorrelation method from the paper, and uses the Praat
+   **desktop binary** only as an external ORACLE for parity — running a
+   licensed program on the human's desktop to compare numbers is not linking
+   its code.
+6. **THE LICENCE VERIFICATION IS STILL REQUIRED BEFORE PORTING.** R-08's Vamp
+   host and R-09/R-10/R-11's plugins each carry a
+   `{url, licence, capability, portability, verdict}` record, and **an
+   UNKNOWN licence is not shipped** (§9's verify-before-use rule) — behind the
+   flag or not. The flag governs *distribution*, not *provenance*.
+
+**Affects:** `project.yml` (the `PERSONAL_RESEARCH_STACK` condition + the
+commercial-exclusion guard in `build-ipa`), `Engine/**`, `vendor/**`,
+`Docs/RESEARCH.md`, the in-app licences screen (`Tests/Logic/.../
+LicensesCatalog.swift`), R-08, R-09, R-10, R-11, R-12, L-602, X-401.
+
+## D-67 | 2026-12-11 UTC | Leto | RULED (**R1's BOUNDED SOLO LANE DEVIATION — LETO MAY WRITE `Engine/**`, `App/**`, `Features/**` AND `Tests/**` DURING R1, ON THE `leto` BRANCH, WITH `leto:`-PREFIXED COMMITS THAT NAME THE LANE. THE DEVIATION ENDS WITH R1.**)
+
+**Context.** AGENTS §1 is a hard rule: *"NO SUBAGENTS. NO DELEGATION TO
+SUB-CHATS"* — and §1/§12 give three named lanes with path ownership (Paul:
+`Engine/**`, `Models/**`, `scripts/models/**`, `Tests/Spikes/**`; Jess: `App/**`,
+`Features/**`, `Resources/Content/**`, `Tests/Logic/**`; Leto: integration, CI,
+contracts, arbitration). Paul and Jess are **PAUSED by the human** for the
+duration of R1, and R1's decisive work is *in* their lanes: the transcription
+and salience engine (`Engine/**`) and the salience view + honesty UI
+(`App/**`, `Features/**`). The brief's authorisation: *"Record a bounded solo
+lane-deviation (like D-48): for R1 you MAY write `Engine/**`, `App/**`,
+`Features/**`, `Tests/**` yourself. Prefix commits `leto:` and name the lane."*
+D-48 is the precedent (Leto finished M3 himself, bounded to M3, ended at the
+`m3` tag); D-62/D-63 are later precedents for Leto working in the other lanes'
+files on `main` for a bounded list of human items.
+
+**Ruling.**
+1. **FOR R1 ONLY, LETO MAY WRITE `Engine/**`, `App/**`, `Features/**`,
+   `Tests/**`, `Models/**`, `scripts/models/**` and `vendor/**`** — i.e. the
+   engine and app lanes — on the **`leto` branch**. **The commit message
+   MUST be prefixed `leto:` and MUST name the lane it touches** (e.g.
+   `leto: engine (Paul's lane): …`, `leto: app (Jess's lane): …`) so the
+   shared brain records the deviation on every single commit, not just in
+   this entry.
+2. **THE DEVIATION IS BOUNDED TO R1 AND ENDS WITH IT** (R-23's gate). At the
+   R1 close the normal ownership is restored, exactly as D-48 restored it at
+   `m3`. **No permanent Leto-ownership of another lane is created.**
+3. **THE SHARED-FILE RULE IS RELAXED FOR THE R1 FILES ONLY.** `PLAN.md`,
+   `CONTRACTS.md`, `DECISIONS.md`, `project.yml`, `.github/**`, `README.md`,
+   `CHANGELOG.md` and `AGENTS.md` remain **Leto's** (AGENTS §12) — Leto writes
+   them here under his normal ownership, and Paul/Jess are paused anyway.
+   `QUEUE.md` remains **Leto's section + the LOG** only; Paul and Jess's
+   *sections* are edited **only** for the `PAUSED(R1)` status marks this
+   milestone requires, which the human authorised explicitly.
+4. **THE AGENTS §1 NO-SUBAGENT RULE IS NOT RELAXED AND IS AFFIRMED HERE.**
+   Leto does this work **directly, in this chat, with his own tools**. **No
+   subagent, background explorer, helper session or delegated chat is
+   spawned for any part of R1** — not for a "just a read", not for research,
+   not for the benchmark sweep. (The brief said it too; AGENTS §1 requires it;
+   this entry records that the ruling was made in the lane owner's own voice
+   and on the lane owner's own reading of the evidence.)
+5. **THE BOARD PROTOCOL IS UNCHANGED** — one DOING task at a time, tiny
+   queue-only commits pushed immediately, LOG newest-at-top, and the
+   `Scripts/queue.py` tool (written for this milestone) is the ONLY way the
+   board is edited: *"never hand-splice; rebuild the LOG programmatically and
+   CARRY lines[:s]; assert row counts and section headers before committing."*
+6. **NO SILENT SCOPE CHANGES.** R1's plan changes go through this file. The
+   R1 task list is **fixed by the human**; a task that turns out to be
+   impossible or irrelevant is reported and re-ruled, not quietly dropped.
+
+**Affects:** the R1 rows R-01…R-23, `Engine/**`, `App/**`, `Features/**`,
+`Tests/**`, `Models/**`, `scripts/models/**`, `vendor/**`, `Scripts/queue.py`,
+and the restoration of normal ownership at R-23.
+
 ## D-66 | 2026-12-09 UTC | Leto | RULED (**L-620 — THE STEM CHOICE, CLOSED: A PER-VOICE STEM IS A PITCH-TRACKED ISOLATION, NOT A GUIDE STEM. It is a best-effort separation with audible bleed, the app says exactly that, and NOTHING in this ruling is device-verified.**)
 
 **Context.** D-63 §4 left the stem question OPEN: a manifest part REQUIRES a stem
