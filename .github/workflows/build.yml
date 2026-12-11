@@ -343,6 +343,25 @@ jobs:
       - name: Run spike harness (real vendored MPM/YIN runner vs committed fixtures)
         run: '"$HOME/spike-venv/bin/python" Tests/Spikes/run_spike.py --spike ribbon'
 
+  # R-01 (R1): the ground-truth annotator's fixture regression. numpy only,
+  # no model, ~10 s. Two rows MUST FAIL — the 10.77 Hz-bin plateau at 44.1
+  # kHz, and candidate starvation without peak spacing. If either starts
+  # passing, the 44.1 kHz fixture has stopped showing the defect it was
+  # added for (scripts/groundtruth/regress.py).
+  groundtruth-regress:
+    name: "Ground-truth annotator regression (R-01: fixtures pass; plateau + starvation must fail)"
+    runs-on: macos-latest
+    timeout-minutes: 10
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+      - name: Set up harness deps (numpy in venv)
+        run: |
+          python3 -m venv "$HOME/spike-venv"
+          "$HOME/spike-venv/bin/pip" install --quiet numpy
+      - name: Run fixture regression
+        run: '"$HOME/spike-venv/bin/python" scripts/groundtruth/regress.py'
+
   # L-202 (M2): separation-spike is REAL-gated — continue-on-error REMOVED.
   # Mode is harness-driven per branch state: branches carrying Paul's
   # demucs_real.py runner (paul now, main after the M2 gate merge) run the REAL
