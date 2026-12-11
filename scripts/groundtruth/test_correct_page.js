@@ -37,6 +37,7 @@ const os = require("os");
 const path = require("path");
 const vm = require("vm");
 const { execFileSync } = require("child_process");
+const { scanSource } = require("./source_scan.js");
 
 const here = __dirname;
 const root = path.resolve(here, "..", "..");
@@ -132,10 +133,10 @@ if (!GT) { console.log("FAIL: the page did not expose its test access"); process
 /* ------------------------------------------------------------- helpers */
 
 let failures = 0, passes = 0;
-function check(cond, what) {
+function check(cond, what, detail) {
   if (cond) { passes++; return; }
   failures++;
-  console.log(`FAIL  ${what}`);
+  console.log(`FAIL  ${what}${detail === undefined ? "" : ` — got ${JSON.stringify(detail)}`}`);
 }
 function throws(fn, re, what) {
   try { fn(); } catch (e) { check(re.test(e.message), `${what} — got "${e.message}"`); return; }
@@ -156,7 +157,7 @@ const reload = () => { GT.loadCSVText(original, "spirit_of_god_90-130_proxy.csv"
 const centre = n => [GT.xOf((n.s + n.e) / 2), GT.yOf(n.part, n.midi) + 2];
 const select = n => { const [x, y] = centre(n); ptr("pointerdown", x, y); ptr("pointerup", x, y); };
 const snapshot = () => JSON.stringify(GT.notes());
-const semis = () => GT.layout().laneH / 30;          // every lane shows 30 semitones
+const semis = (part = "BASS") => GT.layout().laneHs[part] / 30;   // the part's lane, 30 rows of semitones (BASS's range)
 
 /* ---------------------------------------------------------------- tests */
 
@@ -310,6 +311,17 @@ for (let i = 0; i < 40 && GT.state().redo; i++) GT.redo();
 check(snapshot() === finalSnapshot && GT.state().redo === 0, "...and redo brings every one of them back");
 key("z", { ctrl: true }); key("z", { ctrl: true, shift: true });
 check(snapshot() === finalSnapshot, "Ctrl+Z and Ctrl+Shift+Z are undo and redo");
+{ // Not through snapshot(): JSON writes NaN as null, so it cannot tell the two apart.
+  reload();
+  const o = GT.notes().find(x => x.part === "T2" && !Number.isNaN(x.supN));
+  select(o); key("ArrowUp");
+  GT.undo(); GT.redo();
+  const back = GT.notes().find(x => x.id === o.id), file = GT.exportTruth();
+  check(back.midi === o.midi + 1 && Number.isNaN(back.supN) && back.supN0 === o.supN0,
+    "a note given another pitch still has no machine support after undo and redo (NaN — JSON has none, and null would do)", `support ${back.supN}`);
+  const line = file.split(/\r?\n/).find(l => l.startsWith(`T2,${back.s.toFixed(3)},${back.e.toFixed(3)},`));
+  check(!/null/.test(file) && !!line && line.endsWith(`${back.midi},`), "...and the file keeps an empty support cell for it, not the word null", line);
+}
 
 // 5. the review queue
 reload();
@@ -328,6 +340,58 @@ const checkedSession = GT.exportSession();
 GT.loadCSVText(checkedSession, "spirit_of_god_90-130_session.csv");
 check(GT.notes().filter(o => o.checked).length === marked, "the session file keeps what was marked");
 check(GT.exportTruth() === original, "marking notes changes no row of the truth file");
+
+// 5b. focusing one part: a taller lane, and next / back stay inside it
+{
+  const TOP_FIRST = ["T1", "T2", "BARITENOR", "BARITONE", "BASS"];
+  const tiles = L => TOP_FIRST.every((p, i) => near(L.tops[p], i ? L.tops[TOP_FIRST[i - 1]] + L.laneHs[TOP_FIRST[i - 1]] : GT.RULER))
+    && near(L.tops.BASS + L.laneHs.BASS, L.H);
+  const rowsInside = L => TOP_FIRST.every(p => GT.notes().filter(o => o.part === p)
+    .every(o => { const y = GT.yOf(p, o.midi); return y >= L.tops[p] && y < L.tops[p] + L.laneHs[p]; }));
+  const focus = part => { const s = elements.get("focus"); s.value = part; s.fire("change", { target: s }); frame(); };   // a frame recomputes the layout, as it does in a browser
+  const said = () => elements.get("sel").textContent;
+  const name = m => ["C", "C#", "D", "D#", "E", "F", "F#", "G", "G#", "A", "A#", "B"][m % 12] + (Math.floor(m / 12) - 1);
+  reload();
+  let L = GT.layout();
+  check(said() === "", "with nothing selected, the footer says nothing about a note");
+  check(tiles(L) && TOP_FIRST.every(p => near(L.laneHs[p], L.laneHs.BASS)), "with no part focused the five lanes are equal and tile the roll");
+  focus("BARITONE");
+  L = GT.layout();
+  check(GT.state().focus === "BARITONE" && near(L.laneHs.BARITONE, 3 * L.laneHs.T1, 1e-6), "focusing a part makes its lane three times the others'");
+  check(tiles(L), "...the lanes still tile the roll, top to bottom");
+  check(rowsInside(L), "...and every note still sits inside its own lane");
+  const tall = GT.notes().find(o => o.part === "BARITONE" && o.e - o.s > 0.3), thin = GT.notes().find(o => o.part === "T1" && o.e - o.s > 0.3);
+  select(tall);
+  check(GT.state().sel === tall.id && GT.state().active === "BARITONE", "a click finds a note in the tall lane");
+  select(thin);
+  check(GT.state().sel === thin.id, "...and one in a lane that is now a seventh of the roll");
+  check(said().startsWith(`T1 ${name(thin.midi)} · ${thin.s.toFixed(3)}–${thin.e.toFixed(3)} s · ${(thin.e - thin.s).toFixed(2)} s · machine support ${thin.supN}`),
+    "the footer says what is selected: part, pitch, where it starts and ends, how long, and the machine's support", said());
+  key("n");
+  const bar = GT.notes().filter(o => o.part === "BARITONE");
+  let presses = 0, strayed = null;
+  while (GT.notes().some(o => o.part === "BARITONE" && !o.checked) && presses < 100) {
+    key("v"); presses++;
+    const o = GT.notes().find(x => x.id === GT.state().sel);
+    if (!o || o.part !== "BARITONE") { strayed = o; break; }
+  }
+  const marked = GT.notes().filter(o => o.checked);
+  check(presses === bar.length && !strayed && marked.length === bar.length && marked.every(o => o.part === "BARITONE"),
+    `with a part focused, V works through that part's notes and only those (${presses} marked, ${strayed ? "then it went to " + strayed.part : "never leaving it"})`);
+  // the last V had no next note to step to, so nothing else refreshes the status line
+  check(/ · checked$/.test(said()), "when V marks a note and there is no next one to go to, the footer still says it is checked", said());
+  check(new RegExp(`checked ${bar.length} `).test(elements.get("counts").textContent), "...and so does the count of checked notes", elements.get("counts").textContent);
+  key("Escape");
+  check(GT.state().sel === null && said() === "", "Escape clears the selection, and the footer with it", said());
+  elements.get("msg").textContent = "";
+  key("v");
+  check(/every note in BARITONE is checked/.test(elements.get("msg").textContent), "...and when that part has no unchecked note left, V says so");
+  focus("");
+  L = GT.layout();
+  check(GT.state().focus === "" && tiles(L) && near(L.laneHs.BARITONE, L.laneHs.T1), "choosing all parts puts the lanes back as they were");
+  key("n");
+  check(GT.notes().find(o => o.id === GT.state().sel)?.part !== "BARITONE", "...and next goes wherever the next unchecked note is, in any part");
+}
 
 // 6. the ruler, the blank lane, zoom
 reload();
@@ -352,6 +416,17 @@ const after = GT.state().view;
 check(after.pps === 150 && near(after.t0 + (1400 - GT.LABEL_W) / 2 / 150, midT, 0.01), "zooming keeps the middle of the window where it was");
 GT.setZoom(10000);
 check(GT.state().view.pps === 400, "...and stops at 400 px/s");
+{ // F with the song paused. draw() asks the roll for its 2D context once per draw, so that counts the draws.
+  frame();                                     // the zoom above left a draw pending: it is not the F key's
+  let draws = 0;
+  const getContext = roll().getContext;
+  roll().getContext = function (...a) { draws++; return getContext.apply(this, a); };
+  key("f"); frame();
+  roll().getContext = getContext;
+  const v = GT.state().view;
+  check(v.pps === pps && near(v.t0, GT.state().tMin) && draws === 1,
+    "the F key brings back the whole label and draws it at once (nothing else would, with the song paused)", `${v.pps.toFixed(1)} px/s, ${draws} draws`);
+}
 
 // 7. what is refused, and what else is accepted
 throws(() => GT.loadCSVText("part,start_s,end_s,midi\nTENOR,1,2,60\n", "bad.csv"), /line 2: unknown part/,
@@ -405,8 +480,9 @@ select(n);
 for (const id of ["balance", "lowcut", "highcut", "toneVol", "autoLoop"]) elements.get(id).fire("pointerup", {});
 check(["balance", "lowcut", "highcut", "toneVol", "autoLoop"].every(id => elements.get(id).blurred === 1),
   "releasing the pointer on a slider or check box gives the focus back to the page");
-for (const id of ["speed", "mode", "ear", "order"]) elements.get(id).fire("change", { target: elements.get(id) });
-check(["speed", "mode", "ear", "order"].every(id => elements.get(id).blurred === 1), "...choosing from a list does too");
+const blursBefore = {};                                                      // the focus list was used in section 5b: count what one more choice adds
+for (const id of ["speed", "mode", "ear", "order", "focus"]) { blursBefore[id] = elements.get(id).blurred || 0; elements.get(id).fire("change", { target: elements.get(id) }); }
+check(["speed", "mode", "ear", "order", "focus"].every(id => (elements.get(id).blurred || 0) === blursBefore[id] + 1), "...choosing from a list does too");
 const msg = () => { const t = elements.get("msg").textContent; elements.get("msg").textContent = ""; return t; };
 const slider = { tagName: "INPUT", type: "range" };
 msg(); key(" ", { target: slider });
@@ -417,15 +493,13 @@ check(near(q.s, n.s, 1e-9) && q.midi === n.midi, "...and while a slider has the 
 key(" ", { target: { tagName: "INPUT", type: "number" } }); key("Delete", { target: { tagName: "INPUT", type: "checkbox" } });
 check(msg() === "" && GT.notes().length === 346, "in a number field, and on a check box, the keys are the control's");
 
-// 10. the page makes no network request and loads nothing external
-//     (its comments are dropped first, so a mention in a comment is not a hit)
-const bare = html.replace(/<!--[\s\S]*?-->/g, "");
-check(!/<(link|img|iframe|audio|video|object|embed|source)\b/i.test(bare), "nothing is linked, embedded or pulled in: no link, image, frame or media tag");
-check(!/<script\b[^>]*\bsrc\s*=/i.test(bare) && (bare.match(/<script\b/gi) || []).length === 1,
-  "one script, and it is the page's own — nothing is loaded from another file");
-check(!/\b(fetch|XMLHttpRequest|WebSocket|EventSource|sendBeacon|importScripts)\b|@import|\bimport\s*\(/.test(bare),
-  "nothing in the page can ask for a resource");
-check(!/https?:\/\//i.test(bare), "the page contains no URL");
+// 10. the page makes no network request and loads nothing external. Its whole
+//     source is read as text — comments included — by the same reading
+//     smoke_firefox.js makes next to a run in a real browser (source_scan.js).
+const hits = scanSource(html);
+check(hits.length === 0, "the page's source holds no way to reach the network: no URL, no request or socket API, no worker, no external script, style or image",
+  hits.map(h => `line ${h.line}: ${h.text} (${h.what})`).join(" | "));
+check((html.match(/<script\b/gi) || []).length === 1, "one script, and it is the page's own — nothing is loaded from another file");
 
 /* ------------------------------------------------------------------ done */
 

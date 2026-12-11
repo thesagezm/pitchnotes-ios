@@ -110,6 +110,8 @@
   <button id="checkBtn" title="V">✓ mark checked</button>
   <label title="loop from just before the note to just after it, and start there"><input type="checkbox" id="autoLoop" checked> loop around it</label>
   <label>order <select id="order"><option value="support">least support first</option><option value="time">by time</option></select></label>
+  <label title="one part gets a lane three times as tall, and next / back stay inside it">focus <select id="focus"><option value="">all parts</option>
+    <option>BASS</option><option>BARITONE</option><option>BARITENOR</option><option>T2</option><option>T1</option></select></label>
   <span class="sep"></span>
   <button id="splitBtn" title="S: cut the selected note (or the note under the playhead in the lane you last clicked)">split at playhead</button>
   <button id="mergeBtn" title="J: join with the next note of the same pitch">join with next</button>
@@ -126,6 +128,7 @@
 <div id="wrap"><canvas id="roll"></canvas></div>
 
 <div id="foot">
+  <span id="sel"></span>
   <span id="counts"></span>
   <span><kbd>Space</kbd> play · click seek · drag on the ruler loop · <kbd>dbl-click</kbd> add note (or drag on empty space) ·
     drag note move · drag its edges resize · right-click delete · <kbd>V</kbd> check · <kbd>N</kbd> next (<kbd>⇧N</kbd> back) · <kbd>S</kbd> split ·
@@ -169,6 +172,7 @@ const S = {
   fileStart: 0,              // where the loaded audio file starts, in recording time
   tMin: 0, tMax: 0,
   speed: 1, toneVol: 0.22, tuning: 16, autoLoop: true, order: "support",
+  focus: "",                 // a part whose lane is made tall, and that N and V stay inside
   toneOn: Object.fromEntries(PARTS.map(p => [p, true])),
   dirty: false,
 };
@@ -261,17 +265,21 @@ function pushUndo() {
   if (undoStack.length > 400) undoStack.shift();
   redoStack.length = 0;
 }
+// Snapshots go through JSON, and JSON has no NaN: a note without the
+// machine's support would come back with null there, be drawn and sorted as
+// support 0, and save "null" where an empty cell belongs.
+const revive = (k, v) => (v === null && (k === "supN" || k === "supN0") ? NaN : v);
 function undo() {
   if (!undoStack.length) return;
   redoStack.push(JSON.stringify(S.notes));
-  S.notes = JSON.parse(undoStack.pop());
+  S.notes = JSON.parse(undoStack.pop(), revive);
   if (!byId(S.sel)) S.sel = null;
   S.dirty = true; update();
 }
 function redo() {
   if (!redoStack.length) return;
   undoStack.push(JSON.stringify(S.notes));
-  S.notes = JSON.parse(redoStack.pop());
+  S.notes = JSON.parse(redoStack.pop(), revive);
   if (!byId(S.sel)) S.sel = null;
   S.dirty = true; update();
 }
@@ -331,26 +339,28 @@ function deleteSelected() {
 
 /* ------------------------------------------------------- the review queue */
 
+// The order N and V walk the notes in: all of them, or with a part focused
+// only that part's.
 function reviewOrder() {
   const key = n => (S.order === "time" ? [n.s] : [Number.isNaN(n.supN) ? 9 : n.supN, n.s]);
-  return S.notes.map((_, i) => i).sort((a, b) => {
-    const x = key(S.notes[a]), y = key(S.notes[b]);
-    return x[0] - y[0] || x[1] - y[1] || a - b;
+  return (S.focus ? S.notes.filter(n => n.part === S.focus) : S.notes).slice().sort((a, b) => {
+    const x = key(a), y = key(b);
+    return x[0] - y[0] || x[1] - y[1] || a.id - b.id;
   });
 }
 function step(dir) {
-  if (!S.notes.length) return;
-  const full = reviewOrder(), unchecked = full.filter(i => !S.notes[i].checked);
-  if (!unchecked.length) return say("every note is checked");
-  const pos = full.findIndex(i => S.notes[i].id === S.sel);
+  const full = reviewOrder(), unchecked = full.filter(n => !n.checked);
+  if (!full.length) return say(S.focus ? `there are no ${S.focus} notes to go to` : "there are no notes to go to");
+  if (!unchecked.length) return say(S.focus ? `every note in ${S.focus} is checked` : "every note is checked");
+  const pos = full.indexOf(byId(S.sel));
   let pick;
   if (pos < 0) pick = dir > 0 ? unchecked[0] : unchecked[unchecked.length - 1];
-  else if (dir > 0) pick = unchecked.find(i => full.indexOf(i) > pos) ?? unchecked[0];
+  else if (dir > 0) pick = unchecked.find(n => full.indexOf(n) > pos) ?? unchecked[0];
   else {
-    const before = unchecked.filter(i => full.indexOf(i) < pos);
+    const before = unchecked.filter(n => full.indexOf(n) < pos);
     pick = before.length ? before[before.length - 1] : unchecked[unchecked.length - 1];
   }
-  goTo(S.notes[pick]);
+  goTo(pick);
 }
 function goTo(n) {
   S.sel = n.id; S.active = n.part;
@@ -364,7 +374,8 @@ function goTo(n) {
 function markChecked() {
   const n = byId(S.sel);
   if (!n) { step(1); return; }
-  if (!n.checked) { pushUndo(); n.checked = true; S.dirty = true; }
+  // update() here: when there is no next note to go to, nothing else would refresh the counter and the readout
+  if (!n.checked) { pushUndo(); n.checked = true; S.dirty = true; update(); }
   step(1);
 }
 
@@ -374,19 +385,23 @@ let L = null;                       // the last computed layout (pixels)
 function layout() {
   const cv = el("roll");
   const W = cv.clientWidth, H = cv.clientHeight;
-  const laneH = (H - RULER) / LANES.length;
+  // The lanes tile the roll. The focused part's is three times the others'.
+  const share = p => (p === S.focus ? 3 : 1), total = LANES.reduce((a, p) => a + share(p), 0);
+  const laneHs = {}, tops = {};
+  let top = RULER;
+  for (const p of LANES) { tops[p] = top; laneHs[p] = (H - RULER) * share(p) / total; top += laneHs[p]; }
   const ranges = {};
   for (const p of PARTS) {
     let [lo, hi] = PART_RANGE[p];
     for (const n of S.notes) if (n.part === p) { lo = Math.min(lo, n.midi - 2); hi = Math.max(hi, n.midi + 2); }
     ranges[p] = [lo, hi];
   }
-  L = { W, H, laneH, ranges };
+  L = { W, H, laneHs, tops, ranges };
   return L;
 }
 const X = t => LABEL_W + (t - S.view.t0) * S.view.pps;
-const laneTop = p => RULER + LANES.indexOf(p) * L.laneH;
-const semiH = p => L.laneH / (L.ranges[p][1] - L.ranges[p][0] + 1);
+const laneTop = p => L.tops[p];
+const semiH = p => L.laneHs[p] / (L.ranges[p][1] - L.ranges[p][0] + 1);
 const yOf = (p, midi) => laneTop(p) + (L.ranges[p][1] - midi) * semiH(p);
 const midiAt = (p, y) => clamp(L.ranges[p][1] - Math.floor((y - laneTop(p)) / semiH(p)), L.ranges[p][0], L.ranges[p][1]);
 
@@ -396,7 +411,7 @@ function locate(ev) {
   const x = clamp(ev.clientX - r.left, 0, L.W);
   const held = drag && drag.kind !== "ruler";          // a drag in the lanes never leaves them
   const y = clamp(ev.clientY - r.top, held ? RULER : 0, L.H);
-  const lane = y >= RULER ? LANES[clamp(Math.floor((y - RULER) / L.laneH), 0, LANES.length - 1)] : null;
+  const lane = y >= RULER ? LANES.find(p => y < L.tops[p] + L.laneHs[p]) || LANES[LANES.length - 1] : null;
   return { x, y, t: S.view.t0 + (x - LABEL_W) / S.view.pps, lane };
 }
 function noteAt(p) {
@@ -412,6 +427,7 @@ function fit() {
   layout();
   S.view.pps = clamp((L.W - LABEL_W - 12) / Math.max(1, S.tMax - S.tMin), 2, 400);
   S.view.t0 = S.tMin;
+  update();                         // like setZoom: the F key calls this with the song paused
 }
 function setZoom(pps, anchorX) {
   layout();
@@ -435,7 +451,7 @@ function roundRect(g, x, y, w, h, r) {
 
 function draw() {
   const cv = el("roll"), dpr = window.devicePixelRatio || 1;
-  const { W, H, laneH, ranges } = layout();
+  const { W, H, ranges } = layout();
   if (cv.width !== Math.round(W * dpr) || cv.height !== Math.round(H * dpr)) {
     cv.width = Math.round(W * dpr); cv.height = Math.round(H * dpr);
   }
@@ -463,7 +479,7 @@ function draw() {
 
   // lanes: the lowest part at the bottom, the highest pitch at the top of each lane
   for (const p of LANES) {
-    const y = laneTop(p), [lo, hi] = ranges[p], sh = semiH(p);
+    const y = laneTop(p), laneH = L.laneHs[p], [lo, hi] = ranges[p], sh = semiH(p);
     g.fillStyle = PART_COLOUR[p] + "14"; g.fillRect(LABEL_W, y, W - LABEL_W, laneH);
     g.strokeStyle = "#39424f"; g.beginPath(); g.moveTo(0, y); g.lineTo(W, y); g.stroke();
     g.beginPath(); g.moveTo(LABEL_W - 0.5, y); g.lineTo(LABEL_W - 0.5, y + laneH); g.stroke();
@@ -503,10 +519,10 @@ function draw() {
     g.fillRect(X(a), yOf(drag.lane, drag.midi), Math.max(2, (b - a) * S.view.pps), Math.max(2, semiH(drag.lane) - 1));
   }
 
-  const px = X(S.ph);
+  const px = Math.round(X(S.ph) * dpr) / dpr;                 // on whole pixels: a 1-px line anywhere else is a blur over two
   if (px >= LABEL_W - 1 && px <= W) {
-    g.fillStyle = "#7cc4ff"; g.fillRect(px - 0.5, 0, 1.5, H);
-    g.beginPath(); g.moveTo(px - 5, 0); g.lineTo(px + 6, 0); g.lineTo(px + 0.5, 9); g.closePath(); g.fill();
+    g.fillStyle = "#7cc4ff"; g.fillRect(px, 0, 1 / dpr, H);
+    g.beginPath(); g.moveTo(px - 5, 0); g.lineTo(px + 6, 0); g.lineTo(px + 0.5 / dpr, 9); g.closePath(); g.fill();
   }
 }
 
@@ -520,6 +536,12 @@ let mat = null, hp = null, lp = null, master = null, toneBus = null;
 function ensureCtx() {
   if (ctx) return;
   ctx = new (window.AudioContext || window.webkitAudioContext)();
+  buildChain();
+}
+// Everything a context needs before anything can sound through it. Kept apart
+// from ensureCtx so that the same code can be built on an offline context and
+// measured (scripts/groundtruth/smoke_firefox.js).
+function buildChain() {
   master = ctx.createGain();
   hp = ctx.createBiquadFilter(); hp.type = "highpass"; hp.Q.value = 0.7071;
   lp = ctx.createBiquadFilter(); lp.type = "lowpass"; lp.Q.value = 0.7071;
@@ -542,7 +564,8 @@ function buildMatrix(channels) {
     mg.connect(hp);
     mat = { nodes: [sp, mg, ...g.flat()], in: [sp], g };
   } else {
-    const gn = ctx.createGain(); gn.connect(hp);
+    // One channel, both ears — said here, not left to whatever the output does with a mono signal
+    const gn = ctx.createGain(); gn.channelCount = 2; gn.channelCountMode = "explicit"; gn.connect(hp);
     mat = { nodes: [gn], in: [gn], g: null };
   }
   applyMatrix();
@@ -695,6 +718,12 @@ function status() {
       + (S.dirty ? " · MODIFIED — download the session or the truth file" : "")
     : "no label loaded";
   el("loopBtn").textContent = S.loop.on ? `loop ${S.loop.a.toFixed(2)}–${S.loop.b.toFixed(2)} s` : "loop off";
+  // what is selected, in words: the picture's rows are only a few pixels tall
+  const n = byId(S.sel);
+  el("sel").textContent = n
+    ? `${n.part} ${midiName(n.midi)} · ${n.s.toFixed(3)}–${n.e.toFixed(3)} s · ${(n.e - n.s).toFixed(2)} s · `
+      + (n.added ? "added by you" : Number.isNaN(n.supN) ? "pitch not the machine's" : `machine support ${n.supN}`) + (n.checked ? " · checked" : "")
+    : "";
   el("loopBtn").classList.toggle("on", S.loop.on);
   el("undoBtn").disabled = !undoStack.length;
   el("redoBtn").disabled = !redoStack.length;
@@ -860,7 +889,8 @@ function wire() {
   for (const id of ["balance", "lowcut", "highcut", "toneVol", "autoLoop"]) {
     el(id).addEventListener("pointerup", () => el(id).blur());
   }
-  for (const id of ["speed", "mode", "ear", "order"]) el(id).addEventListener("change", () => el(id).blur());
+  for (const id of ["speed", "mode", "ear", "order", "focus"]) el(id).addEventListener("change", () => el(id).blur());
+  el("focus").addEventListener("change", () => { S.focus = el("focus").value; update(); });
   for (const id of ["fileStart", "tuning"]) el(id).addEventListener("keydown", ev => { if (ev.key === "Enter") el(id).blur(); });
   for (const p of PARTS) {
     const b = document.createElement("button");
@@ -917,9 +947,9 @@ function wire() {
       case "n": if (ev.shiftKey) step(-1); else step(1); break;
       case "N": step(-1); break;
       case "l": case "L":
-        if (S.loop.on) { S.loop.on = false; if (playing) play(); } else setLoop(S.loop.a, S.loop.b, true);
+        if (S.loop.on) { S.loop.on = false; update(); if (playing) play(); } else setLoop(S.loop.a, S.loop.b, true);
         break;
-      case "Escape": S.loop.on = false; S.sel = null; if (playing) play(); break;
+      case "Escape": S.loop.on = false; S.sel = null; update(); if (playing) play(); break;
       case "Home": seek(S.loop.on ? S.loop.a : S.tMin); break;
       case "f": case "F": fit(); break;
       case "+": case "=": setZoom(S.view.pps * 1.5); break;
@@ -956,9 +986,9 @@ window.GT = {
   loadCSVText, exportTruth, exportSession, seek, setZoom, undo, redo,
   notes: () => S.notes.map(n => ({ ...n })),
   state: () => ({ sel: S.sel, ph: S.ph, loop: { ...S.loop }, active: S.active, view: { ...S.view },
-                  tMin: S.tMin, tMax: S.tMax, hasSupport: S.hasSupport, dirty: S.dirty,
+                  tMin: S.tMin, tMax: S.tMax, hasSupport: S.hasSupport, dirty: S.dirty, focus: S.focus,
                   undo: undoStack.length, redo: redoStack.length }),
-  layout: () => (L ? { W: L.W, H: L.H, laneH: L.laneH } : null),
+  layout: () => (L ? { W: L.W, H: L.H, laneHs: { ...L.laneHs }, tops: { ...L.tops } } : null),
   xOf: t => { layout(); return X(t); },
   yOf: (part, midi) => { layout(); return yOf(part, midi); },
   RULER, LABEL_W,
