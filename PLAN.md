@@ -41,6 +41,7 @@
 | M2 | Import & Separation | FLAC → vocals/instrumental stems → mixer | `separation-spike` green; RSS/thermal logged |
 | M3 | Per-Voice Note Tracks | 5-part piano roll + UltraStar export + score hook | `basicpitch-spike` green; honest F1 report |
 | M4 | Learner & Grading | Sing a part → graded session + history | scoring `logic-tests` green |
+| **R1** | **Song-side accuracy rescue** | **The song's notes are actually recognised — and the singers are visible** | **recall ≥ 0.80 @ ±50c/±100ms + coverage ≥ 0.90 on the REAL excerpt (D-70)** |
 | M5 | Theory & Ear Training | Exercises generated from the uploaded song | offline notation + content license audit |
 | M6 | Acceleration & Port Preflight | CoreML option, quantized models, RC IPA, portable core | Linux/NDK compile green; audits clean; v1.0.0 |
 
@@ -53,7 +54,12 @@ P-201 (demucs.cpp) ─> P-202 (chunking) ─> P-204 (bundle) ─> J-203 (mixer) 
 P-301 (basicpitch) ─┬─> P-302 (salience) ─> P-303 (assignment) ─> J-301 (piano roll) (M3)
 P-304 (score align) ┘
 J-401 (scoring) ─> J-402 (session) ─> J-404 (history) (M4)   [P-402 key/tempo alignment]
-J-501 (theory) ─> J-502 (notation) ─> J-504 (ear training) (M5)   [P-501 synth]
+R-01 (ground truth) ─> R-02 (stage loss) ─┬─> R-04/R-05/R-06 (thresholds + dettato) ─> R-07 (port)
+                                            ├─> R-13/R-14 (per-part separation) ─> R-15 (primary chain)
+                                            └─> R-08…R-12 (Vamp + monophonic trackers) ─> R-16 (ensemble)
+   R-17/R-18/R-19 (salience + honesty UI) ─────────────┘
+   R-20 (external import hatch) ─────────────────────────────────> R-22 (bake-off) ─> R-23 (gate, tag r1)
+J-501 (theory) ─> J-502 (notation) ─> J-504 (ear training) (M5, PAUSED for R1)   [P-501 synth]
 P-601 (CoreML) ─> P-603 (device bench) ─> L-602 (RC) ─> v1.0.0 (M6)
 ```
 
@@ -310,7 +316,7 @@ as background prep, never blocks gate. Leto rules D10/D12 early.
 
 ---
 
-## M4 — Learner Mode & Grading — **CLOSED 2026-11-29** (the M4 gate run is green; `m4` is tagged)
+## M4 — Learner Mode & Grading — **CLOSED 2026-11-29** (the M4 gate run is green; `m4` is tagged) — **its open continuation rows are PAUSED for R1 (2026-12-11, D-70); it RESUMES after R1 with the new architecture**
 
 **Open condition:** ~~M3 merged~~ **MET** (M3 closed, the gate run green, `m3` tagged).
 **CI jobs:** scoring `logic-tests` suite expanded; session
@@ -372,7 +378,95 @@ while Jess writes scoring tests.
 
 ---
 
-## M5 — Theory & Ear Training — **OPEN 2026-11-29** (at the `m4` tag, by L-403)
+## R1 — Song-side Accuracy Rescue — **OPEN 2026-12-11** (SOLO: Leto; M4/M5 PAUSED)
+
+**Why this milestone exists (the human's report, 2026-12-11):** *"up to M4 the
+app/engines/architecture work, EXCEPT the most important feature — song-side
+note recognition fails badly on real SDA a cappella recordings. The mic-side
+input tracking works well. Notes from the SONG are missed almost completely."*
+**M5 is HALTED**; M4's continuation rows are PAUSED; no further milestone work
+proceeds until this is fixed. **The failure is DOWNSTREAM of separation** — the
+instrumental-stripping bypass is DONE and did not fix it — so **R1 does not
+re-litigate separation.**
+
+**Open condition:** none — R1 opens immediately (D-70). **CI jobs:** the
+existing spikes stay green; **R1 adds its own real-audio bake-off job at
+R-22**. **Contract:** **v1.4 (additive)** at R-22 — the winner's inputs and
+outputs are pinned, never a breaking change to v1.3.
+
+**The human's priorities, in order (D-70):** (1) **recall FIRST** — notes
+recognised as completely as possible from the song; (2) separating the voices
+is **SECOND**; (3) the **SONG is the primary reference**, the hymn score is a
+**SECONDARY AID** only; (4) **personal use** — licences deprioritised (D-68's
+`PERSONAL_RESEARCH_STACK`); (5) a **TRUTHFUL VISUAL REPRESENTATION** is wanted
+**even if the note extraction stays imperfect**.
+
+**The architecture is a hypothesis until R-22 measures it (D-70 §2):**
+- **PRIMARY hypothesis:** mix → **per-part separation** (jaCappella MRDLA/XUMX,
+  SepACap) → **monophonic pitch per stem** (SwiftF0 + Praat-style
+  autocorrelation cross-check) → notes. *The mic-side monophonic tracker
+  already works well — give it monophonic input.*
+- **FALLBACK A:** **recall-first polyphonic ensemble** on the mix (dettato +
+  evidence repairer ∪ Silvet ∪ Melodia ∪ Basic Pitch → merge/dedupe →
+  confidence-weighted NoteTrack; keep the hypotheses, let confidence + manual
+  correction absorb false positives).
+- **FALLBACK B:** **CQT / harmonic-salience** spectrogram + lasso-to-select-a-line
+  → a monophonic tracker follows that line.
+- **SECONDARY AID:** score alignment (MusicXML + DTW) **only when a score
+  exists**; a missing score degrades to **detection**, never to failure.
+- **IMMEDIATE HATCH:** external analysis import (MIDI / MusicXML / CSV from
+  Melodyne / RipX / AnthemScore / Sonic Annotator) — local, offline at runtime.
+- **The winner is ruled at R-22** and may be **none** of the three above.
+
+**The engine verdict to adopt (D-70 §3):** **dettato is PRIMARY; Basic Pitch is
+a fast fallback only.** Evidence: dettato's published Dagstuhl ChoirSet row
+(onset 55.9 / frame 82.0 / offset 44.4 vs MuScriptor's 14.4 / 80.7 / 11.5),
+2 voices per key (unison), tuning estimation + retune (≥10 cents off A440), the
+evidence repairer (adds missed notes, repairs boundaries), performance-timing
+MIDI. Basic Pitch has **no comparable choral evidence**, is **failing in our
+own bench** (P-306) and is **TIER C (D-46)**. **P-307 is promoted to gating
+for R1.** **dettato's limits, recorded plainly: max 2 notes on the same key; no
+metre and no downbeat; CPU cost — the author's figure is 15 s of clip → 87 s on
+a laptop CPU, model load included.**
+
+**R1's acceptance (D-70 §4 — MEASURED ON REAL AUDIO):** on the hand-labelled
+excerpt, **note recall ≥ 0.80 at ±50 cents / ±100 ms onset tolerance** and
+**voiced-time coverage ≥ 0.90**, **reported per part**. **If a target is
+unreachable, the real number is reported and an amended target is ruled — a
+number is never faked.** **A visual salience view ships** so the app is usable
+regardless of detection quality. **Every number is environment-labelled
+(runner / dev-box / device); no device result is fabricated (D-51 §5).**
+
+**The two rows that come first (D-70 §6):** **R-01 (GROUND TRUTH)** and **R-02
+(STAGE INSTRUMENTATION)** — they are the only two that can say whether the
+notes were **never found** or were **found and then thrown away** by the
+assignment / range-filter stages. Everything else is downstream of that answer.
+
+**Scope and rules for this milestone:**
+- **D-67** — Leto writes `Engine/**`, `App/**`, `Features/**`, `Tests/**`,
+  `Models/**`, `scripts/models/**`, `vendor/**` during R1 on `leto`, with
+  `leto:`-prefixed commits **that name the lane**. **The deviation ends with
+  R1.** **NO SUBAGENTS** (AGENTS §1).
+- **D-68** — GPL/AGPL/NC components permitted **in the personal build only**,
+  behind **`PERSONAL_RESEARCH_STACK`**; **D-30's tiers, D-45, D-46 and L-602's
+  commercial-exclusion path stay intact and switchable; no provenance record is
+  deleted.**
+- **D-69** — **CoreML/ANE + desktop preprocessing allowed**; the CPU-first rule
+  is relaxed **for R1 only** and **a working ONNX CPU fallback path is kept**.
+- The board is edited **only** through `Scripts/queue.py`; the LOG is rebuilt
+  programmatically with every existing line carried through.
+
+**Merge Gate R1:** R-01…R-23 `DONE`; **the bake-off table (R-22) exists and is
+measured on the REAL excerpt**; the R1 acceptance numbers are met **or an
+amended target is ruled with the real number**; the salience view ships;
+**PLAN.md + CONTRACTS.md (additive) carry the winning architecture**;
+`Docs/RESEARCH.md` / `Docs/ENGINE.md` / `Docs/BENCHMARKS.md` carry the
+measured report; `r1` is tagged; **M4 resumes with the new architecture and M5
+stays halted until the human agrees.**
+
+---
+
+## M5 — Theory & Ear Training — **PAUSED for R1 (2026-12-11, D-70); opened 2026-11-29 at the `m4` tag by L-403**
 
 **Open condition:** M4 merged. **CI jobs:** theory `logic-tests`; notation offline check;
 synth logic test (soundfont via HF, not git); `build-ipa`.
