@@ -708,6 +708,75 @@ the 16 transition frames, and the v1.2 corroboration branch adopts it.
 - **The single-time-scale limitation stands:** a tempo-DRIFTING score fails the
   agreement gate and is not adopted (ENGINE.md §1.7).
 
+### 5.5 R-01 — the song-side reference: the resolution defect, and the model-free floor (R1)
+
+R-01 set out to produce a hand-labelled reference for a real recording. What
+exists is a **machine first pass plus a measured statement of how far it is
+from a reference**. Nothing in this section is an accuracy on real audio:
+no human reference exists for the recording.
+
+**ENVIRONMENT FOR EVERY NUMBER HERE:** Linux dev box (7.6 GB RAM), Python
+3.12.3, numpy 2.5.4, **no model**. Not device numbers. Tooling:
+`scripts/groundtruth/` (`annotate.py`, `score.py`, `support.py`,
+`regress.py`; CI job `groundtruth-regress`). Material:
+`Tests/Spikes/GroundTruth/README.md`.
+
+**(a) THE RESOLUTION DEFECT** — new fixture `satb5_prog_44100.wav`, the
+committed progression rendered at the rate the app decodes songs at.
+
+| n_fft | bin | distinct fundamental readings over MIDI 44..52 | notes, no peak spacing | notes, spacing 3 | frame F1@50c, spacing 3 |
+|---|---|---|---|---|---|
+| 4096 | 10.77 Hz | **4 of 9** (MIDI 46..49 read one identical value) | **8/20** | 19/20 | 0.997 |
+| 16384 | 2.69 Hz | 8 of 9 | 19/20 | 19/20 | 0.995 |
+
+Either fix alone carries this clean fixture; `regress.py` pins the plateau
+and the no-spacing failure as MUST-FAIL rows. The earlier fixtures were
+22.05 kHz and could show neither.
+
+**(b) THE MODEL-FREE FLOOR on the synthetic fixtures, default settings:**
+static chord 5/5 (frame F1 1.000); progression 19/20 at 22.05 kHz (0.994)
+and at 44.1 kHz (0.995). The one miss is always the same re-articulated
+pitch. A data point for the R-22 bake-off, **not** a comparison with §5.3:
+that family is part-agnostic, this one is per part, and the engine has not
+been run on the 44.1 kHz fixture.
+
+**(c) SPLIT-HALF RELIABILITY ON THE REAL RECORDING** — 'Shower Power –
+Spirit Of God' 90–130 s. The two channels of the stereo mix correlate 0.44
+and were annotated separately.
+
+| Left vs right channel | ALL | BASS | BARITONE | BARITENOR | T2 | T1 |
+|---|---|---|---|---|---|---|
+| notes matching (same MIDI, onset ≤ 100 ms) | 127 of 402 / 357 | 30 | 17 | 12 | 24 | 44 |
+| note F1 | **0.335** | 0.541 | 0.234 | 0.174 | 0.310 | 0.419 |
+| part-frames both voiced: same pitch and part | **58%** | 76% | 52% | 42% | 60% | 59% |
+| … same pitch under another part's label | 12% | 4% | 11% | 31% | 10% | 6% |
+| … a different pitch | 30% | 21% | 37% | 28% | 30% | 34% |
+
+Smoothing does not move it (`jump_w` 0.35 … 1.5: 0.334 … 0.335), so the
+defaults were not tuned. The proxy's 346 notes carry `support` (in how many
+of four other mix balances they reappear): 48% in ≥ 3, 19% in ≤ 1.
+
+**HONEST LIMITS:**
+
+- **THE PROXY IS NOT GROUND TRUTH.** The same code is 19/20 on clean audio
+  and unreliable on the recording: inner voices swap part labels (parts are
+  the ascending pitches of the moment), pitch is unstable in 30% of
+  part-frames, no part is silent in a single frame of 3446, a repeated pitch
+  is never split. The R1 gate cannot be computed until a human corrects or
+  replaces the file.
+- **SPLIT-HALF IS A RELIABILITY BOUND, NOT AN ERROR RATE.** It says how much
+  of the output depends on mix balance. A note wrong the same way in every
+  balance is invisible to it.
+- **THE FFT FINDING DOES NOT DESCRIBE THE APP'S CURRENT STAGE.** The
+  song-side salience is the Basic Pitch posterior
+  (`PitchSalience.swift`), not an FFT comb. It binds any DSP path and the
+  bake-off's inputs. Where the app's own pipeline loses notes is R-02.
+- **NO RTF.** 38 s wall and 338 MB peak RSS for five balances of 40 s on the
+  dev box (measured); nothing here is a real-time claim. Uncapped, the same
+  decoder allocated multi-GB temporaries; the candidate set is now
+  hard-bounded. The committed proxy was regenerated from the committed tool
+  and matched row for row.
+
 ## 6. Device report (M6: P-603 — CoreML EP, quantized models, battery)
 
 *Empty — fills at M6 (human-assisted A14 run).*
@@ -734,5 +803,4 @@ the 16 transition frames, and the v1.2 corroboration branch adopts it.
 | v1.11 | 2026-11-25 | **P-305 — §5.2 added: the SwiftF0 ↔ basic-pitch cross-check (the disagreement metric), measured on the real models.** The headline metric is `disagreement = 1 − F1` over a one-to-one, overlap-matched note comparison. Three rows, three different statements: (a) monophonic `bp_mono_22050` — the two engines agree **COMPLETELY** (F1 **1.000**, 5/5 notes, onset Δ 7.5 ms); (b) monophonic + vibrato `synthetic_voice_16k` — recall **1.000** (both engines find all 5 real notes) but basic-pitch adds **3 octave artefacts** (midi 76/78) and **1 vibrato split** ⇒ precision 0.556, F1 **0.714**; (c) five-voice `satb5_22050` — F1 **0.222**, and the honest reading is that a **MONOPHONIC tracker cannot referee a five-part mix** (SwiftF0 locks onto the baritone in two fragments, confidence 0.64; basic-pitch sees all five voices + 2 octave images) ⇒ the cross-check is a MONOPHONIC-audio instrument, and its limit is on the record. The metric is implemented TWICE (Swift `EngineCore` + a Python mirror) and the Swift test asserts **number-for-number** agreement with the committed artifact, so the two sides cannot drift silently. The metric is REPORTED, never a filter (C-12). |
 | v1.12 | 2026-11-27 | **P-306 — §5.3 added: BENCHMARKS v2, the part-AGNOSTIC family and the part-AWARE family reported SEPARATELY.** §5's table is filled. **Part-agnostic:** multi-f0 frame F1 **0.91465** (frozen) / **0.927265** (moving); note-event onset F1 **1.000** / **0.974359** and offset F1 **1.000** / **0.947368** @50 ms; the external reference row is dettato's **Dagstuhl ChoirSet** part-agnostic baseline (**onset 55.9 / frame 82.0 / offset 44.4**, RESEARCH Addendum A.1) — **NOT our result**. **Part-aware:** macro part accuracy **1.000** (frozen) / **0.988953** (moving), macro part F1 1.000 / **0.989385**, and the **steady-vs-transition split**: moving-progression **STEADY 1.000** (661/661) vs **TRANSITION 0.4074074074074074** (11/27) — **BOTH are reported and the lower one is the honest one**. **The honesty paragraph is explicit: SYNTHETIC fixtures with the truth known by construction; NONE of these numbers is a measurement of real acapella music and NONE is a promise of perfect 5-way separation (AGENTS §11) — the app is designed for bleed** (focus mixes, per-note confidence, note-track grading, score alignment). No RTF/RSS is reported by this section **by design** (the `bench-v2` job recomputes metrics from committed artifacts and runs no inference); the **A14 device numbers remain P-603's job** and the **device demo (J-210/L-205) is NOT RUN**, so §6 is still empty. The basic-pitch weights behind these numbers are **TIER C (D-46)**. The report artifact is `Tests/Spikes/bench_report_v2.json`, generated by `Tests/Spikes/bench_v2.py`; the part-aware metrics are recomputed independently and checked against the artifact's own expected block. |
 | v1.13 | 2026-11-29 | **P-310 — §5.4 added: the SCORE family, the third reported input to bench-v2 (D-57 §3's optional claim).** The harness parses the committed score fixture `satb5_prog_score.musicxml` ITSELF and recomputes **CONTRACTS v1.2 C-17's pinned `Agreement` metric** — an independent second implementation of the contract metric (same-midi integer, no octave fold, both intervals extended by ±0.25 s before the overlap test, one-to-one, two-sided Dice, 0 when either side is empty). **MEASURED: the RAW score agrees with the synthesis truth at 1.000000 (20/20 score notes, 20/20 truth notes)** — matching the Swift-pinned `before` exactly, so a Python/Swift drift in the metric goes red instead of publishing two numbers. The parsed shape is pinned too (5 parts · 4 measures · 96 BPM · 20 notes · span 0.0–10.0 s). **THE ALIGNER IS NOT RE-IMPLEMENTED** — the Swift-pinned evidence (bar map **7.0 ms** vs the 50 ms AC, confidence 0.990145, score-informed **688/688** vs heuristic **672/688** = exactly the 16 transition frames, `used=TRUE` via D-58's corroboration branch) is CITED with provenance (the D-33 one-semantic rule). **HONEST LIMITS: synthetic-only AND the score is derived from the same truth with a deliberate drift (10 s of score vs 8 s of recording) — it says the FIXTURE and the METRIC agree, nothing about real scores or real acapella; no RTF/RSS (the job runs no inference).** Report artifact regenerated + committed; the `bench-v2` job green (run 46205295646@40c4ecb). |
-
-
+| v1.14 | 2026-12-11 | **R-01 — §5.5 added (R1): the resolution defect on the new 44.1 kHz fixture `satb5_prog_44100.wav`, the model-free floor, and the split-half reliability of the real-recording proxy.** Environment: Linux dev box, numpy, no model — NOT device numbers and NOT accuracies on real audio (no human reference exists). At n_fft 4096 / 44.1 kHz MIDI 46..49 read one identical fundamental amplitude (4 distinct readings over 9 pitches) and the tracker finds 8/20 without peak spacing, 19/20 with it; default settings 5/5 static and 19/20 on both progressions (frame F1 0.994–0.997). Real excerpt 90–130 s of 'Shower Power – Spirit Of God': left vs right channel note F1 **0.335**, same pitch and part in **58%** of part-frames — the proxy is a first pass for human correction, **not ground truth**. CI job `groundtruth-regress` added. |
