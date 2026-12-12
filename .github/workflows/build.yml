@@ -348,8 +348,14 @@ jobs:
   # kHz, and candidate starvation without peak spacing. If either starts
   # passing, the 44.1 kHz fixture has stopped showing the defect it was
   # added for (scripts/groundtruth/regress.py).
+  # R-40: the correction page's own logic, without a browser
+  # (scripts/groundtruth/test_correct_page.js — the edits, undo, the review
+  # queue, the exports read back by score.py, and the page's source read for
+  # anything that could reach the network). Node and the standard library
+  # only. What needs a real browser is checked by hand with
+  # scripts/groundtruth/smoke_firefox.js, not here.
   groundtruth-regress:
-    name: "Ground-truth annotator regression (R-01: fixtures pass; plateau + starvation must fail)"
+    name: "Ground-truth regression (R-01: fixtures pass; plateau + starvation must fail. R-40: correction page, no browser)"
     runs-on: macos-latest
     timeout-minutes: 10
     steps:
@@ -361,6 +367,8 @@ jobs:
           "$HOME/spike-venv/bin/pip" install --quiet numpy
       - name: Run fixture regression
         run: '"$HOME/spike-venv/bin/python" scripts/groundtruth/regress.py'
+      - name: Run the correction page's harness (no browser)
+        run: node scripts/groundtruth/test_correct_page.js
 
   # L-202 (M2): separation-spike is REAL-gated — continue-on-error REMOVED.
   # Mode is harness-driven per branch state: branches carrying Paul's

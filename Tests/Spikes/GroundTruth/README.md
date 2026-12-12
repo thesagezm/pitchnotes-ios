@@ -36,6 +36,7 @@ the median — so an excerpt with rests could not be chosen from them, and
 | `spirit_of_god_90-130_proxy.csv` | **the file to correct.** One row per note: `part,start_s,end_s,midi,support` |
 | `spirit_of_god_90-130_proxy.json` | the same plus per-frame pitch tracks, parameters, provenance and the `reliability` block. `frames[part]` is one fractional MIDI number per frame; **0.0 means no pitch** (16–46 frames per part, each run at most 81 ms — all left behind by de-glitching, none a rest) |
 | `sources.blake3`, `sources.sha256` | hashes of the two recordings and of three derived working files. `sha256sum -c sources.sha256` next to the audio; the FLACs are not in git |
+| `../../scripts/groundtruth/correct.html` | the page to correct the CSV with, with the song playing — "Correcting it — with the page", below. Not in this directory: it is a tool, not reference material |
 
 Times are seconds from the start of the recording.
 
@@ -116,6 +117,128 @@ the gap is the real recording. What the split shows about it:
 
 If correcting this is slower than labelling from scratch, label from
 scratch. The proxy's only claim is that it is a starting point.
+
+## Correcting it — with the page
+
+`scripts/groundtruth/correct.html` does 1–3 above with the song in your ears
+and the label under your eyes. It is one file: it makes no network request
+and loads nothing from anywhere. Open it by double-clicking it, in Firefox.
+It was written for, and checked in, **Firefox 160 on Linux**; other browsers
+and other systems are untried.
+
+1. **Recording** — the original FLAC or MP3, or a WAV of it. Firefox does
+   not decode the ALAC `.m4a` stems the app writes, so use the original.
+   **that file starts at** is where the file begins in the recording: 0 for
+   the whole song or for the 0–130 s WAV of "Regenerating" below, 90 for a
+   file cut from 90 s.
+2. **Label** — `spirit_of_god_90-130_proxy.csv`, or a session file saved
+   earlier. Either order. Leave **tuning** at +16 c for this recording.
+3. Press **next unchecked ▶**. Notes come least machine support first (or by
+   time, under **order**), and with **loop around it** ticked the page loops
+   from just before the note to just after it.
+4. Change what you hear is wrong (below), then **V** to mark it checked — it
+   goes on to the next by itself.
+5. **download truth .csv** is the reference `score.py` reads: the same
+   columns as the file you loaded, nothing else. **save session .csv** is
+   those notes plus a `checked` column — open that file next time to resume.
+
+**Reading the roll.** One lane per part, bass at the bottom. A note's colour
+is its machine support: red 0, orange 1, yellow 2, light green 3, green 4.
+Blue is a note you added. Grey is a machine note whose pitch or part you
+changed: it no longer has the machine's support, and its `support` cell is
+saved empty.
+
+**Hearing one part.** None of this separates voices. It is what a mix's two
+channels and a band can give.
+
+- **balance**, and **stereo / mid only / side only**. The two channels are
+  two balances of the same performance (see the table above): mid only is
+  what is the same in both, side only is what differs — voices panned to
+  one side.
+- **low cut / high cut**, or an **ear preset**: bass (high cut 500 Hz), inner
+  voices (250–1600 Hz), top (low cut 600 Hz), flat. The cuts are the
+  browser's own filters: in Firefox 160 one set to Q 0.7071 puts the level
+  at its own cut-off at **+0.7 dB**, where a textbook second-order filter
+  says −3.0 dB, and what comes out is nearest to a textbook Q of about 1.08
+  (high-pass) / 1.06 (low-pass). Measured by rendering it offline, ten
+  points across the band — the numbers are in the section below.
+- A recording with **one channel** is loaded as two identical ones, so it
+  comes out of both ears in every mode. Without that copy the page's
+  balance matrix would take the one channel as its first channel only and
+  the right ear would be silent — measured: left 0.0 dB, right −120 dB.
+- **tones** plays the label's notes as tones over the song, at the label's
+  pitch, so a note that is wrong in the label stands out against the voice
+  singing it. The buttons after the slider choose which parts' tones sound;
+  the slider at 0 silences them.
+- **speed** 1× to 0.25×. **loop**: drag on the ruler.
+- **focus** gives one part a lane three times as tall, and keeps next / back
+  inside that part.
+
+**Editing.** Click a note to select it; drag it to move; drag an edge to
+resize. Drag on empty space, or double-click, to add a note there.
+Right-click deletes. With a note selected the arrow keys move the note; with
+none they move the playhead.
+
+| Key | Does |
+|---|---|
+| `Space` | play / pause (click on the roll seeks) |
+| `N`, `Shift+N` | next / back, through the unchecked notes |
+| `V` | mark checked, and on to the next |
+| `↑` `↓` | pitch ± 1 semitone (`Shift`: an octave); `Alt`: to the part above / below |
+| `←` `→` | 10 ms earlier / later (`Shift`: 100 ms) |
+| `[` `]`, `,` `.` | end earlier / later; start earlier / later |
+| `S` | split at the playhead — the selected note, or the note under the playhead in the lane last clicked |
+| `J` | join with the next note of the same part and pitch that starts within 0.6 s |
+| `Delete` | delete |
+| `F`, `+`, `-`, `Ctrl`+wheel | fit; zoom |
+| `L`, `Escape`, `Home` | loop on / off; loop off and deselect; back to the start of the loop |
+| `Ctrl+Z`, `Ctrl+Shift+Z` | undo, redo |
+
+## What the page has been checked against
+
+Two runs, on the Linux dev box, no audio hardware in it:
+
+| | |
+|---|---|
+| `scripts/groundtruth/test_correct_page.js` | 92 checks, no browser: the label arithmetic, undo/redo, the keys, the drawn row, the exported rows. Runs on CI (`groundtruth-regress`). **It cannot check anything that needs a real browser, and says so.** |
+| `scripts/groundtruth/smoke_firefox.js` (+ `smoke_inpage.js`, injected) | headless **Firefox 160.0.1**, the real page, the real label: **90 of 90 in-page checks**, 0 script errors. Window 1366×682 CSS px, devicePixelRatio 1. |
+
+Measured in the browser, so it is not a claim in a comment:
+
+- **The roll is drawn.** 1338×365 px, ~7000 distinct colours; the five
+  support colours are all present in the screenshots, and in the focus shot
+  the focused (BARITONE) lane takes ~21% of the roll's area, its
+  support-0 pixels rising from 529 to 1156.
+- **The filters are the browser's own.** Page ≡ a filter this test makes
+  itself, within 0.05 dB at all ten points of the band. Cut-off 250 Hz
+  (high-pass) is nearest to a textbook Q of 1.086, still 0.01 dB off;
+  cut-off 600 Hz (low-pass) nearest Q 1.056, still 0.25 dB off. At the
+  cut-off the browser returns **+0.7 dB for a Q of 0.7071**, +5.0 dB for
+  Q 5 — i.e. the level at the cut-off is Q, in decibels, not −3.0 dB.
+- **One channel, two ears.** Thirteen roads through this Firefox, level
+  out for level in, left and right. Every road that ends in the page's own
+  three (high-pass, low-pass, master gain) gives both ears at 0.0 dB. The
+  one channel only disappears at the balance matrix's splitter: `left
+  0.0 dB, right -120 dB` unfixed, `0.0 / 0.0 dB` with the page's copy.
+  In side mode the two identical channels cancel (−120/−120 dB), which is
+  what "side only" should do with a mono recording.
+- **No network.** The page's source has no URL, no request/socket/beacon
+  API, no worker, no external script, style or image. Firefox offered 13
+  connections in 21.1 s with the page open, 15 in 23.3 s on a blank page in
+  the same Firefox — every one a Mozilla service domain, Firefox's own
+  start-up.
+- **The label survives the page.** What the page saves is the committed
+  label, byte for byte, before and after a full undo of every edit.
+
+Not checked:
+
+- **How any of it sounds.** The recording, the balance, the cuts and the
+  tones were measured by rendering them offline; no one has listened to
+  them. The numbers above are electrical, not musical.
+- **Anything but Firefox 160 on Linux.** Other browsers and other systems
+  are untried.
+- **The label itself.** 346 notes, unchecked by any listener — see the
+  top of this file.
 
 ## Regenerating
 

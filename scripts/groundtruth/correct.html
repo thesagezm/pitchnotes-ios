@@ -543,6 +543,11 @@ function ensureCtx() {
 // measured (scripts/groundtruth/smoke_firefox.js).
 function buildChain() {
   master = ctx.createGain();
+  // Q 0.7071 is the textbook's flat choice. What comes out is the browser's own filter, not the
+  // textbook's: in Firefox 160 a filter set to Q 0.7071 puts the level at its own cut-off at +0.7 dB,
+  // where the textbook's second-order filter says -3.0 dB; what comes out is nearest to a textbook
+  // filter with Q about 1.08 (high-pass) or 1.06 (low-pass) (measured in a real one —
+  // scripts/groundtruth/smoke_firefox.js). Small next to what a part sits under; left as it is.
   hp = ctx.createBiquadFilter(); hp.type = "highpass"; hp.Q.value = 0.7071;
   lp = ctx.createBiquadFilter(); lp.type = "lowpass"; lp.Q.value = 0.7071;
   hp.connect(lp); lp.connect(master); master.connect(ctx.destination);
@@ -552,23 +557,34 @@ function buildChain() {
 
 // The 2x2 gain matrix from (L, R) to (left ear, right ear). It is the
 // balance control and, with the off-diagonal entries, the mid/side modes.
-function buildMatrix(channels) {
+// What reaches it always has two channels: a mono recording is copied into
+// two on its way in (stereoCopy, below).
+function buildMatrix() {
   if (mat) mat.nodes.forEach(n => n.disconnect());
-  if (channels >= 2) {
-    const sp = ctx.createChannelSplitter(2), mg = ctx.createChannelMerger(2);
-    const g = [[0, 0], [0, 0]].map(() => [ctx.createGain(), ctx.createGain()]);
-    sp.connect(g[0][0], 0); sp.connect(g[0][1], 1);
-    sp.connect(g[1][0], 0); sp.connect(g[1][1], 1);
-    g[0][0].connect(mg, 0, 0); g[0][1].connect(mg, 0, 0);
-    g[1][0].connect(mg, 0, 1); g[1][1].connect(mg, 0, 1);
-    mg.connect(hp);
-    mat = { nodes: [sp, mg, ...g.flat()], in: [sp], g };
-  } else {
-    // One channel, both ears — said here, not left to whatever the output does with a mono signal
-    const gn = ctx.createGain(); gn.channelCount = 2; gn.channelCountMode = "explicit"; gn.connect(hp);
-    mat = { nodes: [gn], in: [gn], g: null };
-  }
+  const sp = ctx.createChannelSplitter(2), mg = ctx.createChannelMerger(2);
+  const g = [[0, 0], [0, 0]].map(() => [ctx.createGain(), ctx.createGain()]);
+  sp.connect(g[0][0], 0); sp.connect(g[0][1], 1);
+  sp.connect(g[1][0], 0); sp.connect(g[1][1], 1);
+  g[0][0].connect(mg, 0, 0); g[0][1].connect(mg, 0, 0);
+  g[1][0].connect(mg, 0, 1); g[1][1].connect(mg, 0, 1);
+  mg.connect(hp);
+  mat = { nodes: [sp, mg, ...g.flat()], in: [sp], g };
   applyMatrix();
+}
+// A recording with one channel, as two identical ones. The copy is made here,
+// when the recording is loaded, because the matrix would otherwise lose the
+// right ear: its splitter takes a one-channel stream as its FIRST channel
+// only, so the right ear would be silent — measured, in Firefox 160: left
+// 0.0 dB, right -120 dB (scripts/groundtruth/smoke_firefox.js). A gain node
+// set to two channels in front of the matrix does the same job, but the copy
+// is made once and every later road — the matrix, the filters, the loop, the
+// speed — takes the same road as a stereo recording's. It costs a second copy
+// of a mono recording in memory for as long as that is loaded.
+function stereoCopy(b) {
+  if (b.numberOfChannels >= 2) return b;
+  const st = ctx.createBuffer(2, b.length, b.sampleRate), d = b.getChannelData(0);
+  st.copyToChannel(d, 0); st.copyToChannel(d, 1);
+  return st;
 }
 function applyMatrix() {
   if (!ctx || !mat) return;
@@ -578,8 +594,7 @@ function applyMatrix() {
   else if (mode === "side") m = [[0.5, -0.5], [-0.5, 0.5]];
   else { const a = b * Math.PI / 2; m = [[Math.SQRT2 * Math.cos(a), 0], [0, Math.SQRT2 * Math.sin(a)]]; }
   const t = ctx.currentTime;
-  if (mat.g) mat.g.forEach((row, i) => row.forEach((gn, j) => gn.gain.setTargetAtTime(m[i][j], t, 0.02)));
-  else mat.nodes[0].gain.setTargetAtTime(mode === "side" ? 0 : 1, t, 0.02);
+  mat.g.forEach((row, i) => row.forEach((gn, j) => gn.gain.setTargetAtTime(m[i][j], t, 0.02)));
 }
 function lowcutHz() { const i = Number(el("lowcut").value); return i >= FREQS.length ? 0 : FREQS[i]; }
 function highcutHz() { const i = Number(el("highcut").value); return i <= 0 ? Infinity : FREQS[i - 1]; }
@@ -678,10 +693,13 @@ function tone(midi, t0, dur) {
 }
 
 async function loadAudio(file) {
+  let mono = false;
   try {
     const ab = await file.arrayBuffer();
     ensureCtx();
     buf = await ctx.decodeAudioData(ab);
+    mono = buf.numberOfChannels === 1;
+    buf = stereoCopy(buf);
   } catch (e) {
     buf = null;
     // What a listener will meet: FFmpeg-made stems are ALAC .m4a, which no
@@ -691,12 +709,12 @@ async function loadAudio(file) {
         + " or convert that file to WAV or FLAC once." : "";
     return say(`could not decode ${file.name}: ${e && e.message ? e.message : e}.${why} Try a WAV or FLAC.`, 20000);
   }
-  buildMatrix(buf.numberOfChannels);
+  buildMatrix();
   S.fileStart = Number(el("fileStart").value) || 0;
   if (!S.notes.length) { S.tMin = S.fileStart; S.tMax = fileEnd(); fit(); }
   S.ph = clamp(S.ph, 0, fileEnd());
   if (S.loop.b > fileEnd()) S.loop.b = fileEnd();
-  say(`recording: ${buf.numberOfChannels === 1 ? "mono" : "stereo"}, ${buf.duration.toFixed(1)} s, ${buf.sampleRate} Hz` + (S.notes.length ? "" : " — now load the label"));
+  say(`recording: ${mono ? "mono" : "stereo"}, ${buf.duration.toFixed(1)} s, ${buf.sampleRate} Hz` + (S.notes.length ? "" : " — now load the label"));
   update();
 }
 

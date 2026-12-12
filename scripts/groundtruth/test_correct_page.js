@@ -26,7 +26,9 @@ Checked here:
   - the page holds nothing that could make a network request.
 
 NOT checked here: anything that needs a real browser — pixels, sound, the
-Web Audio graph. They are not regression-tested.
+Web Audio graph. Those are checked by scripts/groundtruth/smoke_firefox.js,
+which drives the real page in a real Firefox and reports what it measured; it
+is a report, not a regression test, and it is not on CI.
 
     node scripts/groundtruth/test_correct_page.js
 */
