@@ -1,0 +1,1194 @@
+{
+ "wav": "/home/sagestation/code/r1-work/chan/spirit_0_130_stereo.wav",
+ "t0": 90.0,
+ "t1": 130.0,
+ "pan": 0.5,
+ "frames": 3446,
+ "fps": 86.1328125,
+ "tuning_cents": 16.077691972746067,
+ "voiced_mask_frames": {
+  "voiced (-34 dB, the annotator's own gate)": 3446,
+  "voiced (-20 dB, a stricter gate)": 3446
+ },
+ "voiced_mask_is": "an energy gate on the mix (frame RMS over the excerpt's median), not a voice-activity model and not per part",
+ "variants": [
+  {
+   "name": "baseline",
+   "label": "the committed defaults: parts ordered, each part in its own register",
+   "crossing": false,
+   "ranges": {
+    "BASS": [
+     36,
+     60
+    ],
+    "BARITONE": [
+     43,
+     64
+    ],
+    "BARITENOR": [
+     50,
+     69
+    ],
+    "T2": [
+     55,
+     74
+    ],
+    "T1": [
+     60,
+     79
+    ]
+   },
+   "notes": {
+    "BASS": 59,
+    "BARITONE": 73,
+    "BARITENOR": 51,
+    "T2": 66,
+    "T1": 97
+   },
+   "note_total": 346,
+   "stages": [
+    {
+     "stage": "1 decoded audio",
+     "what": "the mix, pan-weighted to one channel; frames of the STFT",
+     "count": "3446 frames",
+     "coverage": {
+      "voiced (-34 dB, the annotator's own gate)": null,
+      "voiced (-20 dB, a stricter gate)": null
+     }
+    },
+    {
+     "stage": "2 salience peaks",
+     "what": "pitches the comb-salience offers after the spacing rule",
+     "count": "44721 pitch-frames (12.98 per active frame, max 16)",
+     "coverage": {
+      "voiced (-34 dB, the annotator's own gate)": 1.0,
+      "voiced (-20 dB, a stricter gate)": 1.0
+     }
+    },
+    {
+     "stage": "3 note hypotheses",
+     "what": "candidates: the strongest pitches plus each register's own",
+     "count": "24122 candidate pitch-frames; 0 frames over the --max-states cap; 142 candidates in no part's register",
+     "coverage": {
+      "voiced (-34 dB, the annotator's own gate)": 1.0,
+      "voiced (-20 dB, a stricter gate)": 1.0
+     }
+    },
+    {
+     "stage": "4 assignment (Viterbi tuple)",
+     "what": "one ordered tuple per frame; a part may be left silent",
+     "count": "17230 part-pitch-frames; 0 frames left a part silent; 0 frames left ALL parts silent",
+     "coverage": {
+      "voiced (-34 dB, the annotator's own gate)": 1.0,
+      "voiced (-20 dB, a stricter gate)": 1.0
+     }
+    },
+    {
+     "stage": "5 post-deglitch (runs)",
+     "what": "maximal runs of equal pitch per part",
+     "count": "410 runs (98 runs absorbed by deglitch)",
+     "coverage": {
+      "voiced (-34 dB, the annotator's own gate)": 1.0,
+      "voiced (-20 dB, a stricter gate)": 1.0
+     }
+    },
+    {
+     "stage": "6 post-min-duration (notes)",
+     "what": "runs at least --min-dur long; the rest are dropped",
+     "count": "346 notes (64 runs dropped as too short)",
+     "coverage": {
+      "voiced (-34 dB, the annotator's own gate)": 1.0,
+      "voiced (-20 dB, a stricter gate)": 1.0
+     }
+    },
+    {
+     "stage": "7 displayed (onsets refined)",
+     "what": "the notes the page would draw; onsets moved to the attack",
+     "count": "346 notes",
+     "coverage": {
+      "voiced (-34 dB, the annotator's own gate)": 1.0,
+      "voiced (-20 dB, a stricter gate)": 1.0
+     }
+    }
+   ],
+   "coverage": {
+    "voiced (-34 dB, the annotator's own gate)": 1.0,
+    "voiced (-20 dB, a stricter gate)": 1.0
+   },
+   "stats": {
+    "max_states": 9,
+    "max_tuples": 586,
+    "frames": 3446,
+    "quiet_frames": 0,
+    "active_frames": 3446,
+    "candidates_total": 24122,
+    "candidates_max": 7,
+    "frames_over_cap": 0,
+    "frames_with_out_of_register": 142,
+    "out_of_register_total": 142,
+    "carried_total": 328,
+    "peaks_total": 44721,
+    "peaks_max": 16,
+    "frames_register_empty": 0,
+    "frames_order_blocked": 0,
+    "frames_chosen_all_silent": 0,
+    "frames_chosen_a_silent_part": 0,
+    "part_no_candidate_frames": {
+     "BASS": 0,
+     "BARITONE": 0,
+     "BARITENOR": 0,
+     "T2": 0,
+     "T1": 0
+    },
+    "ranges": {
+     "BASS": [
+      36,
+      60
+     ],
+     "BARITONE": [
+      43,
+      64
+     ],
+     "BARITENOR": [
+      50,
+      69
+     ],
+     "T2": [
+      55,
+      74
+     ],
+     "T1": [
+      60,
+      79
+     ]
+    },
+    "ordered_tuples": true,
+    "per_part": {
+     "BASS": {
+      "range": [
+       36,
+       60
+      ],
+      "raw_runs": 82,
+      "runs_after_deglitch": 72,
+      "runs_under_min_dur": 13,
+      "notes": 59,
+      "sung_frames": 3446,
+      "frames": 3446,
+      "active_frames": 3446,
+      "sung_s": 40.00798185941043,
+      "active_s": 40.00798185941043,
+      "note_s": 39.33399999999999,
+      "pitches": [
+       36,
+       37,
+       38,
+       39,
+       40,
+       41,
+       42,
+       43,
+       44,
+       45,
+       46,
+       47,
+       48,
+       50,
+       51,
+       52,
+       53,
+       54,
+       55,
+       57,
+       58
+      ],
+      "median_midi": 43.0
+     },
+     "BARITONE": {
+      "range": [
+       43,
+       64
+      ],
+      "raw_runs": 114,
+      "runs_after_deglitch": 90,
+      "runs_under_min_dur": 17,
+      "notes": 73,
+      "sung_frames": 3446,
+      "frames": 3446,
+      "active_frames": 3446,
+      "sung_s": 40.00798185941043,
+      "active_s": 40.00798185941043,
+      "note_s": 39.206999999999994,
+      "pitches": [
+       46,
+       47,
+       48,
+       49,
+       50,
+       51,
+       52,
+       53,
+       54,
+       55,
+       56,
+       57,
+       58,
+       59,
+       60,
+       62
+      ],
+      "median_midi": 55.0
+     },
+     "BARITENOR": {
+      "range": [
+       50,
+       69
+      ],
+      "raw_runs": 83,
+      "runs_after_deglitch": 65,
+      "runs_under_min_dur": 14,
+      "notes": 51,
+      "sung_frames": 3446,
+      "frames": 3446,
+      "active_frames": 3446,
+      "sung_s": 40.00798185941043,
+      "active_s": 40.00798185941043,
+      "note_s": 39.32300000000002,
+      "pitches": [
+       52,
+       53,
+       54,
+       55,
+       56,
+       57,
+       58,
+       59,
+       60,
+       61,
+       62,
+       63,
+       65,
+       66
+      ],
+      "median_midi": 58.0
+     },
+     "T2": {
+      "range": [
+       55,
+       74
+      ],
+      "raw_runs": 90,
+      "runs_after_deglitch": 74,
+      "runs_under_min_dur": 8,
+      "notes": 66,
+      "sung_frames": 3446,
+      "frames": 3446,
+      "active_frames": 3446,
+      "sung_s": 40.00798185941043,
+      "active_s": 40.00798185941043,
+      "note_s": 39.36999999999996,
+      "pitches": [
+       57,
+       58,
+       59,
+       60,
+       61,
+       62,
+       63,
+       64,
+       65,
+       66,
+       67,
+       68,
+       69,
+       70,
+       71,
+       72
+      ],
+      "median_midi": 65.0
+     },
+     "T1": {
+      "range": [
+       60,
+       79
+      ],
+      "raw_runs": 139,
+      "runs_after_deglitch": 109,
+      "runs_under_min_dur": 12,
+      "notes": 97,
+      "sung_frames": 3446,
+      "frames": 3446,
+      "active_frames": 3446,
+      "sung_s": 40.00798185941043,
+      "active_s": 40.00798185941043,
+      "note_s": 38.951000000000036,
+      "pitches": [
+       60,
+       62,
+       63,
+       64,
+       65,
+       66,
+       67,
+       68,
+       69,
+       70,
+       71,
+       72,
+       73,
+       74,
+       75,
+       77
+      ],
+      "median_midi": 70.0
+     }
+    }
+   }
+  },
+  {
+   "name": "crossing",
+   "label": "the same, but the parts may cross (the ordered-tuple constraint off)",
+   "crossing": true,
+   "ranges": {
+    "BASS": [
+     36,
+     60
+    ],
+    "BARITONE": [
+     43,
+     64
+    ],
+    "BARITENOR": [
+     50,
+     69
+    ],
+    "T2": [
+     55,
+     74
+    ],
+    "T1": [
+     60,
+     79
+    ]
+   },
+   "notes": {
+    "BASS": 62,
+    "BARITONE": 70,
+    "BARITENOR": 52,
+    "T2": 63,
+    "T1": 91
+   },
+   "note_total": 338,
+   "stages": [
+    {
+     "stage": "1 decoded audio",
+     "what": "the mix, pan-weighted to one channel; frames of the STFT",
+     "count": "3446 frames",
+     "coverage": {
+      "voiced (-34 dB, the annotator's own gate)": null,
+      "voiced (-20 dB, a stricter gate)": null
+     }
+    },
+    {
+     "stage": "2 salience peaks",
+     "what": "pitches the comb-salience offers after the spacing rule",
+     "count": "44721 pitch-frames (12.98 per active frame, max 16)",
+     "coverage": {
+      "voiced (-34 dB, the annotator's own gate)": 1.0,
+      "voiced (-20 dB, a stricter gate)": 1.0
+     }
+    },
+    {
+     "stage": "3 note hypotheses",
+     "what": "candidates: the strongest pitches plus each register's own",
+     "count": "24122 candidate pitch-frames; 0 frames over the --max-states cap; 142 candidates in no part's register",
+     "coverage": {
+      "voiced (-34 dB, the annotator's own gate)": 1.0,
+      "voiced (-20 dB, a stricter gate)": 1.0
+     }
+    },
+    {
+     "stage": "4 assignment (Viterbi tuple)",
+     "what": "one ordered tuple per frame; a part may be left silent",
+     "count": "17230 part-pitch-frames; 0 frames left a part silent; 0 frames left ALL parts silent",
+     "coverage": {
+      "voiced (-34 dB, the annotator's own gate)": 1.0,
+      "voiced (-20 dB, a stricter gate)": 1.0
+     }
+    },
+    {
+     "stage": "5 post-deglitch (runs)",
+     "what": "maximal runs of equal pitch per part",
+     "count": "397 runs (80 runs absorbed by deglitch)",
+     "coverage": {
+      "voiced (-34 dB, the annotator's own gate)": 1.0,
+      "voiced (-20 dB, a stricter gate)": 1.0
+     }
+    },
+    {
+     "stage": "6 post-min-duration (notes)",
+     "what": "runs at least --min-dur long; the rest are dropped",
+     "count": "338 notes (59 runs dropped as too short)",
+     "coverage": {
+      "voiced (-34 dB, the annotator's own gate)": 1.0,
+      "voiced (-20 dB, a stricter gate)": 1.0
+     }
+    },
+    {
+     "stage": "7 displayed (onsets refined)",
+     "what": "the notes the page would draw; onsets moved to the attack",
+     "count": "338 notes",
+     "coverage": {
+      "voiced (-34 dB, the annotator's own gate)": 1.0,
+      "voiced (-20 dB, a stricter gate)": 1.0
+     }
+    }
+   ],
+   "coverage": {
+    "voiced (-34 dB, the annotator's own gate)": 1.0,
+    "voiced (-20 dB, a stricter gate)": 1.0
+   },
+   "stats": {
+    "max_states": 9,
+    "max_tuples": 3360,
+    "frames": 3446,
+    "quiet_frames": 0,
+    "active_frames": 3446,
+    "candidates_total": 24122,
+    "candidates_max": 7,
+    "frames_over_cap": 0,
+    "frames_with_out_of_register": 142,
+    "out_of_register_total": 142,
+    "carried_total": 328,
+    "peaks_total": 44721,
+    "peaks_max": 16,
+    "frames_register_empty": 0,
+    "frames_order_blocked": 0,
+    "frames_chosen_all_silent": 0,
+    "frames_chosen_a_silent_part": 0,
+    "part_no_candidate_frames": {
+     "BASS": 0,
+     "BARITONE": 0,
+     "BARITENOR": 0,
+     "T2": 0,
+     "T1": 0
+    },
+    "ranges": {
+     "BASS": [
+      36,
+      60
+     ],
+     "BARITONE": [
+      43,
+      64
+     ],
+     "BARITENOR": [
+      50,
+      69
+     ],
+     "T2": [
+      55,
+      74
+     ],
+     "T1": [
+      60,
+      79
+     ]
+    },
+    "ordered_tuples": false,
+    "per_part": {
+     "BASS": {
+      "range": [
+       36,
+       60
+      ],
+      "raw_runs": 80,
+      "runs_after_deglitch": 72,
+      "runs_under_min_dur": 10,
+      "notes": 62,
+      "sung_frames": 3446,
+      "frames": 3446,
+      "active_frames": 3446,
+      "sung_s": 40.00798185941043,
+      "active_s": 40.00798185941043,
+      "note_s": 39.42799999999998,
+      "pitches": [
+       36,
+       37,
+       38,
+       39,
+       40,
+       41,
+       42,
+       43,
+       44,
+       45,
+       46,
+       47,
+       48,
+       49,
+       50,
+       51,
+       52,
+       53,
+       54,
+       55,
+       57,
+       58,
+       59,
+       60
+      ],
+      "median_midi": 45.0
+     },
+     "BARITONE": {
+      "range": [
+       43,
+       64
+      ],
+      "raw_runs": 106,
+      "runs_after_deglitch": 86,
+      "runs_under_min_dur": 16,
+      "notes": 70,
+      "sung_frames": 3446,
+      "frames": 3446,
+      "active_frames": 3446,
+      "sung_s": 40.00798185941043,
+      "active_s": 40.00798185941043,
+      "note_s": 39.44,
+      "pitches": [
+       46,
+       47,
+       48,
+       49,
+       50,
+       51,
+       52,
+       53,
+       54,
+       55,
+       56,
+       57,
+       58,
+       59,
+       60,
+       61,
+       62
+      ],
+      "median_midi": 55.0
+     },
+     "BARITENOR": {
+      "range": [
+       50,
+       69
+      ],
+      "raw_runs": 75,
+      "runs_after_deglitch": 63,
+      "runs_under_min_dur": 11,
+      "notes": 52,
+      "sung_frames": 3446,
+      "frames": 3446,
+      "active_frames": 3446,
+      "sung_s": 40.00798185941043,
+      "active_s": 40.00798185941043,
+      "note_s": 39.33400000000003,
+      "pitches": [
+       52,
+       53,
+       54,
+       55,
+       56,
+       57,
+       58,
+       59,
+       60,
+       62,
+       63,
+       64,
+       65,
+       67,
+       69
+      ],
+      "median_midi": 58.0
+     },
+     "T2": {
+      "range": [
+       55,
+       74
+      ],
+      "raw_runs": 87,
+      "runs_after_deglitch": 75,
+      "runs_under_min_dur": 12,
+      "notes": 63,
+      "sung_frames": 3446,
+      "frames": 3446,
+      "active_frames": 3446,
+      "sung_s": 40.00798185941043,
+      "active_s": 40.00798185941043,
+      "note_s": 39.23999999999998,
+      "pitches": [
+       55,
+       56,
+       57,
+       58,
+       59,
+       60,
+       61,
+       62,
+       63,
+       64,
+       65,
+       66,
+       67,
+       68,
+       69,
+       70,
+       72
+      ],
+      "median_midi": 62.0
+     },
+     "T1": {
+      "range": [
+       60,
+       79
+      ],
+      "raw_runs": 129,
+      "runs_after_deglitch": 101,
+      "runs_under_min_dur": 10,
+      "notes": 91,
+      "sung_frames": 3446,
+      "frames": 3446,
+      "active_frames": 3446,
+      "sung_s": 40.00798185941043,
+      "active_s": 40.00798185941043,
+      "note_s": 39.136000000000024,
+      "pitches": [
+       60,
+       62,
+       63,
+       64,
+       65,
+       66,
+       67,
+       68,
+       69,
+       70,
+       71,
+       72,
+       73,
+       74,
+       75,
+       77
+      ],
+      "median_midi": 69.0
+     }
+    }
+   }
+  },
+  {
+   "name": "wide",
+   "label": "every register widened by 6 semitones, still ordered",
+   "crossing": false,
+   "ranges": {
+    "BASS": [
+     30,
+     66
+    ],
+    "BARITONE": [
+     37,
+     70
+    ],
+    "BARITENOR": [
+     44,
+     75
+    ],
+    "T2": [
+     49,
+     80
+    ],
+    "T1": [
+     54,
+     85
+    ]
+   },
+   "notes": {
+    "BASS": 58,
+    "BARITONE": 76,
+    "BARITENOR": 54,
+    "T2": 67,
+    "T1": 97
+   },
+   "note_total": 352,
+   "stages": [
+    {
+     "stage": "1 decoded audio",
+     "what": "the mix, pan-weighted to one channel; frames of the STFT",
+     "count": "3446 frames",
+     "coverage": {
+      "voiced (-34 dB, the annotator's own gate)": null,
+      "voiced (-20 dB, a stricter gate)": null
+     }
+    },
+    {
+     "stage": "2 salience peaks",
+     "what": "pitches the comb-salience offers after the spacing rule",
+     "count": "55527 pitch-frames (16.11 per active frame, max 19)",
+     "coverage": {
+      "voiced (-34 dB, the annotator's own gate)": 1.0,
+      "voiced (-20 dB, a stricter gate)": 1.0
+     }
+    },
+    {
+     "stage": "3 note hypotheses",
+     "what": "candidates: the strongest pitches plus each register's own",
+     "count": "24122 candidate pitch-frames; 0 frames over the --max-states cap; 269 candidates in no part's register",
+     "coverage": {
+      "voiced (-34 dB, the annotator's own gate)": 1.0,
+      "voiced (-20 dB, a stricter gate)": 1.0
+     }
+    },
+    {
+     "stage": "4 assignment (Viterbi tuple)",
+     "what": "one ordered tuple per frame; a part may be left silent",
+     "count": "17230 part-pitch-frames; 0 frames left a part silent; 0 frames left ALL parts silent",
+     "coverage": {
+      "voiced (-34 dB, the annotator's own gate)": 1.0,
+      "voiced (-20 dB, a stricter gate)": 1.0
+     }
+    },
+    {
+     "stage": "5 post-deglitch (runs)",
+     "what": "maximal runs of equal pitch per part",
+     "count": "415 runs (102 runs absorbed by deglitch)",
+     "coverage": {
+      "voiced (-34 dB, the annotator's own gate)": 1.0,
+      "voiced (-20 dB, a stricter gate)": 1.0
+     }
+    },
+    {
+     "stage": "6 post-min-duration (notes)",
+     "what": "runs at least --min-dur long; the rest are dropped",
+     "count": "352 notes (63 runs dropped as too short)",
+     "coverage": {
+      "voiced (-34 dB, the annotator's own gate)": 1.0,
+      "voiced (-20 dB, a stricter gate)": 1.0
+     }
+    },
+    {
+     "stage": "7 displayed (onsets refined)",
+     "what": "the notes the page would draw; onsets moved to the attack",
+     "count": "352 notes",
+     "coverage": {
+      "voiced (-34 dB, the annotator's own gate)": 1.0,
+      "voiced (-20 dB, a stricter gate)": 1.0
+     }
+    }
+   ],
+   "coverage": {
+    "voiced (-34 dB, the annotator's own gate)": 1.0,
+    "voiced (-20 dB, a stricter gate)": 1.0
+   },
+   "stats": {
+    "max_states": 9,
+    "max_tuples": 987,
+    "frames": 3446,
+    "quiet_frames": 0,
+    "active_frames": 3446,
+    "candidates_total": 24122,
+    "candidates_max": 7,
+    "frames_over_cap": 0,
+    "frames_with_out_of_register": 269,
+    "out_of_register_total": 269,
+    "carried_total": 328,
+    "peaks_total": 55527,
+    "peaks_max": 19,
+    "frames_register_empty": 0,
+    "frames_order_blocked": 0,
+    "frames_chosen_all_silent": 0,
+    "frames_chosen_a_silent_part": 0,
+    "part_no_candidate_frames": {
+     "BASS": 0,
+     "BARITONE": 0,
+     "BARITENOR": 0,
+     "T2": 0,
+     "T1": 0
+    },
+    "ranges": {
+     "BASS": [
+      30,
+      66
+     ],
+     "BARITONE": [
+      37,
+      70
+     ],
+     "BARITENOR": [
+      44,
+      75
+     ],
+     "T2": [
+      49,
+      80
+     ],
+     "T1": [
+      54,
+      85
+     ]
+    },
+    "ordered_tuples": true,
+    "per_part": {
+     "BASS": {
+      "range": [
+       36,
+       60
+      ],
+      "raw_runs": 80,
+      "runs_after_deglitch": 68,
+      "runs_under_min_dur": 10,
+      "notes": 58,
+      "sung_frames": 3446,
+      "frames": 3446,
+      "active_frames": 3446,
+      "sung_s": 40.00798185941043,
+      "active_s": 40.00798185941043,
+      "note_s": 39.334,
+      "pitches": [
+       36,
+       37,
+       38,
+       39,
+       40,
+       41,
+       42,
+       43,
+       44,
+       45,
+       46,
+       47,
+       48,
+       50,
+       51,
+       52,
+       53,
+       54,
+       55,
+       57,
+       58
+      ],
+      "median_midi": 43.0
+     },
+     "BARITONE": {
+      "range": [
+       43,
+       64
+      ],
+      "raw_runs": 120,
+      "runs_after_deglitch": 96,
+      "runs_under_min_dur": 20,
+      "notes": 76,
+      "sung_frames": 3446,
+      "frames": 3446,
+      "active_frames": 3446,
+      "sung_s": 40.00798185941043,
+      "active_s": 40.00798185941043,
+      "note_s": 39.19500000000001,
+      "pitches": [
+       41,
+       46,
+       47,
+       48,
+       49,
+       50,
+       51,
+       52,
+       53,
+       54,
+       55,
+       56,
+       57,
+       58,
+       59,
+       60,
+       62,
+       63
+      ],
+      "median_midi": 55.0
+     },
+     "BARITENOR": {
+      "range": [
+       50,
+       69
+      ],
+      "raw_runs": 87,
+      "runs_after_deglitch": 67,
+      "runs_under_min_dur": 13,
+      "notes": 54,
+      "sung_frames": 3446,
+      "frames": 3446,
+      "active_frames": 3446,
+      "sung_s": 40.00798185941043,
+      "active_s": 40.00798185941043,
+      "note_s": 39.26500000000003,
+      "pitches": [
+       52,
+       53,
+       54,
+       55,
+       56,
+       57,
+       58,
+       59,
+       60,
+       61,
+       62,
+       63,
+       65,
+       69,
+       70
+      ],
+      "median_midi": 58.0
+     },
+     "T2": {
+      "range": [
+       55,
+       74
+      ],
+      "raw_runs": 91,
+      "runs_after_deglitch": 75,
+      "runs_under_min_dur": 8,
+      "notes": 67,
+      "sung_frames": 3446,
+      "frames": 3446,
+      "active_frames": 3446,
+      "sung_s": 40.00798185941043,
+      "active_s": 40.00798185941043,
+      "note_s": 39.38199999999996,
+      "pitches": [
+       57,
+       58,
+       59,
+       60,
+       61,
+       62,
+       63,
+       64,
+       65,
+       66,
+       67,
+       68,
+       69,
+       70,
+       71,
+       72,
+       73
+      ],
+      "median_midi": 65.0
+     },
+     "T1": {
+      "range": [
+       60,
+       79
+      ],
+      "raw_runs": 139,
+      "runs_after_deglitch": 109,
+      "runs_under_min_dur": 12,
+      "notes": 97,
+      "sung_frames": 3446,
+      "frames": 3446,
+      "active_frames": 3446,
+      "sung_s": 40.00798185941043,
+      "active_s": 40.00798185941043,
+      "note_s": 38.939000000000036,
+      "pitches": [
+       60,
+       62,
+       63,
+       64,
+       65,
+       66,
+       67,
+       68,
+       69,
+       70,
+       71,
+       72,
+       73,
+       74,
+       75,
+       77,
+       79,
+       82
+      ],
+      "median_midi": 70.0
+     }
+    }
+   }
+  }
+ ],
+ "counterfactuals": [
+  {
+   "variant": "crossing",
+   "notes": 338,
+   "notes_per_part": {
+    "BASS": 62,
+    "BARITONE": 70,
+    "BARITENOR": 52,
+    "T2": 63,
+    "T1": 91
+   },
+   "matched_to_baseline": 247,
+   "baseline_notes_not_matched": 99,
+   "variant_notes_not_matched": 91,
+   "part_frames_moved": 4662,
+   "part_frames_moved_both_voiced": 4662,
+   "coverage": {
+    "voiced (-34 dB, the annotator's own gate)": 1.0,
+    "voiced (-20 dB, a stricter gate)": 1.0
+   },
+   "frames_a_part_silent": 0,
+   "register_starved_frames": 0,
+   "order_blocked_frames": 0,
+   "chosen_all_silent": 0,
+   "max_tuples": 3360
+  },
+  {
+   "variant": "wide",
+   "notes": 352,
+   "notes_per_part": {
+    "BASS": 58,
+    "BARITONE": 76,
+    "BARITENOR": 54,
+    "T2": 67,
+    "T1": 97
+   },
+   "matched_to_baseline": 333,
+   "baseline_notes_not_matched": 13,
+   "variant_notes_not_matched": 19,
+   "part_frames_moved": 311,
+   "part_frames_moved_both_voiced": 311,
+   "coverage": {
+    "voiced (-34 dB, the annotator's own gate)": 1.0,
+    "voiced (-20 dB, a stricter gate)": 1.0
+   },
+   "frames_a_part_silent": 0,
+   "register_starved_frames": 0,
+   "order_blocked_frames": 0,
+   "chosen_all_silent": 0,
+   "max_tuples": 987
+  }
+ ],
+ "combination_window": {
+  "t0": 90.0,
+  "t1": 95.0,
+  "variants": [
+   {
+    "name": "baseline",
+    "notes": 35,
+    "coverage": {
+     "voiced (-34 dB, the annotator's own gate)": 1.0,
+     "voiced (-20 dB, a stricter gate)": 1.0
+    }
+   },
+   {
+    "name": "crossing",
+    "notes": 38,
+    "coverage": {
+     "voiced (-34 dB, the annotator's own gate)": 1.0,
+     "voiced (-20 dB, a stricter gate)": 1.0
+    }
+   },
+   {
+    "name": "wide",
+    "notes": 38,
+    "coverage": {
+     "voiced (-34 dB, the annotator's own gate)": 1.0,
+     "voiced (-20 dB, a stricter gate)": 1.0
+    }
+   },
+   {
+    "name": "wide+crossing",
+    "notes": 38,
+    "coverage": {
+     "voiced (-34 dB, the annotator's own gate)": 1.0,
+     "voiced (-20 dB, a stricter gate)": 1.0
+    }
+   }
+  ],
+  "counterfactuals": [
+   {
+    "variant": "crossing",
+    "notes": 38,
+    "notes_per_part": {
+     "BASS": 5,
+     "BARITONE": 7,
+     "BARITENOR": 9,
+     "T2": 9,
+     "T1": 8
+    },
+    "matched_to_baseline": 25,
+    "baseline_notes_not_matched": 10,
+    "variant_notes_not_matched": 13,
+    "part_frames_moved": 300,
+    "part_frames_moved_both_voiced": 300,
+    "coverage": {
+     "voiced (-34 dB, the annotator's own gate)": 1.0,
+     "voiced (-20 dB, a stricter gate)": 1.0
+    },
+    "frames_a_part_silent": 0,
+    "register_starved_frames": 0,
+    "order_blocked_frames": 0,
+    "chosen_all_silent": 0,
+    "max_tuples": 2700
+   },
+   {
+    "variant": "wide",
+    "notes": 38,
+    "notes_per_part": {
+     "BASS": 5,
+     "BARITONE": 10,
+     "BARITENOR": 10,
+     "T2": 5,
+     "T1": 8
+    },
+    "matched_to_baseline": 35,
+    "baseline_notes_not_matched": 0,
+    "variant_notes_not_matched": 3,
+    "part_frames_moved": 26,
+    "part_frames_moved_both_voiced": 26,
+    "coverage": {
+     "voiced (-34 dB, the annotator's own gate)": 1.0,
+     "voiced (-20 dB, a stricter gate)": 1.0
+    },
+    "frames_a_part_silent": 0,
+    "register_starved_frames": 0,
+    "order_blocked_frames": 0,
+    "chosen_all_silent": 0,
+    "max_tuples": 918
+   },
+   {
+    "variant": "wide+crossing",
+    "notes": 38,
+    "notes_per_part": {
+     "BASS": 3,
+     "BARITONE": 8,
+     "BARITENOR": 11,
+     "T2": 8,
+     "T1": 8
+    },
+    "matched_to_baseline": 21,
+    "baseline_notes_not_matched": 14,
+    "variant_notes_not_matched": 17,
+    "part_frames_moved": 544,
+    "part_frames_moved_both_voiced": 544,
+    "coverage": {
+     "voiced (-34 dB, the annotator's own gate)": 1.0,
+     "voiced (-20 dB, a stricter gate)": 1.0
+    },
+    "frames_a_part_silent": 0,
+    "register_starved_frames": 0,
+    "order_blocked_frames": 0,
+    "chosen_all_silent": 0,
+    "max_tuples": 14406
+   }
+  ]
+ }
+}

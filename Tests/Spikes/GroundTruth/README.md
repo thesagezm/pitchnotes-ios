@@ -96,6 +96,34 @@ the gap is the real recording. What the split shows about it:
   of another pitch between the two is never split. This is also the single
   miss on the synthetic fixture.
 
+## Where the notes are lost (R-02's stage table)
+
+The annotator that made this proxy was measured stage by stage on this
+excerpt, with note counts and voiced-time coverage at every stage, and with
+the two suspects the board named — the **assignment** and the **part range
+filter** — relaxed one at a time. The full table is in
+**`Docs/R1-STAGE-LOSS.md`**; the machine-readable record is
+`r02-stage-stats.json` beside this file. Measured, on this excerpt:
+
+- **Neither suspect discards notes.** The range filter starved a part in
+  **0 of 3446 frames**; the order constraint emptied **0**; the assignment
+  never left a part silent in **0**. Widening every register by six
+  semitones moves **1.8%** of the part-frames and changes the note count by
+  **6** (346 → 352).
+- **The assignment MOVES notes rather than losing them.** With the parts
+  allowed to cross, **4662 of 17 230 part-frames (27%)** change their pitch
+  and **99 of the 346 notes** change — the label-swap error type the
+  split-half table above already showed. With no hand label there is
+  nothing that says which labelling is right.
+- **What does cost notes:** **64 of 410 note hypotheses (16%)** are dropped
+  as shorter than 90 ms, and 98 more are absorbed by de-glitching.
+- **Coverage is saturated here.** Both energy gates mark **100%** of the
+  excerpt voiced (this recording never falls 20 dB below its own median), so
+  coverage reads 100% at every stage and cannot localise the loss on this
+  material. It says where the *mix* is loud, not which part is singing.
+- The instrumented annotator **reproduces this proxy's 346 rows exactly**,
+  and the fixture regression still passes every row.
+
 ## Correcting it — the part of R-01 that needs ears
 
 1. Listen to the excerpt and edit `spirit_of_god_90-130_proxy.csv` in any
