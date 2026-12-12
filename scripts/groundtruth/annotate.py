@@ -328,7 +328,8 @@ def estimate_tuning(m, spacing=3, n_peaks=3, every=4, limit=40.0):
 
 # ----------------------------------------------------------- candidates ----
 
-def frame_candidates(rel_row, pitches, ranges, extra, max_states, spacing):
+def frame_candidates(rel_row, pitches, ranges, extra, max_states, spacing,
+                     peaks=None):
     """The pitches the tracker may choose from in this frame.
 
     First, PEAK SPACING. The pitches are taken strongest first and a pitch
@@ -352,6 +353,11 @@ def frame_candidates(rel_row, pitches, ranges, extra, max_states, spacing):
         p = pitches[i]
         if all(abs(p - q) >= spacing for q in kept):
             kept.append(p)
+    if peaks is not None:
+        # R-02: the salience's own peaks, before the register guarantees and
+        # the cap — the stage above this one, counted.
+        peaks.clear()
+        peaks.extend(kept)
     rank = {p: i for i, p in enumerate(kept)}
     must = set()
     for lo, hi in ranges:
@@ -366,10 +372,15 @@ def frame_candidates(rel_row, pitches, ranges, extra, max_states, spacing):
     return out
 
 
-def tuples_for(states, ranges, n_parts):
-    """Feasible ordered tuples: each part in its register, never below the
-    part beneath it (the tuple IS the part order). If a register is empty,
-    that part and everything above it are silent."""
+def tuples_for(states, ranges, n_parts, ordered=True):
+    """Feasible tuples: each part in its register, and — while `ordered` — never
+    below the part beneath it (the tuple IS the part order). If a register is
+    empty, that part and everything above it are silent.
+
+    With `ordered=False` (R-02's crossing experiment) the order constraint is
+    the ONLY thing that changes: a part is still silent only when its register
+    holds no candidate, and every part's choice is independent of the others.
+    """
     out = []
 
     def rec(i, prev, acc):
@@ -377,15 +388,33 @@ def tuples_for(states, ranges, n_parts):
             out.append(tuple(acc))
             return
         lo, hi = ranges[i]
-        opts = [s for s in states if lo <= s <= hi and s >= prev]
+        opts = [s for s in states if lo <= s <= hi and (not ordered or s >= prev)]
         if not opts:
-            out.append(tuple(acc) + (SILENT,) * (n_parts - i))
+            if ordered:
+                out.append(tuple(acc) + (SILENT,) * (n_parts - i))
+                return
+            rec(i + 1, -1000, acc + [SILENT])
             return
         for s in opts:
             rec(i + 1, s, acc + [s])
 
     rec(0, -1000, [])
     return out
+
+
+def ordered_feasible(states, ranges):
+    """Is there a choice with EVERY part sounding and never below the one
+    below it? Greedy: take the lowest candidate that clears the one below,
+    which leaves the most room for the parts above. R-02 uses this to tell
+    the two suspects apart: a frame where the registers are all stocked but
+    no ordered tuple exists is a frame the ORDER constraint emptied."""
+    prev = -1000
+    for lo, hi in ranges:
+        opts = [s for s in states if lo <= s <= hi and s >= prev]
+        if not opts:
+            return False
+        prev = min(opts)
+    return True
 
 
 # -------------------------------------------------------------- decoding ----
@@ -582,31 +611,83 @@ def decode(m, a, names, ranges):
     V_prev = T_prev = None
     back = []
     amp_track = []
-    stats = {"max_states": 0, "max_tuples": 0}
+    # R-02 stage counters: how many candidates the salience offers, how many of
+    # them a part's register may use, and where the note list thins out. Every
+    # count is of THINGS the pipeline made, so the table says which stage lost
+    # notes; none of it is an accuracy (there is no reference to be accurate
+    # against until a human corrects the proxy — R-01, D-71).
+    stats = {"max_states": 0, "max_tuples": 0, "frames": 0, "quiet_frames": 0,
+             "active_frames": 0, "candidates_total": 0,
+             "candidates_max": 0, "frames_over_cap": 0,
+             "frames_with_out_of_register": 0,
+             "out_of_register_total": 0, "carried_total": 0,
+             "peaks_total": 0, "peaks_max": 0,
+             "peaks_per_frame": [], "frame_candidates": [],
+             "frames_register_empty": 0, "frames_order_blocked": 0,
+             "frames_chosen_all_silent": 0, "frames_chosen_a_silent_part": 0,
+             "part_no_candidate_frames": {name: 0 for name in names},
+             "ranges": {name: list(r) for name, r in zip(names, ranges)},
+             "ordered_tuples": not a.allow_crossing, "per_part": {}}
+    def out_of_registers(p):
+        return all(not (lo <= p <= hi) for lo, hi in ranges)
     for t in range(n):
         row = rel[t]
+        stats["frames"] += 1
         if quiet[t]:
+            stats["quiet_frames"] += 1
+            stats["peaks_per_frame"].append(0)
+            stats["frame_candidates"].append([])
             T = [(SILENT,) * n_parts]
             rel_vec = np.zeros(NP); cand = np.zeros(NP, dtype=bool)
             carry = {}
         else:
+            stats["active_frames"] += 1
+            peaks = []
             states = frame_candidates(row, pitches, ranges, a.extra,
-                                      a.max_states, a.spacing)
+                                      a.max_states, a.spacing, peaks=peaks)
+            stats["peaks_total"] += len(peaks)
+            stats["peaks_max"] = max(stats["peaks_max"], len(peaks))
+            stats["peaks_per_frame"].append(len(peaks))
+            stats["candidates_total"] += len(states)
+            stats["candidates_max"] = max(stats["candidates_max"],
+                                           len(states))
+            stats["frames_over_cap"] += int(len(states) > a.max_states)
+            oor = sum(1 for s in states if out_of_registers(s))
+            stats["frames_with_out_of_register"] += int(oor > 0)
+            stats["out_of_register_total"] += oor
+            # R-02: the two suspects, counted per frame. A register with no
+            # candidate is the RANGE filter starving a part; a frame whose
+            # registers are all stocked but which has no ordered tuple is the
+            # ORDER constraint emptying it.
+            reg_has = [any(lo <= s <= hi for s in states)
+                       for lo, hi in ranges]
+            for k, has in enumerate(reg_has):
+                if not has:
+                    stats["part_no_candidate_frames"][names[k]] += 1
+            if not all(reg_has):
+                stats["frames_register_empty"] += 1
+            elif a.allow_crossing is False and not ordered_feasible(
+                    sorted(states), ranges):
+                stats["frames_order_blocked"] += 1
             for st in list(carry):
                 carry[st] *= a.carry_decay
                 if carry[st] < a.carry_min:
                     del carry[st]
             # a pitch that dipped may still be held, but only into the room
             # the bound leaves: the strongest carried pitches first
+            n_before_carry = len(states)
             room = a.max_states - len(states)
             for st, _c in sorted(carry.items(), key=lambda kv: -kv[1])[:max(0, room)]:
                 states.add(st)
+            stats["carried_total"] += len(states) - n_before_carry
             rel_vec = np.zeros(NP); cand = np.zeros(NP, dtype=bool)
             for st in states:
                 r = max(float(row[idx[st]]), carry.get(st, 0.0))
                 carry[st] = r
                 rel_vec[st] = r; cand[st] = True
-            T = tuples_for(sorted(states), ranges, n_parts)
+            stats["frame_candidates"].append(sorted(int(s) for s in states))
+            T = tuples_for(sorted(states), ranges, n_parts,
+                           ordered=not a.allow_crossing)
             stats["max_states"] = max(stats["max_states"], len(states))
             stats["max_tuples"] = max(stats["max_tuples"], len(T))
             if len(T) > a.max_tuples:
@@ -642,6 +723,14 @@ def decode(m, a, names, ranges):
         if bp is not None:
             state = int(bp[state])
     seq.reverse()
+    # R-02: what the assignment actually chose — a tuple may leave a part
+    # silent, and that silence is a lost note.
+    for tt in seq:
+        live = sum(1 for v in tt if v != SILENT)
+        if live == 0:
+            stats["frames_chosen_all_silent"] += 1
+        if live < n_parts:
+            stats["frames_chosen_a_silent_part"] += 1
 
     out = {"wav": a.wav, "t0": a.t0, "t1": a.t1, "sr": m["sr"], "fps": fps,
            "n_fft": m["n_fft"], "bin_hz": bin_hz, "tuning_cents": tuning,
@@ -661,9 +750,31 @@ def decode(m, a, names, ranges):
         raw_runs = len(runs_of(path))
         if a.deglitch > 0:
             path = deglitch(path, a.deglitch)
+        runs_after_deglitch = len(runs_of(path))
         notes = [nt for nt in segments(path, fps, a.t0, min_dur=a.min_dur)
                  if nt["midi"] >= 0]
         notes = refine_onsets(notes, amp_track, fps, a.t0, frac=a.onset_frac)
+        # R-02 per-part stage counts. The part's own path is the assignment's
+        # decision for every frame; the runs are the note hypotheses, and each
+        # filter between them is a stage that can lose a note.
+        sung = int((path >= 0).sum())
+        stats["per_part"][name] = {
+            "range": list(PARTS[name]),
+            "raw_runs": raw_runs,                     # hypotheses, as decoded
+            "runs_after_deglitch": runs_after_deglitch,
+            "runs_under_min_dur": runs_after_deglitch - len(notes),
+            "notes": len(notes),
+            "sung_frames": sung, "frames": n,
+            "active_frames": stats["active_frames"],
+            "sung_s": sung / fps,
+            "active_s": stats["active_frames"] / fps,
+            "note_s": sum(nn["end_s"] - nn["start_s"] for nn in notes),
+            "pitches": sorted(set(int(v) for v in path if v >= 0)),
+            # None, not NaN: the output JSON is written with allow_nan=False,
+            # and a part that never sounds must not break --out.
+            "median_midi": float(np.median([v for v in path if v >= 0]))
+            if sung else None,
+        }
         out["parts"][name] = notes
         out["path"][name] = [int(v) for v in path]
         cf = []
@@ -767,6 +878,12 @@ def add_args(ap):
     ap.add_argument("--unexplained-pen", type=float, default=1.0)
     ap.add_argument("--explained-w", type=float, default=1.0)
     ap.add_argument("--unison-pen", type=float, default=2.0)
+    ap.add_argument("--allow-crossing", action="store_true",
+                    help="let parts cross (the Viterbi's ordered-tuple "
+                         "constraint off). R-02 measures what the no-crossing "
+                         "assumption costs: the parts are the ASCENDING pitches "
+                         "of the moment, so a crossing moves a note to a "
+                         "neighbour part — the known error type above.")
     ap.add_argument("--deglitch", type=int, default=8)
     ap.add_argument("--min-dur", type=float, default=0.09)
     ap.add_argument("--onset-frac", type=float, default=0.5)
