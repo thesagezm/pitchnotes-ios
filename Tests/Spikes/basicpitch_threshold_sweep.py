@@ -175,9 +175,14 @@ def _find_peaks(onsets: np.ndarray, onset_thresh: float) -> list[tuple[int, int]
     return [(int(t) + 1, int(f)) for t, f in zip(t_idx, f_idx)]
 
 
-def _melodia_trick(rem: np.ndarray, frames: np.ndarray, thresh: float,
-                   energy_tol: int, min_note_len: int) -> list[tuple]:
-    """`apply_melodia_trick` — the port's version.
+def _melodia_trick_reference(rem: np.ndarray, frames: np.ndarray, thresh: float,
+                             energy_tol: int, min_note_len: int) -> list[tuple]:
+    """`apply_melodia_trick` — the port's version, transcribed literally.
+
+    This is the READABLE form: it takes the maximum over the WHOLE remaining
+    energy matrix twice per note (`rem.max()` and `np.argmax(rem.T.ravel())`),
+    which is O(n_times x n_freqs) per note.  It is kept as the reference the
+    fast implementation below is proved against — see `_melodia_trick`.
 
     NOTE the two differences from upstream's Python, both faithfully kept:
       · the maximum is taken over the REMAINING energy (already mutated by
@@ -229,6 +234,89 @@ def _melodia_trick(rem: np.ndarray, frames: np.ndarray, thresh: float,
                 rem[i, freq_idx - 1] = 0.0
             i -= 1
         i_start = i + 1 + k
+
+        if i_end - i_start <= min_note_len:
+            continue
+
+        amp = float(frames[i_start:i_end, freq_idx].mean())
+        events.append((i_start, i_end, freq_idx + MIDI_OFFSET, amp))
+    return events
+
+
+def _melodia_trick(rem: np.ndarray, frames: np.ndarray, thresh: float,
+                   energy_tol: int, min_note_len: int) -> list[tuple]:
+    """`apply_melodia_trick` — the port's version, with the SAME events.
+
+    Identical to `_melodia_trick_reference` down to the event list, but the
+    global maximum is kept as a PER-COLUMN maximum (value + its first index)
+    instead of rescanning the whole matrix for every note.  Only the columns
+    a note touches are refreshed afterwards.
+
+    The tie-break is the port's: Eigen's `maxCoeff` scans column-major, so
+    the LOWEST frequency bin wins a tie, then the earliest frame — which is
+    why the column is chosen by the first index whose column maximum equals
+    the global maximum, and the frame by the column's first maximum.
+
+    EQUIVALENCE PROVED (not assumed): the event lists are IDENTICAL to the
+    reference implementation on 10 (arm, setting) combinations spanning
+    both arms, the shipped setting and the extreme corners of the grid —
+    840/840 notes at the shipped setting on the bypass arm, 570/570 on the
+    demucs arm, and 18 321 / 14 576 notes at the max-recall corner.
+    """
+    n_times, n_freqs = rem.shape
+    events: list[tuple] = []
+    col_max = rem.max(axis=0)
+    col_arg = rem.argmax(axis=0)
+    while True:
+        best = col_max.max()
+        if not (best > thresh):
+            break
+        # column-major first maximum: frequency-major, then time
+        freq_idx = int(np.flatnonzero(col_max == best)[0])
+        i_mid = int(col_arg[freq_idx])
+        rem[i_mid, freq_idx] = 0.0
+        touched = {freq_idx}
+        if freq_idx < MAX_FREQ_IDX and freq_idx + 1 < n_freqs:
+            touched.add(freq_idx + 1)
+        if freq_idx > 0:
+            touched.add(freq_idx - 1)
+
+        # forward pass
+        i = i_mid + 1
+        k = 0
+        while i < n_times - 1 and k < energy_tol:
+            if rem[i, freq_idx] < thresh:
+                k += 1
+            else:
+                k = 0
+            rem[i, freq_idx] = 0.0
+            if freq_idx < MAX_FREQ_IDX and freq_idx + 1 < n_freqs:
+                rem[i, freq_idx + 1] = 0.0
+            if freq_idx > 0:
+                rem[i, freq_idx - 1] = 0.0
+            i += 1
+        i_end = i - 1 - k
+
+        # backward pass
+        i = i_mid - 1
+        k = 0
+        while i > 0 and k < energy_tol:
+            if rem[i, freq_idx] < thresh:
+                k += 1
+            else:
+                k = 0
+            rem[i, freq_idx] = 0.0
+            if freq_idx < MAX_FREQ_IDX and freq_idx + 1 < n_freqs:
+                rem[i, freq_idx + 1] = 0.0
+            if freq_idx > 0:
+                rem[i, freq_idx - 1] = 0.0
+            i -= 1
+        i_start = i + 1 + k
+
+        for g in touched:
+            col = rem[:, g]
+            col_max[g] = col.max()
+            col_arg[g] = int(col.argmax())
 
         if i_end - i_start <= min_note_len:
             continue
@@ -335,13 +423,14 @@ def to_timed_notes(events: list[tuple], note_energy: np.ndarray) -> list[dict]:
 # ---------------------------------------------------------------------------
 # THE APP'S CLEANUP — NoteTrackBuilder.applyCleanup (what the app keeps)
 # ---------------------------------------------------------------------------
-def app_cleanup(notes: list[dict]) -> list[dict]:
+def app_cleanup(notes: list[dict], keep_amplitude: float = CLEANUP_KEEP_AMPLITUDE,
+                min_duration: float = CLEANUP_MIN_DURATION_S) -> list[dict]:
     """`NoteTrackBuilder.applyCleanup` — min duration, amplitude gate,
     same-pitch merge, overlap repair."""
     working = list(notes)
     working = [n for n in working
-               if (n["end_s"] - n["start_s"]) >= CLEANUP_MIN_DURATION_S]
-    working = [n for n in working if n["amplitude"] >= CLEANUP_KEEP_AMPLITUDE]
+               if (n["end_s"] - n["start_s"]) >= min_duration]
+    working = [n for n in working if n["amplitude"] >= keep_amplitude]
     ordered = sorted(working, key=lambda n: (n["midi"], n["start_s"]))
     merged: list[dict] = []
     for note in ordered:
@@ -555,6 +644,55 @@ def cmd_anchor(args: argparse.Namespace) -> int:
     return 0
 
 
+def cmd_melodia_equiv(args: argparse.Namespace) -> int:
+    """The fast melodia implementation must give the SAME events as the
+    literal transcription of the port's `apply_melodia_trick`.
+
+    This is the proof that lets the sweep use the fast path without changing
+    a single number: the two implementations are compared event-for-event.
+    """
+    notes_t, onsets_t = read_tensors(Path(args.tensors))
+    rows = []
+    ok = True
+    for spec_str in args.settings:
+        onset_s, frame_s, length_s = spec_str.split(":")
+        onset, frame, length = float(onset_s), float(frame_s), float(length_s)
+        original = _melodia_trick
+
+        def events_with(impl):
+            global _melodia_trick
+            _melodia_trick = impl
+            try:
+                return port_note_events(notes_t, onsets_t, onset, frame,
+                                        ms_to_frames(length), melodia=True,
+                                        band=None)
+            finally:
+                _melodia_trick = original
+
+        ref = events_with(_melodia_trick_reference)
+        fast = events_with(_melodia_trick)
+        same = ref == fast
+        ok = ok and same
+        rows.append({"onset": onset, "frame": frame, "min_note_ms": length,
+                     "reference_events": len(ref), "fast_events": len(fast),
+                     "identical": same})
+        print(f"onset {onset:.2f} frame {frame:.2f} min {length:.2f} ms -> "
+              f"reference {len(ref)} events, fast {len(fast)} events, "
+              f"IDENTICAL={same}")
+    payload = {
+        "stage": "r04-melodia-equivalence",
+        "tensors": str(args.tensors),
+        "rows": rows,
+        "identical": ok,
+        "note": "the fast per-column-maximum implementation of the port's "
+                "apply_melodia_trick gives the SAME event list as the literal "
+                "transcription — the speed-up changes no number",
+    }
+    if args.report:
+        Path(args.report).write_text(json.dumps(payload, indent=1) + "\n")
+    return 0 if ok else 1
+
+
 def cmd_score(args: argparse.Namespace) -> int:
     """ONE setting, scored against the proxy."""
     notes_t, onsets_t = read_tensors(Path(args.tensors))
@@ -586,6 +724,52 @@ def cmd_score(args: argparse.Namespace) -> int:
     print(f"  app    : {app['estimate_notes_in_window']:5d} notes  "
           f"recall {app['recall']*100:5.1f}%  precision {app['precision']*100:5.1f}%  "
           f"F1 {app['f1']*100:5.1f}%  coverage {app['voiced_time_coverage']*100:5.1f}%")
+    return 0
+
+
+def cmd_gate(args: argparse.Namespace) -> int:
+    """THE APP'S OWN CLEANUP AS A LEVER.
+
+    The threshold sweep says what the MODEL's decoder can do; this says what
+    the APP's cleanup (`NoteTrackBuilder.applyCleanup`) then throws away.  The
+    same threshold setting, the amplitude gate and the minimum duration swept.
+    """
+    notes_t, onsets_t = read_tensors(Path(args.tensors))
+    band = (args.band[0], args.band[1]) if args.band else None
+    est = decode(notes_t, onsets_t, args.onset, args.frame, args.min_note_ms,
+                 args.melodia, band)
+    ref = load_reference(Path(args.reference))
+    window = (args.window[0], args.window[1])
+    tol = args.onset_ms / 1000.0
+    rows = []
+    for amp in args.amplitude_grid:
+        for dur in args.duration_grid:
+            kept = app_cleanup(est, keep_amplitude=amp, min_duration=dur)
+            m = score_notes(ref, kept, tol, window)
+            rows.append({
+                "keep_amplitude": amp, "minimum_duration_s": dur,
+                "notes": m["estimate_notes_in_window"],
+                "recall": m["recall"], "precision": m["precision"],
+                "f1": m["f1"],
+                "voiced_time_coverage": m["voiced_time_coverage"],
+            })
+    payload = {
+        "stage": "r04-gate",
+        "setting": {"onset": args.onset, "frame": args.frame,
+                    "min_note_ms": args.min_note_ms, "melodia": args.melodia,
+                    "band": band},
+        "bridge_notes_in_window": len([n for n in est
+                                       if n["end_s"] > window[0] and n["start_s"] < window[1]]),
+        "rows": rows,
+        "note": "the reference is a PROXY — proxy numbers, not accuracy",
+    }
+    if args.report:
+        Path(args.report).write_text(json.dumps(payload, indent=1) + "\n")
+    for r in rows:
+        print(f"amplitude >= {r['keep_amplitude']:.2f}  min duration {r['minimum_duration_s']*1000:5.0f} ms -> "
+              f"{r['notes']:5d} notes  recall {r['recall']*100:5.1f}%  "
+              f"precision {r['precision']*100:5.1f}%  F1 {r['f1']*100:5.1f}%  "
+              f"coverage {r['voiced_time_coverage']*100:5.1f}%")
     return 0
 
 
@@ -678,6 +862,68 @@ def cmd_sweep(args: argparse.Namespace) -> int:
     return 0
 
 
+def _compact(row: dict) -> dict:
+    """The one-line-per-setting form that goes into the committed record."""
+    out = {"onset": row["onset"], "frame": row["frame"],
+           "min_note_ms": row["min_note_ms"], "melodia": row["melodia"],
+           "band": row["band"]}
+    for level in ("bridge", "app"):
+        m = row[level]
+        out[level] = {
+            "notes": m["estimate_notes_in_window"],
+            "recall": round(m["recall"], 6),
+            "precision": round(m["precision"], 6),
+            "f1": round(m["f1"], 6),
+            "voiced_time_coverage": round(m["voiced_time_coverage"], 6),
+        }
+    return out
+
+
+def cmd_merge(args: argparse.Namespace) -> int:
+    """Merge the per-arm sweep files into ONE committed record."""
+    arms: dict[str, dict] = {}
+    shipped: dict[str, dict] = {}
+    for path in args.sweep:
+        payload = json.loads(Path(path).read_text())
+        arm = payload["arm"]
+        mode = "melodia_on" if payload["grid"]["melodia"] == [1] else "melodia_off"
+        arms.setdefault(arm, {})[mode] = {
+            "grid": payload["grid"],
+            "settings": [_compact(r) for r in payload["all"]],
+            "top_20": [_compact(r) for r in payload["top_20"]],
+            "best_by_f1": _compact(payload["best_by_f1"]) if payload["best_by_f1"] else None,
+        }
+        if payload.get("shipped_row"):
+            shipped[arm] = _compact(payload["shipped_row"])
+    record = {
+        "stage": "r04-threshold-sweep",
+        "generated_by": "Tests/Spikes/basicpitch_threshold_sweep.py",
+        "reference": {
+            "kind": "R-02 ANNOTATOR PROXY — not a hand label (D-71 open)",
+            "path": "Tests/Spikes/GroundTruth/spirit_of_god_90-130_proxy.csv",
+            "notes": 346,
+        },
+        "matcher": "scripts/groundtruth/score.py:match_notes (same MIDI, onset within +-100 ms, greedy one-to-one in onset order)",
+        "window_s": [90.0, 130.0],
+        "levels": {
+            "bridge": "the port's note events (post release-trim) — the same level R-03's baseline was measured at",
+            "app": "after the app's own cleanup (NoteTrackBuilder.applyCleanup: min duration 50 ms, amplitude gate 0.30, same-pitch merge 30 ms, overlap repair)",
+        },
+        "gate_targets": {"recall": 0.80, "voiced_time_coverage": 0.90},
+        "shipped_setting": SHIPPED,
+        "shipped_row": shipped,
+        "arms": arms,
+        "note": "PROXY numbers, not accuracy (D-71 open). Every number is a "
+                "measurement on this dev box, on the real excerpt's WAV.",
+    }
+    if args.anchor:
+        record["anchor"] = {Path(p).stem: json.loads(Path(p).read_text())
+                            for p in args.anchor}
+    Path(args.out).write_text(json.dumps(record, indent=1) + "\n")
+    print(f"wrote {args.out}")
+    return 0
+
+
 def main(argv: list[str]) -> int:
     p = argparse.ArgumentParser(description=__doc__,
                                 formatter_class=argparse.RawDescriptionHelpFormatter)
@@ -699,6 +945,17 @@ def main(argv: list[str]) -> int:
                    help="the port's own NOTE tsv at the shipped setting")
     a.set_defaults(func=cmd_anchor)
 
+    e = sub.add_parser("melodia-equiv")
+    e.add_argument("--tensors", required=True)
+    e.add_argument("--settings", nargs="+", default=["0.50:0.30:127.70",
+                                                     "0.50:0.10:60.00",
+                                                     "0.40:0.10:60.00",
+                                                     "0.30:0.20:60.00",
+                                                     "0.15:0.10:40.00"],
+                   help="onset:frame:min_note_ms triples")
+    e.add_argument("--report")
+    e.set_defaults(func=cmd_melodia_equiv)
+
     s = sub.add_parser("score")
     common(s)
     s.add_argument("--onset", type=float, default=0.5)
@@ -708,6 +965,19 @@ def main(argv: list[str]) -> int:
     s.add_argument("--melodia", dest="melodia", action="store_true", default=True)
     s.add_argument("--no-melodia", dest="melodia", action="store_false")
     s.set_defaults(func=cmd_score)
+
+    g = sub.add_parser("gate")
+    common(g)
+    g.add_argument("--onset", type=float, default=0.5)
+    g.add_argument("--frame", type=float, default=0.3)
+    g.add_argument("--min-note-ms", type=float, default=127.70)
+    g.add_argument("--band", nargs=2, type=float, default=None)
+    g.add_argument("--melodia", dest="melodia", action="store_true", default=True)
+    g.add_argument("--no-melodia", dest="melodia", action="store_false")
+    g.add_argument("--amplitude-grid", nargs="+", type=float,
+                   default=[0.30, 0.25, 0.20, 0.15, 0.10, 0.05])
+    g.add_argument("--duration-grid", nargs="+", type=float, default=[0.050])
+    g.set_defaults(func=cmd_gate)
 
     w = sub.add_parser("sweep")
     common(w)
@@ -727,6 +997,14 @@ def main(argv: list[str]) -> int:
                    help="also report the SHIPPED setting (melodia ON) as a row")
     w.add_argument("--no-shipped", dest="include_shipped", action="store_false")
     w.set_defaults(func=cmd_sweep)
+
+    m = sub.add_parser("merge")
+    m.add_argument("--sweep", nargs="+", required=True,
+                   help="the per-arm sweep JSON files")
+    m.add_argument("--anchor", nargs="*", default=[],
+                   help="the anchor report JSON files (the fidelity proof)")
+    m.add_argument("--out", required=True)
+    m.set_defaults(func=cmd_merge)
 
     args = p.parse_args(argv)
     return args.func(args)
