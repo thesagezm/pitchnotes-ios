@@ -547,6 +547,83 @@ def cmd_compare(args: argparse.Namespace) -> int:
     return 0
 
 
+def cmd_cleanup(args: argparse.Namespace) -> int:
+    """the port's notes -> the app's CONTRACT NoteTrack.
+
+    `NoteTrackBuilder.applyCleanup` (Engine/Sources/EngineCore/Transcription/
+    NoteTrackBuilder.swift), step for step:
+      1. RANGE FILTER    — VOCALS has no preset, so NO range filter;
+      2. MIN DURATION    — `duration_s >= minimumDurationSeconds` (0.050);
+      3. AMPLITUDE GATE  — `amplitude >= keepAmplitude` (0.30);
+      4. SAME-PITCH MERGE— same pitch within `mergeGapSeconds` (0.030);
+      5. OVERLAP REPAIR — the earlier note's sustain is truncated at the
+         later note's onset; a swallowed note is DROPPED.
+    """
+    notes = _read_notes_tsv(Path(args.notes))
+    steps: list[dict] = []
+    working = list(notes)
+    steps.append({"stage": "engine note events", "kept": len(working),
+                  "dropped": 0})
+
+    before = len(working)
+    working = [n for n in working if (n[1] - n[0]) >= args.min_duration]
+    steps.append({"stage": f"min duration (>= {args.min_duration:.3f} s)",
+                  "kept": len(working), "dropped": before - len(working)})
+
+    before = len(working)
+    working = [n for n in working if n[3] >= args.keep_amplitude]
+    steps.append({"stage": f"amplitude gate (>= {args.keep_amplitude:.2f})",
+                  "kept": len(working), "dropped": before - len(working)})
+
+    before = len(working)
+    ordered = sorted(working, key=lambda n: (n[2], n[0]))
+    merged: list[tuple] = []
+    for note in ordered:
+        if merged and merged[-1][2] == note[2] and note[0] - merged[-1][1] <= args.merge_gap:
+            last = merged[-1]
+            merged[-1] = (last[0], max(last[1], note[1]), last[2],
+                          (last[3] + note[3]) / 2.0)
+            continue
+        merged.append(note)
+    working = merged
+    steps.append({"stage": f"same-pitch merge (<= {args.merge_gap:.3f} s)",
+                  "kept": len(working), "dropped": before - len(working)})
+
+    before = len(working)
+    ordered = sorted(working, key=lambda n: (n[0], n[2]))
+    result: list[tuple] = []
+    swallowed = 0
+    for note in ordered:
+        if result and note[0] < result[-1][1]:
+            last = result[-1]
+            truncated = (last[0], note[0], last[2], last[3])
+            if truncated[1] - truncated[0] > 0:
+                result[-1] = truncated
+            else:
+                result.pop()
+                swallowed += 1
+        result.append(note)
+    working = result
+    steps.append({"stage": "overlap repair", "kept": len(working),
+                  "dropped": before - len(working), "swallowed": swallowed})
+
+    total_s = sum(n[1] - n[0] for n in working)
+    payload = {
+        "stage": "cleanup",
+        "input_notes": len(notes),
+        "output_notes": len(working),
+        "note_time_s": total_s,
+        "steps": steps,
+        "options": {
+            "minimumDurationSeconds": args.min_duration,
+            "keepAmplitude": args.keep_amplitude,
+            "mergeGapSeconds": args.merge_gap,
+        },
+    }
+    write_report(Path(args.report) if args.report else None, payload)
+    return 0
+
+
 def main(argv: list[str]) -> int:
     parser = argparse.ArgumentParser(description=__doc__,
                                      formatter_class=argparse.RawDescriptionHelpFormatter)
@@ -597,6 +674,14 @@ def main(argv: list[str]) -> int:
     p.add_argument("--tensors")
     p.add_argument("--report")
     p.set_defaults(func=cmd_python)
+
+    p = sub.add_parser("cleanup", help="the port's notes -> the app's contract NoteTrack")
+    p.add_argument("--notes", required=True)
+    p.add_argument("--min-duration", type=float, default=0.050)
+    p.add_argument("--keep-amplitude", type=float, default=0.30)
+    p.add_argument("--merge-gap", type=float, default=0.030)
+    p.add_argument("--report")
+    p.set_defaults(func=cmd_cleanup)
 
     p = sub.add_parser("compare", help="compare two note lists")
     p.add_argument("--a", required=True)

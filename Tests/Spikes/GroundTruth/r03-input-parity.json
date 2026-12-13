@@ -1,0 +1,203 @@
+{
+  "chain": [
+    {
+      "channels": 2,
+      "clipped_samples": 0,
+      "dc_offset": 2.2810896882290576e-05,
+      "peak_abs": 0.985321044921875,
+      "peak_dbfs": -0.12844482515872577,
+      "rms": 0.12907930839249665,
+      "rms_dbfs": -17.78286740427294,
+      "sample_rate": 44100,
+      "stage": "1 source decode"
+    },
+    {
+      "clipped_samples": 0,
+      "peak_abs": 0.985321044921875,
+      "rms_dbfs": -17.78286740427294,
+      "sha256": "840024327add52fbb8e0302e61b256920331f76dccf15a895dc83811978e4f8a",
+      "stage": "2 staging mix (f32, 44.1 kHz, 2 ch)"
+    },
+    {
+      "clipped_samples": 0,
+      "peak_abs": 0.7191009521484375,
+      "peak_dbfs": -2.8642027240982246,
+      "rms_dbfs": -17.78286740427294,
+      "sha256": "566d0c048c2d56fb89e4a6f4aedfbff709813f02f7c2012fa695968484ed7402",
+      "stage": "3 bypass stem (PCM16 mono 44.1 kHz)"
+    },
+    {
+      "clipped_samples": 0,
+      "peak_abs": 0.6824774742126465,
+      "peak_dbfs": -3.3182335666698966,
+      "rms_dbfs": -17.800499746120973,
+      "sha256": "e1f2bb2f6b186fa98c4009a53da9ce60aec3f960c6bbc050773690b94a4640cc",
+      "stage": "4 transcriber input (f32 mono 22.05 kHz)"
+    }
+  ],
+  "channel_fold": {
+    "fold_energy_loss_db": -1.3325886772975264,
+    "fold_energy_loss_pct": 26.423159901205796,
+    "l_r_correlation": 0.47415869149178713,
+    "note": "the BYPASS arm's channel MEAN cancels energy that is present in BOTH channels",
+    "seconds_over_10pct_loss": 112,
+    "worst_second_loss_pct": 68.48591372421696
+  },
+  "cleanup": {
+    "after_amplitude_gate": 780,
+    "after_min_duration": 795,
+    "after_overlap_repair": 375,
+    "after_same_pitch_merge": 384,
+    "engine_events": 840,
+    "merge_detail": "402 merges performed; 365 of them at a gap of EXACTLY 0.0000 s (the same pitch reported twice at the same onset); max gap 0.0116 s",
+    "note_time_s": 82.96580497999989,
+    "steps": [
+      {
+        "dropped": 45,
+        "stage": "min duration (>= 0.050 s)"
+      },
+      {
+        "dropped": 15,
+        "stage": "amplitude gate (>= 0.30)"
+      },
+      {
+        "dropped": 396,
+        "stage": "same-pitch merge (<= 0.030 s)"
+      },
+      {
+        "dropped": 9,
+        "stage": "overlap repair",
+        "swallowed": 9
+      }
+    ]
+  },
+  "environment": {
+    "basic_pitch": "0.4.0 (Spotify), ONNX path, no TensorFlow",
+    "host": "Linux dev box, Python 3.12.3, numpy 1.26.4, g++ 13.3.0",
+    "note": "NOT a device measurement. NOT an accuracy measurement (no hand label \u2014 D-71).",
+    "onnx_runtime": "1.24.2 (linux-x64) \u2014 the SHIPPED version (D-39)",
+    "weights": {
+      "nmp.onnx": "2c3c1d144bfa61ad236e92e169c13535c880469a12a047d4e73451f2c059a0ec",
+      "note": "the ICASSP-2022 weights \u2014 TIER C per D-46 (study/sideload only); never in git"
+    }
+  },
+  "input_facts": {
+    "channels": 1,
+    "clipped": false,
+    "gain": "NONE anywhere in the transcriber path",
+    "note": "the only clamp in the whole path is PCMWavWriter's +/-1 at the STEM write; nothing clips here",
+    "peak_dbfs": -3.3182335666698966,
+    "rms_dbfs": -17.800499746120973,
+    "sample_rate": 22050
+  },
+  "parity": {
+    "matched": 839,
+    "only_in_port": 1,
+    "only_in_python": 2,
+    "onset_offset_ms": {
+      "max": 46.626758000002155,
+      "mean": 3.518332222884352
+    },
+    "port_notes": 840,
+    "python_original_notes": 841,
+    "tensor_max_abs_diff": 1.192093e-07,
+    "tensor_mean_abs_diff": 1.338293e-10,
+    "verdict": "THE PORT IS FAITHFUL \u2014 840 vs 841 notes, 839 matched, tensors identical to float32 epsilon"
+  },
+  "polyphony": {
+    "app_note_list": {
+      "frames_with_0_pct": 18.9,
+      "max": 6,
+      "mean_simultaneous_notes": 1.93
+    },
+    "note": "the reference tracker (R-02) has 5 parts singing in EVERY frame; the model reports a median of 2 simultaneous pitches",
+    "reference_tracker_parts_singing": 5,
+    "threshold_0_15": {
+      "frames_with_0_pct": 3.0,
+      "frames_with_ge4_pct": 87.5,
+      "mean_pitches_per_frame": 6.01
+    },
+    "threshold_0_20": {
+      "frames_with_0_pct": 6.5,
+      "frames_with_ge4_pct": 64.3,
+      "mean_pitches_per_frame": 3.88
+    },
+    "threshold_0_30": {
+      "frames_with_0_pct": 14.5,
+      "frames_with_ge4_pct": 24.5,
+      "mean_pitches_per_frame": 2.38
+    }
+  },
+  "posterior": {
+    "bins": 88,
+    "frames": 11180,
+    "frames_flat_max_minus_median_lt_0_05_pct": 3.1,
+    "mean_max_per_frame": 0.5709,
+    "mean_median_per_frame": 0.1016,
+    "note": "the posterior has a FLOOR of ~0.10: the model puts a value on EVERY one of the 88 pitches",
+    "percentiles": {
+      "p1": 0.09089,
+      "p100": 0.90986,
+      "p25": 0.09909,
+      "p5": 0.09522,
+      "p50": 0.10151,
+      "p75": 0.10652,
+      "p90": 0.12585,
+      "p99": 0.55763
+    }
+  },
+  "posterior_recall_of_reference_pitches": {
+    "0.12": 0.67,
+    "0.15": 0.575,
+    "0.20": 0.477,
+    "0.25": 0.407,
+    "0.30": 0.346,
+    "0.40": 0.248,
+    "0.50": 0.178,
+    "0.60": 0.116,
+    "note": "the reference is R-02's ANNOTATOR PROXY, not a hand label (D-71) \u2014 a PROXY, not truth",
+    "parts_carried_per_frame": {
+      "0.12": {
+        "ge3_pct": 73.5,
+        "ge4_pct": 54.1,
+        "mean_of_5": 3.34,
+        "zero_pct": 4.5
+      },
+      "0.15": {
+        "ge3_pct": 63.6,
+        "ge4_pct": 41.1,
+        "mean_of_5": 2.87,
+        "zero_pct": 7.7
+      },
+      "0.20": {
+        "ge3_pct": 48.8,
+        "ge4_pct": 25.9,
+        "mean_of_5": 2.38,
+        "zero_pct": 12.0
+      },
+      "0.30": {
+        "ge3_pct": 30.1,
+        "ge4_pct": 8.6,
+        "mean_of_5": 1.73,
+        "zero_pct": 21.3
+      },
+      "0.50": {
+        "ge3_pct": 6.1,
+        "ge4_pct": 0.0,
+        "mean_of_5": 0.89,
+        "zero_pct": 42.4
+      }
+    },
+    "reference_frames": 3429
+  },
+  "row": "R-03",
+  "source": {
+    "channels": 2,
+    "duration_s": 130.0,
+    "note": "the copyrighted audio stays OUT of git; only hashes are committed",
+    "path": "/home/sagestation/code/r1-work/chan/spirit_0_130_stereo.wav",
+    "sample_rate": 44100,
+    "sha256": "91e7d531534ffb0dbc9ebb911dd746565b6d4402533fa00c4f5e8ef6149e9c25"
+  },
+  "title": "INPUT PARITY \u2014 the exact WAV the transcriber receives; port vs the Python original"
+}
