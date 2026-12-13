@@ -71,6 +71,80 @@
       }
     ]
   },
+  "demucs_arm": {
+    "band_loss_db": {
+      "120_200": -2.52,
+      "1300_2000": -0.59,
+      "200_300": -3.26,
+      "300_500": -1.53,
+      "500_800": -0.28,
+      "6000_11000": -0.08,
+      "60_120": -8.48
+    },
+    "conclusion": "the separator moves the BASS VOICE into the 'instrumental' stem \u2014 the bass fundamental band (60-120 Hz) loses 8.5 dB while everything above 1.3 kHz loses < 0.6 dB",
+    "correlation_with_bypass_stem": 0.8854,
+    "energy_moved_out_of_vocals_pct": 31.78,
+    "kind": "the DEFAULT arm \u2014 htdemucs (8 s windows / 2 s overlap, 4 threads)",
+    "matched": 569,
+    "note_time_s": 151.15,
+    "notes_by_midi_band": {
+      "high_70_79": {
+        "bypass": 55,
+        "demucs": 49,
+        "kept_pct": 89.1
+      },
+      "low_21_47": {
+        "bypass": 160,
+        "demucs": 37,
+        "kept_pct": 23.1
+      },
+      "mid_60_69": {
+        "bypass": 236,
+        "demucs": 178,
+        "kept_pct": 75.4
+      },
+      "midlow_48_59": {
+        "bypass": 388,
+        "demucs": 305,
+        "kept_pct": 78.6
+      }
+    },
+    "notes_by_part": {
+      "BARITENOR": {
+        "bypass": 604,
+        "demucs": 480,
+        "kept_pct": 79.5
+      },
+      "BARITONE": {
+        "bypass": 564,
+        "demucs": 437,
+        "kept_pct": 77.5
+      },
+      "BASS": {
+        "bypass": 308,
+        "demucs": 198,
+        "kept_pct": 64.3
+      },
+      "T1": {
+        "bypass": 542,
+        "demucs": 424,
+        "kept_pct": 78.2
+      },
+      "T2": {
+        "bypass": 578,
+        "demucs": 464,
+        "kept_pct": 80.3
+      }
+    },
+    "onset_offset_max_ms": 37.86,
+    "onset_offset_mean_ms": 3.577,
+    "peak_dbfs": -3.408,
+    "port_notes": 570,
+    "python_original_notes": 571,
+    "residual_correlation_with_instrumental_stem": 0.9986,
+    "rms_dbfs": -19.444,
+    "stem_sha256": "a089e392fe8d30a209b51c752ae76ae16b02d705378035ca8c33b3847106b4a4"
+  },
   "environment": {
     "basic_pitch": "0.4.0 (Spotify), ONNX path, no TensorFlow",
     "host": "Linux dev box, Python 3.12.3, numpy 1.26.4, g++ 13.3.0",
@@ -80,6 +154,163 @@
       "nmp.onnx": "2c3c1d144bfa61ad236e92e169c13535c880469a12a047d4e73451f2c059a0ec",
       "note": "the ICASSP-2022 weights \u2014 TIER C per D-46 (study/sideload only); never in git"
     }
+  },
+  "frame_mapping": {
+    "chunk_hop": 36164,
+    "formula": "sample = chunk * 36164 + within * 256; seconds = sample / 22050",
+    "frame_hop": 256,
+    "note": "an arbitrary time maps to the NEAREST frame; a frame time round-trips exactly",
+    "round_trip_bound_ms": 5.805,
+    "round_trip_max_error_ms": 4.807,
+    "source": "Engine/Transcription/BasicPitchNotes.hpp's frameToSeconds",
+    "trimmed_frames_per_chunk": 142
+  },
+  "frame_recall": {
+    "bypass": {
+      "0.12": {
+        "ge3_pct": 94.1,
+        "ge4_pct": 86.8,
+        "mean_parts": 4.35,
+        "recall": 0.872,
+        "zero_pct": 0.1
+      },
+      "0.15": {
+        "ge3_pct": 89.2,
+        "ge4_pct": 74.8,
+        "mean_parts": 3.83,
+        "recall": 0.769,
+        "zero_pct": 1.0
+      },
+      "0.20": {
+        "ge3_pct": 74.6,
+        "ge4_pct": 47.5,
+        "mean_parts": 3.19,
+        "recall": 0.639,
+        "zero_pct": 3.0
+      },
+      "0.25": {
+        "ge3_pct": 59.2,
+        "ge4_pct": 27.7,
+        "mean_parts": 2.69,
+        "recall": 0.54,
+        "zero_pct": 4.8
+      },
+      "0.30": {
+        "ge3_pct": 43.6,
+        "ge4_pct": 15.1,
+        "mean_parts": 2.28,
+        "recall": 0.457,
+        "zero_pct": 7.3
+      },
+      "0.40": {
+        "ge3_pct": 20.0,
+        "ge4_pct": 2.9,
+        "mean_parts": 1.61,
+        "recall": 0.323,
+        "zero_pct": 16.4
+      },
+      "0.50": {
+        "ge3_pct": 7.0,
+        "ge4_pct": 0.2,
+        "mean_parts": 1.11,
+        "recall": 0.222,
+        "zero_pct": 29.6
+      }
+    },
+    "demucs": {
+      "0.12": {
+        "ge3_pct": 46.2,
+        "ge4_pct": 29.7,
+        "mean_parts": 2.72,
+        "recall": 0.545,
+        "zero_pct": 1.7
+      },
+      "0.15": {
+        "ge3_pct": 31.0,
+        "ge4_pct": 18.4,
+        "mean_parts": 2.16,
+        "recall": 0.433,
+        "zero_pct": 4.8
+      },
+      "0.20": {
+        "ge3_pct": 17.4,
+        "ge4_pct": 9.8,
+        "mean_parts": 1.65,
+        "recall": 0.332,
+        "zero_pct": 10.2
+      },
+      "0.25": {
+        "ge3_pct": 12.0,
+        "ge4_pct": 4.6,
+        "mean_parts": 1.39,
+        "recall": 0.278,
+        "zero_pct": 14.6
+      },
+      "0.30": {
+        "ge3_pct": 8.3,
+        "ge4_pct": 2.4,
+        "mean_parts": 1.18,
+        "recall": 0.237,
+        "zero_pct": 19.9
+      },
+      "0.40": {
+        "ge3_pct": 4.8,
+        "ge4_pct": 0.4,
+        "mean_parts": 0.9,
+        "recall": 0.181,
+        "zero_pct": 30.6
+      },
+      "0.50": {
+        "ge3_pct": 2.6,
+        "ge4_pct": 0.0,
+        "mean_parts": 0.69,
+        "recall": 0.138,
+        "zero_pct": 42.4
+      }
+    },
+    "kind": "reference-pitch recall on the port's frame grid, vs the R-02 PROXY",
+    "reference_frames": 3388
+  },
+  "gate_metrics": {
+    "arms": {
+      "bypass_cleaned": {
+        "hits": 30,
+        "notes": 83,
+        "precision": 0.361,
+        "recall": 0.087,
+        "voiced_time_coverage": 0.433
+      },
+      "bypass_raw": {
+        "hits": 71,
+        "notes": 297,
+        "precision": 0.239,
+        "recall": 0.205,
+        "voiced_time_coverage": 0.893
+      },
+      "demucs_cleaned": {
+        "hits": 30,
+        "notes": 76,
+        "precision": 0.395,
+        "recall": 0.087,
+        "voiced_time_coverage": 0.587
+      },
+      "demucs_raw": {
+        "hits": 52,
+        "notes": 184,
+        "precision": 0.283,
+        "recall": 0.15,
+        "voiced_time_coverage": 0.779
+      }
+    },
+    "caveat": "proxy numbers, not truth \u2014 D-71 is open",
+    "gate_targets": {
+      "recall": 0.8,
+      "voiced_time_coverage": 0.9
+    },
+    "kind": "THE R1 GATE's metrics \u2014 scored with scripts/groundtruth/score.py:match_notes",
+    "onset_tolerance_ms": 100,
+    "reference": "the R-02 PROXY (346 notes, 90-130 s) \u2014 NOT a hand label (D-71 open)",
+    "verdict": "NOT MET \u2014 the default path gives recall 0.150 and coverage 0.779 against targets 0.80 / 0.90; the best arm (bypass) gives 0.205 / 0.893"
   },
   "input_facts": {
     "channels": 1,
@@ -104,38 +335,71 @@
     "tensor_mean_abs_diff": 1.338293e-10,
     "verdict": "THE PORT IS FAITHFUL \u2014 840 vs 841 notes, 839 matched, tensors identical to float32 epsilon"
   },
+  "pitch_presence": {
+    "bypass": {
+      "pitch_never_emitted": 60,
+      "same_pitch_and_overlapping": 136,
+      "same_pitch_no_overlap": 150
+    },
+    "demucs": {
+      "pitch_never_emitted": 71,
+      "same_pitch_and_overlapping": 92,
+      "same_pitch_no_overlap": 183
+    },
+    "kind": "does the model report the reference note AT ALL? (the diagnostic that separates 'wrong timing' from 'never seen')",
+    "onset_delta_median_ms": 9.6,
+    "onset_delta_note": "the port is NOT late \u2014 the median onset offset is +9.6 ms, so the low recall is missing notes, not mis-timed ones"
+  },
   "polyphony": {
-    "app_note_list": {
+    "app_note_list_bypass": {
       "frames_with_0_pct": 18.9,
       "max": 6,
       "mean_simultaneous_notes": 1.93
     },
-    "note": "the reference tracker (R-02) has 5 parts singing in EVERY frame; the model reports a median of 2 simultaneous pitches",
-    "reference_tracker_parts_singing": 5,
-    "threshold_0_15": {
-      "frames_with_0_pct": 3.0,
-      "frames_with_ge4_pct": 87.5,
-      "mean_pitches_per_frame": 6.01
+    "bypass": {
+      "0.15": {
+        "frames_with_0_pct": 3.0,
+        "frames_with_ge4_pct": 87.5,
+        "mean_pitches_per_frame": 6.01
+      },
+      "0.20": {
+        "frames_with_0_pct": 6.5,
+        "frames_with_ge4_pct": 64.3,
+        "mean_pitches_per_frame": 3.88
+      },
+      "0.30": {
+        "frames_with_0_pct": 14.5,
+        "frames_with_ge4_pct": 24.5,
+        "mean_pitches_per_frame": 2.38
+      }
     },
-    "threshold_0_20": {
-      "frames_with_0_pct": 6.5,
-      "frames_with_ge4_pct": 64.3,
-      "mean_pitches_per_frame": 3.88
+    "demucs": {
+      "0.15": {
+        "frames_with_0_pct": 4.2,
+        "frames_with_ge4_pct": 59.9,
+        "mean_pitches_per_frame": 4.31
+      },
+      "0.20": {
+        "frames_with_0_pct": 7.5,
+        "frames_with_ge4_pct": 27.4,
+        "mean_pitches_per_frame": 2.65
+      },
+      "0.30": {
+        "frames_with_0_pct": 16.7,
+        "frames_with_ge4_pct": 8.1,
+        "mean_pitches_per_frame": 1.59
+      }
     },
-    "threshold_0_30": {
-      "frames_with_0_pct": 14.5,
-      "frames_with_ge4_pct": 24.5,
-      "mean_pitches_per_frame": 2.38
-    }
+    "note": "the reference tracker has 5 parts singing in EVERY frame; the model reports a median of 2",
+    "reference_tracker_parts_singing": 5
   },
   "posterior": {
     "bins": 88,
-    "frames": 11180,
-    "frames_flat_max_minus_median_lt_0_05_pct": 3.1,
-    "mean_max_per_frame": 0.5709,
-    "mean_median_per_frame": 0.1016,
-    "note": "the posterior has a FLOOR of ~0.10: the model puts a value on EVERY one of the 88 pitches",
-    "percentiles": {
+    "bypass_frames_flat_max_minus_median_lt_0_05_pct": 3.1,
+    "bypass_frames_with_max_below_0_50_pct": 30.9,
+    "bypass_mean_max_per_frame": 0.5709,
+    "bypass_mean_median_per_frame": 0.1016,
+    "bypass_percentiles": {
       "p1": 0.09089,
       "p100": 0.90986,
       "p25": 0.09909,
@@ -144,51 +408,37 @@
       "p75": 0.10652,
       "p90": 0.12585,
       "p99": 0.55763
-    }
-  },
-  "posterior_recall_of_reference_pitches": {
-    "0.12": 0.67,
-    "0.15": 0.575,
-    "0.20": 0.477,
-    "0.25": 0.407,
-    "0.30": 0.346,
-    "0.40": 0.248,
-    "0.50": 0.178,
-    "0.60": 0.116,
-    "note": "the reference is R-02's ANNOTATOR PROXY, not a hand label (D-71) \u2014 a PROXY, not truth",
-    "parts_carried_per_frame": {
-      "0.12": {
-        "ge3_pct": 73.5,
-        "ge4_pct": 54.1,
-        "mean_of_5": 3.34,
-        "zero_pct": 4.5
-      },
-      "0.15": {
-        "ge3_pct": 63.6,
-        "ge4_pct": 41.1,
-        "mean_of_5": 2.87,
-        "zero_pct": 7.7
-      },
-      "0.20": {
-        "ge3_pct": 48.8,
-        "ge4_pct": 25.9,
-        "mean_of_5": 2.38,
-        "zero_pct": 12.0
-      },
-      "0.30": {
-        "ge3_pct": 30.1,
-        "ge4_pct": 8.6,
-        "mean_of_5": 1.73,
-        "zero_pct": 21.3
-      },
-      "0.50": {
-        "ge3_pct": 6.1,
-        "ge4_pct": 0.0,
-        "mean_of_5": 0.89,
-        "zero_pct": 42.4
-      }
     },
-    "reference_frames": 3429
+    "demucs_frames_flat_max_minus_median_lt_0_05_pct": 4.3,
+    "demucs_frames_with_max_below_0_50_pct": 34.8,
+    "demucs_mean_max_per_frame": 0.5653,
+    "demucs_mean_median_per_frame": 0.101,
+    "demucs_percentiles": {
+      "p1": 0.09129,
+      "p100": 0.92616,
+      "p25": 0.0988,
+      "p5": 0.09538,
+      "p50": 0.1009,
+      "p75": 0.10437,
+      "p90": 0.11647,
+      "p99": 0.48788
+    },
+    "frames": 11180,
+    "note": "the posterior has a FLOOR of ~0.10: the model puts a value on EVERY one of the 88 pitches"
+  },
+  "revision": {
+    "rev": 2,
+    "superseded_frame_recall": {
+      "0.12": 0.67,
+      "0.15": 0.575,
+      "0.20": 0.477,
+      "0.25": 0.407,
+      "0.30": 0.346,
+      "0.40": 0.248,
+      "0.50": 0.178,
+      "note": "the WRONG (naive-mapping) figures, kept so the correction is auditable"
+    },
+    "why": "the first pass computed the frame-level recall with a NAIVE frame alignment (frame = t * 86.13) instead of the port's chunked one. The two differ by a 0.5% drift over the file, which is small enough to look right but lands the reference frames on the wrong pitches, so the recall figures were under-counted. The mapping is now pinned in input_parity_selfcheck.py and every frame-level number below is recomputed on the correct grid. The note-level numbers are NEW and are computed with the repo's own matcher (scripts/groundtruth/score.py:match_notes)."
   },
   "row": "R-03",
   "source": {
@@ -199,5 +449,18 @@
     "sample_rate": 44100,
     "sha256": "91e7d531534ffb0dbc9ebb911dd746565b6d4402533fa00c4f5e8ef6149e9c25"
   },
-  "title": "INPUT PARITY \u2014 the exact WAV the transcriber receives; port vs the Python original"
+  "title": "INPUT PARITY \u2014 the exact WAV the transcriber receives; port vs the Python original",
+  "verdict": {
+    "app_cleanup_discards_47_pct": true,
+    "input_is_partly_the_problem": true,
+    "model_is_not_up_to_the_job": true,
+    "order_of_causes": [
+      "1. the model's posterior floor (~0.10 on all 88 pitches) \u2014 the largest single cause",
+      "2. the default separator \u2014 halves the frame recall on an a cappella source (45.7% -> 23.7%)",
+      "3. the channel-mean fold \u2014 26.4% of the energy cancelled (worst second 68.5%)",
+      "4. the app's own cleanup \u2014 840 -> 375 notes"
+    ],
+    "port_is_wrong": false,
+    "the_fix_belongs_in": "the model/architecture choice + the default arm + the fold \u2014 NOT the port"
+  }
 }

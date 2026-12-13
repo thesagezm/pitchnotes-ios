@@ -314,6 +314,48 @@ def write_report(path: Path | None, payload: dict) -> None:
     if path:
         path.parent.mkdir(parents=True, exist_ok=True)
         path.write_text(text + "\n")
+
+
+# The vendored port's chunk constants (`Engine/Transcription/BasicPitchNotes.hpp`,
+# which mirrors `vendor/basicpitch/src/basicpitch.hpp`).
+FRAME_HOP = 256
+CHUNK_SAMPLES = 43844
+OVERLAP_FRAMES = 30
+CHUNK_HOP = CHUNK_SAMPLES - OVERLAP_FRAMES * FRAME_HOP   # 36164
+MODEL_FRAMES_PER_CHUNK = 172
+TRIMMED_FRAMES_PER_CHUNK = MODEL_FRAMES_PER_CHUNK - OVERLAP_FRAMES  # 142
+
+
+def frame_to_seconds(frame: int) -> float:
+    """`BasicPitchNotes.hpp`'s `frameToSeconds`, transcribed.
+
+    A frame belongs to chunk `frame / 142`; within that chunk it is
+    `frame % 142`, and the chunk's first kept frame sits at
+    `chunk * 36164` samples of the ORIGINAL audio.  The frame therefore
+    starts at sample `chunk * 36164 + within * 256`.
+    """
+    chunk = frame // TRIMMED_FRAMES_PER_CHUNK
+    within = frame % TRIMMED_FRAMES_PER_CHUNK
+    sample = chunk * CHUNK_HOP + within * FRAME_HOP
+    return sample / MODEL_SAMPLE_RATE
+
+
+def seconds_to_frame(seconds: float) -> int:
+    """The inverse of `frame_to_seconds` — the frame whose time is nearest."""
+    chunk = int(seconds * MODEL_SAMPLE_RATE / CHUNK_HOP)
+    within = int(round((seconds * MODEL_SAMPLE_RATE - chunk * CHUNK_HOP) / FRAME_HOP))
+    frame = chunk * TRIMMED_FRAMES_PER_CHUNK + within
+    best, best_err = frame, float("inf")
+    for candidate in (frame - 1, frame, frame + 1):
+        err = abs(frame_to_seconds(candidate) - seconds)
+        if err < best_err:
+            best, best_err = candidate, err
+    return best
+
+
+def frame_time_mapping():
+    """-> (frame_to_seconds, seconds_to_frame) — the pair the recall uses."""
+    return frame_to_seconds, seconds_to_frame
     print(text)
 
 
@@ -624,6 +666,136 @@ def cmd_cleanup(args: argparse.Namespace) -> int:
     return 0
 
 
+# --------------------------------------------------------------------------
+# The R-01 GATE's own metrics, on the port's notes.
+#
+# The repo already owns the gate's matcher: `scripts/groundtruth/score.py`
+# (`match_notes` — greedy one-to-one in onset order, same MIDI, onset within
+# `--onset-ms`).  R-03 reuses it rather than inventing a second definition,
+# so the numbers here are the numbers the gate will report.
+#
+# The reference is the R-02 ANNOTATOR PROXY (a per-part CSV).  It is NOT a
+# hand label — D-71 is still open — so every number derived from it is a
+# PROXY number and is labelled as such.
+# --------------------------------------------------------------------------
+
+def _match_notes(ref: list[tuple], est: list[tuple], tol_s: float) -> int:
+    """`scripts/groundtruth/score.py:match_notes`, transcribed.
+
+    `ref`/`est` are (start_s, end_s, midi) tuples.  Greedy one-to-one in
+    onset order: the same MIDI, the onset within `tol_s`.
+    """
+    est_order = sorted(range(len(est)), key=lambda i: est[i][0])
+    used = [False] * len(est)
+    hits = 0
+    for r in sorted(ref, key=lambda n: n[0]):
+        for i in est_order:
+            if used[i]:
+                continue
+            if est[i][2] != r[2]:
+                continue
+            if abs(est[i][0] - r[0]) <= tol_s:
+                used[i] = True
+                hits += 1
+                break
+    return hits
+
+
+def cmd_recall(args: argparse.Namespace) -> int:
+    """the port's notes vs the R-02 proxy — THE R-01 GATE's metrics."""
+    import csv
+
+    ref_rows = list(csv.DictReader(open(args.reference)))
+    ref: list[tuple] = []
+    by_part: dict[str, int] = {}
+    for row in ref_rows:
+        start = float(row["start_s"])
+        end = float(row["end_s"])
+        midi = int(row["midi"])
+        ref.append((start, end, midi))
+        by_part[row.get("part", "?")] = by_part.get(row.get("part", "?"), 0) + 1
+
+    notes = [n for n in _read_notes_tsv(Path(args.notes))
+             if n[1] > args.start and n[0] < args.end]
+    # clip to the reference's window, exactly as the gate does
+    est = [(max(n[0], args.start), min(n[1], args.end), n[2]) for n in notes]
+
+    hits = _match_notes(ref, est, args.onset_ms / 1000.0)
+    recall = hits / len(ref) if ref else 0.0
+    precision = hits / len(est) if est else 0.0
+
+    # PITCH PRESENCE — the diagnostic that separates "wrong timing" from
+    # "the model never reported this note at all":
+    #   · same pitch, time overlaps  -> the model SAW it (timing may differ)
+    #   · same pitch, no overlap     -> the pitch is right, the time is not
+    #   · the pitch is never emitted -> the model did not see it AT ALL
+    est_by_midi: dict[int, list[tuple]] = {}
+    for e in est:
+        est_by_midi.setdefault(e[2], []).append(e)
+    overlapping = same_pitch_no_overlap = pitch_never_emitted = 0
+    for r in ref:
+        cand = est_by_midi.get(r[2], [])
+        if not cand:
+            pitch_never_emitted += 1
+        elif any(c[0] < r[1] and c[1] > r[0] for c in cand):
+            overlapping += 1
+        else:
+            same_pitch_no_overlap += 1
+
+    # VOICED-TIME COVERAGE — the gate's second metric: the share of the
+    # reference's voiced frames on which the estimate is voiced.
+    fps = MODEL_SAMPLE_RATE / 256.0
+    n_frames = int((args.end - args.start) * fps)
+    voiced = [False] * n_frames
+    for e in est:
+        i0 = max(0, int((e[0] - args.start) * fps))
+        i1 = min(n_frames, int((e[1] - args.start) * fps))
+        for i in range(i0, i1):
+            if 0 <= i < n_frames:
+                voiced[i] = True
+    coverage = (sum(voiced) / n_frames) if n_frames else 0.0
+
+    payload = {
+        "stage": "recall",
+        "reference": {
+            "path": str(args.reference),
+            "kind": "R-02 ANNOTATOR PROXY — not a hand label (D-71 open)",
+            "notes": len(ref),
+            "per_part": by_part,
+            "window_s": [args.start, args.end],
+        },
+        "estimate": {
+            "path": str(args.notes),
+            "notes": len(est),
+            "note_time_s": sum(e[1] - e[0] for e in est),
+        },
+        "gate_metrics": {
+            "onset_ms": args.onset_ms,
+            "hits": hits,
+            "recall": recall,
+            "precision": precision,
+            "voiced_time_coverage": coverage,
+            "gate_target_recall": 0.80,
+            "gate_target_coverage": 0.90,
+            "meets_recall_target": recall >= 0.80,
+            "meets_coverage_target": coverage >= 0.90,
+        },
+        "pitch_presence": {
+            "same_pitch_and_overlapping": overlapping,
+            "same_pitch_no_overlap": same_pitch_no_overlap,
+            "pitch_never_emitted": pitch_never_emitted,
+        },
+        "note": "the reference is a PROXY; these numbers are proxy numbers",
+    }
+    write_report(Path(args.report) if args.report else None, payload)
+    print(f"reference (proxy): {len(ref)} notes   estimate: {len(est)} notes")
+    print(f"hits {hits}  recall {recall*100:.1f}%  precision {precision*100:.1f}%  "
+          f"voiced-time coverage {coverage*100:.1f}%")
+    print(f"  same pitch + overlapping: {overlapping}   same pitch, no overlap: "
+          f"{same_pitch_no_overlap}   pitch never emitted: {pitch_never_emitted}")
+    return 0
+
+
 def main(argv: list[str]) -> int:
     parser = argparse.ArgumentParser(description=__doc__,
                                      formatter_class=argparse.RawDescriptionHelpFormatter)
@@ -690,6 +862,17 @@ def main(argv: list[str]) -> int:
                    help="onset match tolerance in seconds (default 50 ms)")
     p.add_argument("--report")
     p.set_defaults(func=cmd_compare)
+
+    p = sub.add_parser("recall", help="the port's notes vs the R-02 proxy (the gate's metrics)")
+    p.add_argument("--notes", required=True)
+    p.add_argument("--reference", required=True,
+                   help="the R-02 proxy CSV (part,start_s,end_s,midi)")
+    p.add_argument("--start", type=float, default=90.0)
+    p.add_argument("--end", type=float, default=130.0)
+    p.add_argument("--onset-ms", type=float, default=100.0,
+                   help="the gate's onset tolerance (default 100 ms)")
+    p.add_argument("--report")
+    p.set_defaults(func=cmd_recall)
 
     args = parser.parse_args(argv)
     return args.func(args)

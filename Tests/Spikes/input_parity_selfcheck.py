@@ -142,6 +142,28 @@ def main() -> int:
                                       [2.0, 3.0, 6.0, 7.0]),
                           f"{list(np.stack([left, right], axis=1).ravel())}")
 
+    # 5. the FRAME -> SECONDS mapping (BasicPitchNotes.hpp's `frameToSeconds`).
+    #    R-03's recall numbers depend on this mapping, and getting it wrong
+    #    silently produces plausible-looking recall figures — so it is checked
+    #    here, by round trip.
+    frame_to_seconds, seconds_to_frame = ip.frame_time_mapping()
+    times = np.array([frame_to_seconds(f) for f in range(0, 20000)])
+    failures += not check("frame -> seconds is monotonic and starts at 0",
+                          bool(np.all(np.diff(times) > 0) and abs(times[0]) < 1e-12),
+                          f"t(0)={times[0]:.3e}, t(1)-t(0)={times[1]-times[0]:.6f}")
+    # an EXACT frame time must round-trip to the very same frame
+    err = max(abs(seconds_to_frame(frame_to_seconds(f)) - f) for f in range(0, 20000, 7))
+    failures += not check("a frame time round-trips to the same frame",
+                          err == 0, f"max |frame error| = {err} frames")
+    # an ARBITRARY time maps to the NEAREST frame — the grid is discrete, so
+    # the error is bounded by half a frame interval (256/22050/2 = 5.8 ms)
+    hop_s = ip.FRAME_HOP / ip.MODEL_SAMPLE_RATE
+    probes = (0.0, 1.0, 30.0, 90.0, 129.0, 129.9)
+    err = max(abs(frame_to_seconds(seconds_to_frame(t)) - t) for t in probes)
+    failures += not check("an arbitrary time maps to the nearest frame",
+                          err < hop_s / 2 + 1e-9,
+                          f"max |error| = {err * 1000:.3f} ms (bound {hop_s * 500:.3f} ms)")
+
     print()
     if failures:
         print(f"SELFCHECK FAILED ({failures} check(s))")
