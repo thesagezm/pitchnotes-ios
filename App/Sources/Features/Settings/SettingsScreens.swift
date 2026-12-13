@@ -316,12 +316,24 @@ final class ModelsScreenModel: ObservableObject {
         /// L-628: the file the manifest lists for this model ("nmp.onnx") — a
         /// HINT for the picker, never a gate (the checksum decides).
         let expectedFile: String?
+        /// D-72: WHERE this model is fetched from — the manifest entry's own
+        /// `url` (the project Hugging Face repo's resolve link). The row
+        /// shows it as a tappable link next to the Download button, so the
+        /// human can see the source of a model instead of trusting a bare
+        /// button. It is the same URL the app downloads from; the checksum
+        /// still decides whether the bytes are this model.
+        let sourceURL: URL
+        /// The source shown to the human (the host + path, not a bare
+        /// "https://…" — the URL is long and the row is narrow).
+        var sourceText: String
     }
 
     @Published private(set) var downloadRows: [DownloadRow] = []
     @Published private(set) var manifestBundled = false
-    /// L-629: true when this build carries at least one of the manifest's
-    /// weights — the screen then says so instead of describing a download.
+    /// D-72: true when this build carries at least one of the manifest's
+    /// weights. The DEFAULT build carries none (the human's ruling — the
+    /// IPA should not be made bigger than it needs to be), so the screen
+    /// describes the one-time download and shows each row's SOURCE LINK.
     @Published private(set) var weightsBundled = false
     @Published private(set) var manifestNote: String = ""
     @Published var statusMessage: String?
@@ -342,8 +354,9 @@ final class ModelsScreenModel: ObservableObject {
         self.entries = entries
         manifestBundled = !entries.isEmpty
         let location = ModelCache.bundledManifestLocation()
-        // L-629: a build that carries its weights says THAT; one that does
-        // not still describes the one-time download.
+        // D-72: the DEFAULT build carries no weights — the screen describes
+        // the one-time download and shows each row's source link. A build
+        // that deliberately ships a weight says THAT instead.
         let anyBundled = entries.contains { ModelCache.bundledURL(for: $0) != nil }
         weightsBundled = anyBundled
         manifestNote = entries.isEmpty
@@ -351,7 +364,7 @@ final class ModelsScreenModel: ObservableObject {
             : (location.map { "Manifest: \($0). " } ?? "")
                 + (anyBundled
                    ? ModelFileLocatorCopy.bundledNote
-                   : "Downloaded once, verified against the manifest checksum, then cached. After this, airplane mode works end to end.")
+                   : ModelFileLocatorCopy.downloadNote)
         downloadRows = entries.map { entry in
             let bundled = ModelCache.bundledURL(for: entry) != nil
             let cached = FileManager.default.fileExists(atPath: ModelCache.cachedURL(for: entry).path)
@@ -362,12 +375,15 @@ final class ModelsScreenModel: ObservableObject {
                 licenseText: entry.license,
                 statusText: bundled
                     ? ModelFileLocatorCopy.bundledStatus
-                    : (cached ? "Downloaded and verified — cached on this device." : "Not downloaded yet."),
+                    : (cached ? "Downloaded and verified — cached on this device."
+                              : ModelFileLocatorCopy.missingStatus),
                 isCached: cached,
                 isBundled: bundled,
                 isBusy: false,
                 progress: 0,
-                expectedFile: ModelFileAdoptionCopy.expectedFile(for: entry))
+                expectedFile: ModelFileAdoptionCopy.expectedFile(for: entry),
+                sourceURL: entry.url,
+                sourceText: ModelFileLocatorCopy.sourceText(for: entry.url))
         }
     }
 
@@ -502,24 +518,33 @@ final class ModelsScreenModel: ObservableObject {
 struct ModelsScreen: View {
     @StateObject private var downloads = ModelsScreenModel()
 
+    // D-72: nothing model-shaped is SHIPPED in the IPA any more — the
+    // weights are downloaded once, from the Models section below, and the
+    // rows below that section are the ones that can be fetched. The static
+    // list says what each engine IS; the download rows say where its weights
+    // come from. (The vendored C code — the MPM/YIN ribbon — is still IN the
+    // binary; it has no weights to download.)
     private let models: [(name: String, size: String, status: String, note: String)] = [
-        ("SwiftF0", "~60 KB", "Shipped (M1)", "Grading-grade pitch stream."),
-        ("MPM/YIN ribbon (vendored C)", "code only", "Shipped (M1)", "Live tuner, zero lookahead."),
-        ("Silero VAD", "~2 MB", "Shipped (M1)", "Live voice-activity gating."),
-        ("htdemucs fp16 ggml", "84 MB (83,994,361 B)", "M2 — manifest live (P-201 REVIEW)",
+        ("SwiftF0", "~60 KB", "Download below (M1)", "Grading-grade pitch stream."),
+        ("MPM/YIN ribbon (vendored C)", "code only", "In the app (M1)", "Live tuner, zero lookahead."),
+        ("Silero VAD", "~2 MB", "Download below (M1)", "Live voice-activity gating."),
+        ("htdemucs fp16 ggml", "84 MB (83,994,361 B)", "Download below (M2 — manifest live, P-201 REVIEW)",
          "Two-stem separation (D-32.6 Retrobear fallback path, SHA256 trust anchor 72b17c42…df0064, re-verified byte-identical on upload). Tier B: \(LicensesCatalog.tierBProvenanceLine)"),
-        ("basic-pitch", "230 KB (230,444 B)", "M3", "Multi-f0 note transcription."),
+        ("basic-pitch", "230 KB (230,444 B)", "Download below (M3)", "Multi-f0 note transcription."),
         ("RMVPE (optional)", "~180 MB", "Optional download (labeled)", "User-selected heavy alternative."),
     ]
 
     var body: some View {
         List {
             Section {
-                // L-629: the sentence follows what THIS build actually
-                // carries — it never describes a download that is not needed.
+                // D-72: the sentence follows what THIS build actually
+                // carries. The default build carries NO weights — the human's
+                // ruling: they are downloaded from the Models section, not
+                // preinstalled, because a preinstalled set makes the IPA
+                // bigger than it needs to be.
                 Text(downloads.weightsBundled
-                     ? "This build carries its model weights — each is verified against the manifest's SHA256 when the app is built, and none of them is in git (CI downloads them at build time). Airplane mode works end to end from the first launch (AGENTS hard constraint 1)."
-                     : "Models download once from the project Hugging Face repo, are verified (SHA256), cached, and NEVER needed again — airplane mode works end to end (AGENTS hard constraint 1). Model files never enter git.")
+                     ? "This build carries some of its model weights — each is verified against the manifest's SHA256 when the app is built, and none of them is in git. The rest are downloaded once from the project model repo. Airplane mode works end to end (AGENTS hard constraint 1)."
+                     : "The weights are NOT installed with the app: each one is downloaded once from the project Hugging Face repo (each row links its source), verified (SHA256), cached, and NEVER needed again — airplane mode works end to end (AGENTS hard constraint 1). Model files never enter git, so the IPA stays small.")
                     .font(Token.Fonts.caption)
                     .foregroundStyle(Color.pnTextSecondary)
             }
@@ -556,6 +581,18 @@ struct ModelsScreen: View {
                                 .foregroundStyle(Color.pnTextSecondary)
                         }
                         Text(row.statusText).font(Token.Fonts.caption)
+                        // D-72: WHERE this model comes from — the source link
+                        // the human asked for. It is the SAME url the app
+                        // downloads from (the manifest entry's own), so the
+                        // human can check where the bytes come from instead
+                        // of trusting a bare button.
+                        Link(destination: row.sourceURL) {
+                            Label(row.sourceText, systemImage: "link")
+                                .font(Token.Fonts.caption)
+                                .lineLimit(1)
+                                .truncationMode(.middle)
+                        }
+                        .accessibilityLabel("Source for \(row.name): \(row.sourceText)")
                         // L-628: which file to look for in the picker (a hint
                         // — the checksum is what decides).
                         if !row.isCached, !row.isBundled, let expectedFile = row.expectedFile {
@@ -590,7 +627,7 @@ struct ModelsScreen: View {
                                 Button("Download") { downloads.download(row.id) }
                                     .buttonStyle(.bordered)
                                     .disabled(row.isBusy)
-                                    .accessibilityHint("Downloads once from the project model repo, then verifies the checksum.")
+                                    .accessibilityHint("Downloads once from the project model repo — the source link above shows exactly where from — then verifies the checksum.")
                                 Button("Use file from Files") { downloads.chooseFile(for: row.id) }
                                     .buttonStyle(.borderless)
                                     .disabled(row.isBusy)
