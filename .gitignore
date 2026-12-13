@@ -30,12 +30,11 @@ __pycache__/
 *.tflite
 Models/weights/
 Models/downloads/
-# L-629: the weights CI embeds in the app bundle at BUILD time — downloaded
-# and SHA256-verified by scripts/models/download.py, never in git. Only the
-# folder's .gitkeep placeholder is tracked (so `xcodegen generate` works on a
-# clean checkout); CI removes it before the download.
-Models/bundled/*
-!Models/bundled/.gitkeep
+# D-72 (supersedes L-629): the weights are NOT embedded in the app bundle any
+# more — they are downloaded once, on the device, from the Models section and
+# verified there against the manifest's SHA256. They still NEVER enter git,
+# and a stray local download of one must never be committed either.
+Models/bundled/
 
 # Audio files are not committed (§4: real songs stay local; only tiny synthetic
 # fixtures <1 MB are allowed — force-add those explicitly with `git add -f`).

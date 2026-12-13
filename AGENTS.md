@@ -242,14 +242,20 @@ tag **1.24.2** (revision b7fb7f7). Leto owns any version bump (record in DECISIO
 CI download once, cache locally, verify SHA256, then run fully offline. Model files
 never enter git. `scripts/models/` holds download/convert/quantize/export scripts
 (Python, runs on Linux/CI only).
-**Since L-629 (D-64 ruling 4): the four core weights ride INSIDE the app bundle.**
-CI downloads them at BUILD time, verifies each against `Models/manifest.json`'s
-SHA256 — before the archive and again inside the archived `.app` — and embeds them
-(`project.yml`'s folder reference `Models/bundled/`, a gitignored folder). The app
-prefers the bundled copy; the one-time download and the human-chosen file (L-628)
-are fallbacks. They still never enter git. **`nmp.onnx` stays TIER C (D-46): it
-rides along by the human's ruling, in the UNSIGNED sideload build only — never
-"clean", never an App Store build (X-401).**
+**Since D-72 (superseding D-64 ruling 4 / L-629): the weights are NOT preinstalled
+in the IPA.** The human: *"going forward the weights/models/sourcefiles that are
+needed should be linked(weblink/source) to the download in the models section...
+coming preinstalled is making the ipa bigger than it needs to be"*. So the bundle
+carries the app + `Models/manifest.json` and no weights; CI does not download or
+embed them. The **Models section is the download surface**: each row shows its
+**source link** (the manifest entry's own `url`) next to Download / "Use file from
+Files"; the download happens ONCE, is verified against the manifest's SHA256 there
+(an unverifiable file is never cached), is cached, and is never needed again —
+airplane mode works from then on. The app's lookup order is **cache → bundle → nil**
+and a missing model is a *stated* state. The weights still never enter git.
+**The TIERS are unchanged by where a weight lives: `nmp.onnx` stays TIER C (D-46) —
+never "clean", never an App Store build (X-401) — and `htdemucs` stays Tier B
+(D-30).**
 - **Audio I/O:** AVFoundation only. `AVAudioFile`/`ExtAudioFile` decode MP3/FLAC natively;
 stems are written as **ALAC .m4a** (native encoder). No ffmpeg on device.
 - **Permissions/privacy:** `NSMicrophoneUsageDescription` set; App Privacy = no data

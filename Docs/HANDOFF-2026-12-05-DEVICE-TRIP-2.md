@@ -214,6 +214,16 @@ manifest declares **230,444 B**. Trust the manifest. Never hard-code a size.
 5. The Models screen's rows should say "Bundled with this build" when the
    bundled copy is present — never "Downloaded".
 
+> **SUPERSEDED BY D-72 (2026-12-13).** This handoff describes L-629's
+> build-time embed. The human has since ruled the other way — the weights are
+> NOT preinstalled; they are downloaded once from the **Models section** (each
+> row links its source), verified there against the manifest's SHA256, cached,
+> and never needed again. The locator order is now **cache → bundle → nil**
+> (not "bundled first"), the CI download+embed steps are gone, and the rows
+> say "Not downloaded yet." until they are fetched. The rail is unchanged:
+> the weights never enter git, and the TIERS (`nmp.onnx` Tier C per D-46,
+> `htdemucs` Tier B per D-30) are unchanged by where a weight lives.
+
 **Do L-628 before this one:** both edit `ModelDownloadService.swift`.
 
 ### 3.3 L-631 — THE CHECKLIST'S DEVICE COLUMN

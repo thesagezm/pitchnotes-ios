@@ -782,37 +782,26 @@ jobs:
       - name: Checkout
         uses: actions/checkout@v4
 
-      # L-629 (D-64 ruling 4 — the human: "add all necessary weights in the
-      # app for now"): the weights ride INSIDE the app bundle, so it works
-      # offline from the FIRST launch. THE RAIL IS UNCHANGED: weights NEVER
-      # enter git — this step downloads each one from its manifest URL and
-      # verifies SIZE + SHA256 against Models/manifest.json (a mismatch FAILS
-      # the build), and `project.yml` embeds the folder as a resource. The
-      # canonical names (<name>-<sha256[:16]>) are the SAME scheme the app's
-      # cache uses, so the app finds a bundled file from the manifest alone.
+      # D-72 (supersedes D-64 ruling 4 / L-629): the model WEIGHTS ARE NOT
+      # EMBEDDED IN THE IPA. The human: "going forward the weights/models/
+      # sourcefiles that are needed should be linked(weblink/source) to the
+      # download in the models section... coming preinstalled is making the ipa
+      # bigger than it needs to be".
       #
-      # THE LIST IS EXPLICIT, NOT DERIVED FROM THE MANIFEST: every embedded
-      # weight is a deliberate, named decision, because two of them carry a
-      # provenance the app must keep stating —
-      #   htdemucs     Tier B (D-30)
-      #   basic-pitch  TIER C (D-46): nmp.onnx, NC training data. It is here
-      #                by the human's own ruling, in this UNSIGNED SIDELOAD
-      #                build only. Never "clean"; NEVER an App Store build
-      #                (X-401) — a commercial build must exclude or replace it.
-      # test-blob and http-probe are CI probes (runtime: none) and are NOT
-      # embedded.
-      - name: Download + SHA256-verify the weights this build embeds (L-629, D-64 ruling 4)
-        run: |
-          rm -f Models/bundled/.gitkeep
-          for entry in swiftf0 silero-vad htdemucs basic-pitch; do
-            python3 -I scripts/models/download.py \
-              --manifest Models/manifest.json \
-              --entry "$entry" \
-              --cache-dir Models/bundled
-          done
-          echo "--- the folder the app will embed ---"
-          ls -la Models/bundled
-
+      # So this build does NOT download the weights, does NOT embed them, and
+      # does NOT verify them inside the archived .app. The IPA carries the app
+      # + the manifest (a few KB). The weights are fetched ONCE on the device
+      # from the Models section, verified against the manifest's SHA256 there
+      # (an unverifiable file is never cached), and never needed again —
+      # airplane mode works from then on (AGENTS hard constraint 1).
+      #
+      # THE RAIL IS UNCHANGED IN THE OTHER DIRECTION: the weights NEVER enter
+      # git, in the bundle or out of it.
+      #
+      # THE TIERS ARE UNCHANGED BY WHERE A WEIGHT LIVES: htdemucs is Tier B
+      # (D-30) and `nmp.onnx` (basic-pitch) is TIER C (D-46) — never "clean",
+      # and NEVER in a commercial / App Store build (X-401). The in-app
+      # licenses screen keeps stating it.
       - name: Show toolchain
         run: |
           xcodebuild -version
@@ -914,38 +903,30 @@ jobs:
           fi
           echo "OK: only system dependencies; Frameworks/ empty or removed"
 
-      # L-629: the thing that SHIPS is the thing that gets hashed. The step
-      # near the top verified the DOWNLOADS; this one verifies the copies
-      # INSIDE the archived .app — each against the manifest's SHA256, with the
-      # same verifier (--verify-only) — and that the bundled folder holds
-      # exactly the four weights and nothing else (no CI probe, no stray
-      # .part, no placeholder). A missing or mismatching weight FAILS the
-      # build: an IPA that silently lacks its weights is exactly the failure
-      # this guard exists for.
-      - name: Verify the weights inside the archived app (each vs the manifest SHA256 — L-629)
+      # D-72: the archived .app carries NO weights any more (the human's
+      # ruling — the IPA should not be made bigger than it needs to be), so
+      # there is nothing to verify inside it. What IS still verified, on the
+      # DEVICE, is the one-time download: the app hashes what it fetched
+      # against the manifest's SHA256 and never caches a file that does not
+      # match (D-12 honesty). The "no weights in the bundle" rail is checked
+      # HERE instead — a stray weight inside the app would mean the IPA grew
+      # again, and a weight in git would break AGENTS §4.
+      - name: Verify the archived app carries NO model weights (D-72)
         if: success()
         run: |
           APP=$(find build/PitchNotesIOS.xcarchive/Products/Applications -maxdepth 1 -name '*.app' | head -n 1)
           test -n "$APP" || { echo "::error::archived .app not found"; exit 1; }
-          test -d "$APP/bundled" || {
-            echo "::error::$APP/bundled is missing — the weights were NOT embedded (project.yml's Models/bundled folder reference). The app would launch without its models."
+          test ! -d "$APP/bundled" || {
+            echo "::error::$APP/bundled exists — a weight set was embedded again. D-72: the weights are downloaded from the Models section, not preinstalled."
             exit 1
           }
-          for entry in swiftf0 silero-vad htdemucs basic-pitch; do
-            python3 -I scripts/models/download.py \
-              --manifest Models/manifest.json \
-              --entry "$entry" \
-              --cache-dir "$APP/bundled" \
-              --verify-only
-          done
-          echo "--- the bundled folder: exactly the four weights, nothing else ---"
-          ls -la "$APP/bundled"
-          COUNT=$(find "$APP/bundled" -type f | wc -l | tr -d ' ')
-          test "$COUNT" -eq 4 || {
-            echo "::error::$APP/bundled holds $COUNT file(s), expected exactly 4 — a CI probe, a stray partial download or the .gitkeep placeholder was embedded."
+          STRAY=$(find "$APP" -type f \( -name '*.onnx' -o -name '*.gguf' -o -name 'ggml-model-*.bin' \) | head -n 5)
+          test -z "$STRAY" || {
+            echo "::error::model weight files found inside the archived .app:"
+            echo "$STRAY"
             exit 1
           }
-          echo "OK: all four weights are inside the archived app, each verified against the manifest's SHA256"
+          echo "OK: the archived .app carries no model weights (D-72)"
 
       - name: Show archive failure summary
         if: failure()
@@ -1009,14 +990,15 @@ jobs:
         if: success()
         run: ./Scripts/package-ipa.sh build/PitchNotesIOS.xcarchive
 
-      # L-202: sizes logged every run + §8 guard. SINCE L-629 (D-64 ruling 4)
-      # the four core weights DO ship in the IPA — downloaded, SHA256-verified
-      # and embedded by CI, and verified again inside the archived .app above —
-      # so the IPA IS the core bundle and the 200 MB §8 guard applies to it
-      # directly. (Before L-629 a large IPA meant a model got embedded by
-      # accident; now the embedded set is pinned to exactly the four manifest
-      # weights, and anything past the budget is still red.) Measured before
-      # L-629: a 26 MB app bundle + an 82 MB model set.
+      # L-202: sizes logged every run + §8 guard. SINCE D-72 the four core
+      # weights do NOT ship in the IPA — they are downloaded once, on the
+      # device, from the Models section — so the IPA is the APP and the §8
+      # guard still applies to it directly (and the guard stays RED if a
+      # weight ever sneaks back in: the step above fails the build first).
+      # The MODEL SET is still budgeted by the L-302 step below, which
+      # projects the on-device footprint (app + the core model set the user
+      # downloads). Measured before L-629: a 26 MB app bundle + an 82 MB
+      # model set; the app bundle alone is what ships now.
       - name: IPA size check (L-202 — §8 core budget guard)
         if: success()
         run: |
@@ -1027,7 +1009,7 @@ jobs:
           echo "ipa_size_mb=${IPA_MB}" >> "$GITHUB_STEP_SUMMARY"
           echo "app_bundle_mb=${APP_MB}" >> "$GITHUB_STEP_SUMMARY"
           test "$IPA_MB" -lt 200 || {
-            echo "::error::IPA ${IPA_MB} MB exceeds the 200 MB §8 core guard (the app + the four embedded weights)"
+            echo "::error::IPA ${IPA_MB} MB exceeds the 200 MB §8 core guard (the app + the on-device model set)"
             exit 1
           }
 
@@ -1035,11 +1017,11 @@ jobs:
       # the explicit ORT contribution.
       #
       # WHY A SECOND CHECK: L-202's check measures the IPA as zipped. What §8
-      # budgets is a BUNDLE on the device: the app + the model set it holds.
-      # SINCE L-629 (D-64 ruling 4) the core weights are INSIDE the app bundle,
-      # so the core footprint IS the app bundle — this step reports it in both
-      # shapes (embedded, or — for a build that excludes them — a runtime
-      # download), and never counts the weights twice.
+      # budgets is a BUNDLE on the device: the app + the model set the user
+      # downloads. SINCE D-72 the core weights are NOT inside the app bundle —
+      # they are downloaded once, on the device, from the Models section — so
+      # the core footprint is the app bundle PLUS the model set, and this step
+      # reports it in both shapes and never counts the weights twice.
       # D-39 §2: the trimmed-ORT route may only be reconsidered if the size
       # check shows ORT is the blocker — so the ORT footprint is measured and
       # reported explicitly (the SPM checkout is an UPPER BOUND: it holds
@@ -1094,16 +1076,16 @@ jobs:
             echo "::warning::core model entries NOT in Models/manifest.json on this branch: ${MISSING} — the projected core footprint below UNDERSTATES the real one (Models/** is PAUL's lane, AGENTS §12)."
           fi
           if [ -d "$APP_PATH/bundled" ]; then
-            # L-629: the core weights are INSIDE the app bundle (each verified
-            # against the manifest above), so APP_MB already contains them —
-            # the core footprint IS the app bundle. Adding TOTAL_MB again would
-            # count the weights twice.
+            # D-72: the core weights are NOT in the app bundle — they are
+            # downloaded once, on the device. (The branch is kept so a build
+            # that DOES ship a weight set — a future "core lite" build — is
+            # still measured honestly and never double-counted.)
             BUNDLED_MB=$(du -sm "$APP_PATH/bundled" | cut -f1)
             PROJECTED=$APP_MB
             MODEL_LINE="- core model set: EMBEDDED in the app bundle (${BUNDLED_MB} MB on disk; the manifest's declared total is ${TOTAL_MB} MB) — counted once, inside the app bundle"
           else
             PROJECTED=$((APP_MB + TOTAL_MB))
-            MODEL_LINE="- core model set (not in this build — a runtime download): ${TOTAL_MB} MB"
+            MODEL_LINE="- core model set (not in this build — downloaded once from the Models section, D-72): ${TOTAL_MB} MB"
           fi
           echo "app bundle: ${APP_MB} MB; projected core footprint: ${PROJECTED} MB"
           {

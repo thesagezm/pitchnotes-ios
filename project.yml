@@ -100,26 +100,24 @@ targets:
       # never match it. Wired only AFTER paul→main landed that manifest
       # (session-8 Finding 3).
       - path: Models/manifest.json
-      # L-629 (D-64 ruling 4 — the human: "add all necessary weights in the
-      # app for now"): the manifest's four core weights ride INSIDE the app
-      # bundle, so the app works offline from the FIRST launch. This is a
-      # FOLDER REFERENCE — the bundle gets `<App>/bundled/<file>`, which is
-      # exactly the path the app's lookup builds (`ModelFileLocator.bundledURL`).
-      # The WEIGHTS NEVER ENTER GIT: CI downloads them into this folder at
-      # BUILD time (build.yml, L-629), verifies each against
-      # Models/manifest.json's SHA256 BEFORE the archive and again INSIDE the
-      # archived .app AFTER it; a mismatch fails the build. `.gitkeep` only
-      # keeps the (otherwise empty) folder in git so `xcodegen generate` works
-      # on a clean checkout — CI removes it before the download.
+      # D-72 (supersedes D-64 ruling 4 / L-629): the model WEIGHTS ARE NOT IN
+      # THE BUNDLE. The human: "going forward the weights/models/sourcefiles
+      # that are needed should be linked(weblink/source) to the download in the
+      # models section... coming preinstalled is making the ipa bigger than it
+      # needs to be".
       #
-      # THE TIERS ARE UNCHANGED BY BEING BUNDLED: htdemucs is Tier B (D-30)
-      # and `nmp.onnx` (basic-pitch) is TIER C (D-46) — it rides along by the
-      # human's own ruling, in this UNSIGNED SIDELOAD build only, is never
-      # "clean", and may NEVER ship in a commercial / App Store build (X-401).
-      # The in-app licenses screen keeps stating it.
-      - path: Models/bundled
-        type: folder
-        buildPhase: resources
+      # So the bundle carries the APP + the MANIFEST (a few KB) and nothing
+      # else model-shaped. Each model is fetched ONCE from the Models section,
+      # verified against the manifest's SHA256, cached, and never needed again
+      # (airplane mode works from then on — AGENTS hard constraint 1). The
+      # WEIGHTS NEVER ENTER GIT either way; the app's lookup order is CACHE,
+      # then bundle, then nil (a missing model is a STATED state, and the
+      # Models screen says so).
+      #
+      # The TIERS are unchanged by where a weight lives: htdemucs is Tier B
+      # (D-30) and `nmp.onnx` (basic-pitch) is TIER C (D-46) — never "clean",
+      # and never in a commercial / App Store build (X-401). The in-app
+      # licenses screen keeps stating it.
       # M2 GATE STEP 5 (M2 gate merge #11 @9909415): the DemucsEngine bridge +
       # vendored demucs.cpp are on MAIN now, so these entries are NO LONGER
       # optional — a missing bridge file must FAIL LOUDLY instead of silently

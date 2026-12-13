@@ -232,11 +232,17 @@ Neither is ever in git. On the build that was walked, both were downloaded in
 
 - **"add all necessary weights in the app for now. i expect the basic pitch"**
   — and "any tierr C items that need my approval you can put in the app for
-  now". ⇒ **L-629:** the weights ride INSIDE the app, so it works offline from
-  the first launch with no download step. **The rail is unchanged:** they
-  never enter git (CI downloads them at build time, verifies each against the
-  manifest's SHA256, and embeds them); `nmp.onnx` stays **Tier C**, in the
-  sideloaded build only — never "clean", never an App Store build.
+  now". ⇒ **L-629** did that: the weights rode INSIDE the app, so it worked
+  offline from the first launch with no download step. **SUPERSEDED BY D-72
+  (2026-12-13):** the human then ruled the other way — *"going forward the
+  weights/models/sourcefiles that are needed should be linked(weblink/source)
+  to the download in the models section... coming preinstalled is making the
+  ipa bigger than it needs to be"*. So the DEFAULT build now ships **no**
+  weights: each model is downloaded once from the **Models section** (every
+  row links its source), verified there against the manifest's SHA256, cached,
+  and never needed again — airplane mode works from then on. **The rail is
+  unchanged:** they never enter git; `nmp.onnx` stays **Tier C** — never
+  "clean", never an App Store build — and `htdemucs` stays Tier B.
 - **"for tier B and other files with strict permisions we will need add the
   ability to import the files... so people can use them personally
   afterwards"** ⇒ **L-628:** the Models screen opens a real document picker;
