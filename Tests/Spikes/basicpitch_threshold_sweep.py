@@ -880,21 +880,59 @@ def _compact(row: dict) -> dict:
 
 
 def cmd_merge(args: argparse.Namespace) -> int:
-    """Merge the per-arm sweep files into ONE committed record."""
+    """Merge the per-arm sweep files into ONE committed record.
+
+    The record is deliberately SPLIT: a JSON summary (the key rows, in full,
+    with their per-part numbers) and a CSV with the WHOLE grid — one line per
+    setting per level.  2240 settings × 2 levels do not belong in a
+    pretty-printed JSON blob; the CSV is the machine-readable grid and the
+    JSON is what a reader checks.
+    """
     arms: dict[str, dict] = {}
     shipped: dict[str, dict] = {}
+    csv_rows: list[list] = []
     for path in args.sweep:
         payload = json.loads(Path(path).read_text())
         arm = payload["arm"]
         mode = "melodia_on" if payload["grid"]["melodia"] == [1] else "melodia_off"
+        rows = payload["all"]
+        best_f1 = max(rows, key=lambda r: r["bridge"]["f1"])
+        best_recall = max(rows, key=lambda r: r["bridge"]["recall"])
+        best_app_f1 = max(rows, key=lambda r: r["app"]["f1"])
         arms.setdefault(arm, {})[mode] = {
             "grid": payload["grid"],
-            "settings": [_compact(r) for r in payload["all"]],
-            "top_20": [_compact(r) for r in payload["top_20"]],
-            "best_by_f1": _compact(payload["best_by_f1"]) if payload["best_by_f1"] else None,
+            "best_by_f1": best_f1,
+            "best_by_recall": best_recall,
+            "best_app_f1": best_app_f1,
+            "max_app_recall": max(rows, key=lambda r: r["app"]["recall"]),
+            "counts": {
+                "settings": len(rows),
+                "bridge_recall_at_least_0.80": sum(
+                    1 for r in rows if r["bridge"]["recall"] >= 0.80),
+                "app_recall_at_least_0.80": sum(
+                    1 for r in rows if r["app"]["recall"] >= 0.80),
+                "app_coverage_at_least_0.90": sum(
+                    1 for r in rows if r["app"]["voiced_time_coverage"] >= 0.90),
+                "app_coverage_at_least_0.90_and_recall_at_least_0.50": sum(
+                    1 for r in rows
+                    if r["app"]["voiced_time_coverage"] >= 0.90
+                    and r["app"]["recall"] >= 0.50),
+            },
         }
         if payload.get("shipped_row"):
-            shipped[arm] = _compact(payload["shipped_row"])
+            shipped[arm] = payload["shipped_row"]
+        for r in rows:
+            for level in ("bridge", "app"):
+                m = r[level]
+                band = r["band"] or ["", ""]
+                csv_rows.append([
+                    arm, mode, f"{r['onset']:.2f}", f"{r['frame']:.2f}",
+                    f"{r['min_note_ms']:.0f}", band[0], band[1], level,
+                    m["estimate_notes_in_window"], m["hits"],
+                    f"{m['recall']:.6f}", f"{m['precision']:.6f}",
+                    f"{m['f1']:.6f}", f"{m['voiced_time_coverage']:.6f}",
+                    m["reference_notes"],
+                ])
     record = {
         "stage": "r04-threshold-sweep",
         "generated_by": "Tests/Spikes/basicpitch_threshold_sweep.py",
@@ -913,14 +951,28 @@ def cmd_merge(args: argparse.Namespace) -> int:
         "shipped_setting": SHIPPED,
         "shipped_row": shipped,
         "arms": arms,
+        "grid_file": Path(args.out).with_suffix(".csv").name,
+        "grid_columns": ["arm", "melodia", "onset", "frame", "min_note_ms",
+                         "band_lo_hz", "band_hi_hz", "level", "notes", "hits",
+                         "recall", "precision", "f1", "voiced_time_coverage",
+                         "reference_notes"],
         "note": "PROXY numbers, not accuracy (D-71 open). Every number is a "
                 "measurement on this dev box, on the real excerpt's WAV.",
     }
     if args.anchor:
         record["anchor"] = {Path(p).stem: json.loads(Path(p).read_text())
                             for p in args.anchor}
+    if args.gate:
+        record["app_cleanup_gate_sweep"] = {
+            Path(p).stem: json.loads(Path(p).read_text()) for p in args.gate}
     Path(args.out).write_text(json.dumps(record, indent=1) + "\n")
+    csv_path = Path(args.out).with_suffix(".csv")
+    with csv_path.open("w") as fh:
+        fh.write(",".join(record["grid_columns"]) + "\n")
+        for row in csv_rows:
+            fh.write(",".join(str(v) for v in row) + "\n")
     print(f"wrote {args.out}")
+    print(f"wrote {csv_path} ({len(csv_rows)} rows)")
     return 0
 
 
@@ -1003,6 +1055,8 @@ def main(argv: list[str]) -> int:
                    help="the per-arm sweep JSON files")
     m.add_argument("--anchor", nargs="*", default=[],
                    help="the anchor report JSON files (the fidelity proof)")
+    m.add_argument("--gate", nargs="*", default=[],
+                   help="the app-cleanup gate report JSON files")
     m.add_argument("--out", required=True)
     m.set_defaults(func=cmd_merge)
 

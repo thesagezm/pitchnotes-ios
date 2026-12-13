@@ -124,6 +124,35 @@ filter** — relaxed one at a time. The full table is in
 - The instrumented annotator **reproduces this proxy's 346 rows exactly**,
   and the fixture regression still passes every row.
 
+## What the engines score against it (R-03, R-04)
+
+Two measurement rows have scored engines against **this proxy** — with the
+repo's own matcher (`scripts/groundtruth/score.py:match_notes`, same MIDI,
+onset within ±100 ms, one-to-one) and the 90–130 s window. **Both are proxy
+numbers, not accuracy**, for the reason at the top of this file.
+
+| row | what it measured | record | write-up |
+|---|---|---|---|
+| **R-03** | input parity: is the port faithful, and where do the notes go? | `r03-input-parity.json` | `Docs/R1-INPUT-PARITY.md` |
+| **R-04** | the Basic Pitch **threshold sweep** — 560 settings × 2 separator arms × 2 melodia modes | `r04-threshold-sweep.json` | `Docs/R1-THRESHOLD-SWEEP.md` |
+
+**R-03's verdict:** the port is faithful (840 vs 841 notes against upstream
+Python on the identical WAV; the salience tensors agree to 1.19e-07), but the
+**model** is the bottleneck — its posterior floors at ≈ 0.10 on all 88 pitches
+because it is a single-note model being asked for five-note polyphony — and
+the **default separator makes it worse** (htdemucs moves 31.78 % of the energy
+out of an a cappella vocals stem and mistakes the bass voice for bass guitar:
+the low band's notes fall by 76.9 %).
+
+**R-04's verdict:** the thresholds are worth about **+25 recall points**
+(0.205 → 0.451) and **+11 F1 points** (0.221 → 0.333) over the shipped
+setting, and the app's own amplitude gate (0.30) throws away two thirds of
+what the decoder found — repaired to 0.15 it is worth another **+15.6 recall
+points**. **But no setting reaches the 0.80 gate**: 0 of 2240 settings do,
+the best recall any setting reaches is 0.780 at a precision of 0.050, and the
+best honest F1 for Basic Pitch on this excerpt is **0.333**. Basic Pitch stays
+the **fallback** (D-70 §3); the primary engine has to beat that number.
+
 ## Correcting it — the part of R-01 that needs ears
 
 1. Listen to the excerpt and edit `spirit_of_god_90-130_proxy.csv` in any
