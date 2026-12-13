@@ -16,6 +16,57 @@ Entry format (one `##` block per decision):
 
 ---
 
+## D-72 | 2026-12-13 UTC | Leto | RULED (**THE MODEL WEIGHTS ARE NO LONGER PREINSTALLED IN THE IPA. THEY ARE DOWNLOADED FROM THE MODELS SECTION, ONE-TIME, VERIFIED BY SHA256, AND THEN THE APP IS FULLY OFFLINE. THIS SUPERSEDES D-64 RULING 4 (L-629) FOR ALL FUTURE BUILDS.**)
+**Context:** The human: *"going forward the weights/models/sourcefiles that are needed
+should be linked(weblink/source) to the download in the models section... coming
+preinstalled is making the ipa bigger than it needs to be"*. D-64 ruling 4 (L-629)
+did the opposite: CI downloaded the four core weights at BUILD time, verified each
+against `Models/manifest.json`'s SHA256, and embedded them in the app bundle via
+`project.yml`'s `Models/bundled` folder reference — so the app worked offline from
+the FIRST launch at the cost of ~82 MB of weights inside every IPA. The human has
+now ruled the other way: the IPA should not carry the weights, and each model's row
+in the **Models section** must show **where it is downloaded from** (the source
+link).
+
+**Ruling:**
+1. **NO WEIGHTS IN THE BUNDLE.** `project.yml`'s `Models/bundled` folder reference
+   is REMOVED. CI no longer downloads weights at build time, no longer embeds them,
+   and no longer runs the "exactly 4 files" verification inside the archived `.app`.
+   The IPA carries the **app code + the manifest** (a few KB), not the weights.
+2. **THE MODELS SECTION IS THE DOWNLOAD SURFACE.** Every model row carries a
+   **source link** (the manifest's own `url` — the project Hugging Face repo's
+   `resolve/main/...` link) so the human can see where a model comes from and open
+   it, next to the **Download** button and the **Use file from Files** button.
+3. **THE ONE-TIME DOWNLOAD AND ITS VERIFICATION ARE UNCHANGED AND MANDATORY.** A
+   model is cached only after its SHA256 matches the manifest entry. An unverifiable
+   file is never cached, and a failed verification is never reported as a success.
+4. **AIRPLANE MODE AFTER THE DOWNLOAD IS UNCHANGED** (AGENTS hard constraint 1). The
+   download happens ONCE, on demand; after it, the app never needs the network
+   again. The weights are never in git either way.
+5. **THE TIERS ARE UNCHANGED BY WHERE A WEIGHT LIVES.** `htdemucs` stays **Tier B**
+   (D-30) and `nmp.onnx` (basic-pitch) stays **TIER C** (D-46) — study/sideload
+   only, never "clean", never in a commercial / App Store build. Bundling did not
+   promote them; not bundling does not demote them. The in-app licenses screen
+   keeps stating the NC provenance.
+6. **THE LOCATOR ORDER CHANGES.** The lookup is now: the **on-device cache** first,
+   then the **bundle** (a bundle copy can only exist if a build shipped one — a
+   future build may choose to, e.g. a "core lite" build), then nil. A missing model
+   is a **stated** state, never a silent no-op: the app says the model is not
+   installed and points at the Models section.
+7. **D-64 RULING 4 IS SUPERSEDED, NOT DELETED.** L-629's commit stays in history and
+   its rationale (a bundled weight is a manifest-vouched file) stays true for a
+   build that ships one — but the DEFAULT build ships none.
+
+**Affects:** `project.yml` (the `Models/bundled` folder reference), `.github/workflows/build.yml`
+(the L-629 download/embed/verify steps and the "exactly 4 files" check),
+`Tests/Logic/Sources/PitchLogic/ModelFileLocator.swift` (the lookup order and the
+row copy), `App/Sources/Features/Settings/SettingsScreens.swift` (the Models section's
+source link and the "not installed" copy), `App/Sources/Features/Settings/ModelDownloadService.swift`,
+`Tests/Logic/Tests/PitchLogicTests/ModelFileLocatorTests.swift`, `AGENTS.md` §6's model
+paragraph, board row R-41.
+
+---
+
 ## D-71 | 2026-12-11 UTC | Leto | OPEN (**R-01's HAND LABEL NEEDS A HUMAN EAR — THE GATE OF D-70 CANNOT BE COMPUTED UNTIL THE HUMAN PROVIDES, OR CORRECTS, A REFERENCE. THE HUMAN DECIDES; LETO DOES NOT WAIT.**)
 
 **Question.** Which reference does the human provide for the R1 gate — the
