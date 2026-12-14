@@ -173,19 +173,24 @@ the label has the signature of a harmonic being read as a fundamental. **This
 is a spectral check, not a label** — it cannot tell a harmonic from a real high
 voice, only the ear can. But it says where to spend the ear:
 
-| part | notes | supported | median own/sub | | MIDI band | notes | supported |
-|---|---|---|---|---|---|---|---|
-| T1 | 97 | **0.302** | 0.52 | | 36–48 | 22 | 1.000 |
-| T2 | 66 | **0.515** | 1.03 | | 48–55 | 88 | 0.932 |
-| BARITENOR | 51 | 0.863 | 10.23 | | 55–62 | 73 | 0.863 |
-| BARITONE | 73 | 0.822 | 10.42 | | **62–67** | 68 | **0.375** |
-| BASS | 59 | 1.000 | 20.62 | | **67–72** | 68 | **0.279** |
-| | | | | | 72–90 | 27 | 0.185 |
+| part | evaluated | supported | median own/sub | | MIDI band | evaluated | supported | median own/sub |
+|---|---|---|---|---|---|---|---|---|
+| T1 | 96 | **0.302** | 0.52 | | 36–48 | 41 | 1.000 | 22.13 |
+| T2 | 66 | **0.515** | 1.03 | | 48–55 | 60 | 0.800 | 13.08 |
+| BARITENOR | 51 | 0.863 | 10.23 | | 55–62 | 81 | 0.901 | 9.90 |
+| BARITONE | 73 | 0.822 | 10.42 | | **62–67** | 64 | **0.375** | 0.65 |
+| BASS | 58 | 1.000 | 20.62 | | **67–72** | 61 | **0.279** | 0.49 |
+| | | | | | 72–90 | 37 | 0.595 | 1.12 |
 
-**Above MIDI 62 the proxy is shaky** — and that is exactly the range where
-Basic Pitch scores best and dettato scores worst. The full list of unsupported
-notes is in the R-05 record (`reference_support.unsupported_notes`); those are
-the notes to listen to first when correcting this file.
+*(the proxy has 346 notes; 344 fall inside the 90–130 s window and can be
+evaluated — the 2 that do not are skipped.)*
+
+**In the tenor range the proxy is shaky** — MIDI 67–72 is supported by the audio
+only 28 % of the time and 62–67 only 38 % (median own/sub below 1), and the
+72–90 band is marginal (median 1.12). That is exactly the range where Basic
+Pitch scores best and dettato scores worst. The full list of unsupported notes
+is in the R-05 record (`reference_support.unsupported_notes`); those are the
+notes to listen to first when correcting this file.
 
 ## Correcting it — the part of R-01 that needs ears
 

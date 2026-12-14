@@ -234,12 +234,15 @@ to test the hypothesis "the proxy's upper register is really an octave lower".
 | Basic Pitch **best** | 590 | **0.451** | 0.264 | **0.333** | **0.751** | 0.441 | **0.556** |
 | dettato **repaired** | 119 | 0.156 | 0.454 | 0.232 | 0.289 | **0.840** | 0.430 |
 
-Per-part, under octave equivalence:
+Per-part, under octave equivalence (hits / proxy notes):
 
 | | T1 | T2 | BARITENOR | BARITONE | BASS |
 |---|---|---|---|---|---|
-| Basic Pitch **best** | 0.907 | 0.833 | 0.922 | 0.904 | 0.712 |
-| dettato **repaired** | 0.340 | 0.530 | 0.490 | 0.493 | 0.390 |
+| Basic Pitch **best** | 74/97 = **0.763** | 44/66 = **0.667** | 40/51 = **0.784** | 61/73 = **0.836** | 41/59 = **0.695** |
+| dettato **repaired** | 26/97 = 0.268 | 20/66 = 0.303 | 15/51 = 0.294 | 21/73 = 0.288 | 18/59 = 0.305 |
+
+Basic Pitch wins **every part** in this mode too — and the margin is not close
+(0.763 vs 0.268 on T1, the part §5.5 says the proxy supports least).
 
 **Basic Pitch wins in both matching modes.** dettato's precision is far higher
 (0.840 vs 0.441 at octave equivalence — 100 of its 119 notes land on a proxy
@@ -254,12 +257,50 @@ onset, second-voice onset, offset, frame threshold, frame-low-frames and the
 onset NMS radius, over the same 40 s cut of the same BYPASS audio, scored with
 the same matcher and the same proxy.
 
-| setting | best level | strict R | strict P | strict F1 | octave R | octave P | octave F1 |
-|---|---|---|---|---|---|---|---|
-| *(sweep table filled in below — see the record)* | | | | | | | |
+| setting | best level | notes | strict R | strict P | strict F1 | octave R | octave P | octave F1 | wall s |
+|---|---|---|---|---|---|---|---|---|---|
+| `default` | repaired | 127 | 0.1647 | 0.4488 | 0.2410 | 0.3035 | 0.8268 | 0.4440 | 253.8 |
+| `fr30` | repaired | 125 | 0.1647 | 0.4560 | 0.2420 | 0.3006 | 0.8320 | 0.4416 | 198.0 |
+| `fr25_on20_v225` | repaired | 130 | 0.1676 | 0.4462 | 0.2437 | 0.3121 | 0.8308 | 0.4538 | 198.4 |
+| `fr20_on15_v220` | repaired | 143 | 0.1792 | 0.4336 | 0.2536 | 0.3353 | 0.8112 | 0.4744 | 218.9 |
+| `fr15_on10_v215_off20` | repaired | 154 | 0.1821 | 0.4091 | 0.2520 | 0.3497 | 0.7857 | 0.4840 | 199.3 |
+| `fr30_on15_v215_nms1` | repaired | 143 | 0.1850 | 0.4476 | **0.2618** | 0.3410 | 0.8252 | 0.4826 | 194.1 |
+| `fr20_on15_v215_nms1_off20` | repaired | 144 | 0.1792 | 0.4306 | 0.2531 | 0.3382 | 0.8125 | 0.4776 | 256.9 |
+| `floor_fr10_on10_v210_off15_nms1` | repaired | 157 | 0.1908 | 0.4204 | **0.2624** | 0.3584 | 0.7898 | **0.4930** | 202.2 |
 
 *(the sweep is 8 points on a 40 s cut; the full R-06 grid is a different, much
-larger row — see §7)*
+larger row — see §7. All 40 rows — 8 settings × 5 levels — are in the committed
+records `Tests/Spikes/GroundTruth/r05-dettato-sweep.json` and
+`r05-dettato-sweep.csv`; the table above is the best level per setting.)*
+
+**The sweep moves dettato's strict F1 from 0.2410 to 0.2624 and its octave F1
+from 0.4440 to 0.4930 — and it never comes close to Basic Pitch's best**
+(0.3333 strict / 0.5556 octave, §4/§5.2). The shape is the same as R-04's
+lesson in reverse: **loosening dettato's thresholds buys recall and costs
+precision**, so its F1 rises only slightly (0.241 → 0.262 strict) while its
+estimate note count nearly doubles (121 → 178 transcribed). The floor point
+(onset 0.10, second-voice 0.10, offset 0.15, frame 0.10, NMS 1) is the best
+point found on either axis set — and it is *below* the frame threshold range
+the R-06 row originally named (0.20–0.45), which is why R-06's grid extends the
+frame axis down to 0.05.
+
+**The repairer helps, consistently and on every point** — so it is not a wash
+here (the correction to the earlier reading of the default arm):
+
+| setting | transcriber F1 (R/P) | repaired F1 (R/P) | ΔF1 | notes | repairer's own count |
+|---|---|---|---|---|---|
+| `default` | 0.2355 (0.1590/0.4545) | 0.2410 (0.1647/0.4488) | +0.0055 | 121 → 127 | kept 119 / inserted 8 / dropped 2 |
+| `fr30` | 0.2355 (0.1590/0.4545) | 0.2420 (0.1647/0.4560) | +0.0065 | 121 → 125 | kept 119 / inserted 6 / dropped 2 |
+| `fr25_on20_v225` | 0.2375 (0.1647/0.4254) | 0.2437 (0.1676/0.4462) | +0.0062 | 134 → 130 | kept 123 / inserted 7 / dropped 11 |
+| `fr20_on15_v220` | 0.2369 (0.1705/0.3882) | 0.2536 (0.1792/0.4336) | +0.0166 | 152 → 143 | kept 140 / inserted 3 / dropped 12 |
+| `fr15_on10_v215_off20` | 0.2451 (0.1821/0.3750) | 0.2520 (0.1821/0.4091) | +0.0069 | 168 → 154 | kept 149 / inserted 5 / dropped 19 |
+| `fr30_on15_v215_nms1` | 0.2390 (0.1734/0.3846) | 0.2618 (0.1850/0.4476) | **+0.0227** | 156 → 143 | kept 140 / inserted 3 / dropped 16 |
+| `fr20_on15_v215_nms1_off20` | 0.2390 (0.1734/0.3846) | 0.2531 (0.1792/0.4306) | +0.0140 | 156 → 144 | kept 141 / inserted 3 / dropped 15 |
+| `floor_fr10_on10_v210_off15_nms1` | 0.2443 (0.1850/0.3596) | 0.2624 (0.1908/0.4204) | +0.0182 | 178 → 157 | kept 154 / inserted 3 / dropped 24 |
+
+ΔF1 is **+0.0055 … +0.0227 on all eight points** — the repairer is a real but
+small positive, and it is the reason the repaired level is the best level on
+every point of the sweep. It does not close the gap to Basic Pitch.
 
 ### 5.4 It is not a timing artefact, and it is not a pitch artefact
 
@@ -272,9 +313,11 @@ matcher, holding the notes fixed:
   offset, including ±12, is far worse: −12 st → F1 0.017, +12 st → 0.151).
   dettato is not systematically an octave off.
 * **a wider onset tolerance**: F1 0.232 at ±100 ms (the repo's gate), 0.280 at
-  ±150 ms, **0.327 at ±200 ms**, 0.340 at ±300 ms, 0.361 at ±500 ms. So dettato
-  only reaches Basic Pitch's best F1 (0.333) by loosening the gate to **twice**
-  its width — and the R-04 gate is ±100 ms, so that is not a legal comparison.
+  ±150 ms, **0.327 at ±200 ms**, 0.340 at ±300 ms, 0.361 at ±500 ms, 0.387 at
+  ±1000 ms. So dettato only *reaches* Basic Pitch's best F1 (0.333) somewhere
+  between ±200 ms and ±300 ms — i.e. only by loosening the gate to **two to
+  three times** its width — and the R-04 gate is ±100 ms, so that is not a legal
+  comparison. (The full sweep is in the record: `arms[0].diagnostics`.)
 
 ### 5.5 The reference proxy's upper register is not supported by the audio
 
@@ -283,35 +326,45 @@ span, the energy at the note's harmonic series (f0, 2f0, 3f0) against the energy
 at its sub-harmonics (f0/2, f0/4). Where the sub-harmonics dominate, the label
 has the signature of a harmonic being read as a fundamental.
 
-| part | notes | supported | median own/sub |
-|---|---|---|---|
-| T1 | 97 | **0.302** | 0.52 |
-| T2 | 66 | **0.515** | 1.03 |
-| BARITENOR | 51 | 0.863 | 10.23 |
-| BARITONE | 73 | 0.822 | 10.42 |
-| BASS | 59 | 1.000 | 20.62 |
+| part | proxy notes | evaluated | supported | median own/sub |
+|---|---|---|---|---|
+| T1 | 97 | 96 | **0.302** | 0.52 |
+| T2 | 66 | 66 | **0.515** | 1.03 |
+| BARITENOR | 51 | 51 | 0.863 | 10.23 |
+| BARITONE | 73 | 73 | 0.822 | 10.42 |
+| BASS | 59 | 58 | 1.000 | 20.62 |
 
-| MIDI band | notes | supported | median own/sub |
-|---|---|---|---|
-| 36–48 | 22 | 1.000 | 51.66 |
-| 48–55 | 88 | 0.932 | 12.72 |
-| 55–62 | 73 | 0.863 | 9.28 |
-| **62–67** | 68 | **0.375** | 1.53 |
-| **67–72** | 68 | **0.279** | 0.53 |
-| 72–90 | 27 | 0.185 | 0.29 |
+*(the proxy has 346 notes; 344 fall inside the 90–130 s window and can be
+evaluated — the 2 that do not are skipped by the harness.)*
 
-**So the proxy is demonstrably shaky above MIDI 62** — exactly the range where
-Basic Pitch scores best and dettato scores worst. This is a **real** caveat on
-the absolute numbers and it is why the hand label (R-01 / **D-71**) is still the
-gate. It is reported here as a pointer list (`unsupported_notes` in the record):
-this is where the human's ear should go first.
+| MIDI band | evaluated | supported | median own/sub |
+|---|---|---|---|
+| 36–48 | 41 | 1.000 | 22.13 |
+| 48–55 | 60 | 0.800 | 13.08 |
+| 55–62 | 81 | 0.901 | 9.90 |
+| **62–67** | 64 | **0.375** | 0.65 |
+| **67–72** | 61 | **0.279** | 0.49 |
+| 72–90 | 37 | 0.595 | 1.12 |
+
+**So the proxy is demonstrably shaky in the tenor range** — the two weakest
+bands are **67–72 (0.279 supported, median own/sub 0.49)** and **62–67 (0.375,
+0.65)**, i.e. for a third to two-thirds of those proxy notes there is *more*
+energy at the sub-harmonics than at the note's own series. The 72–90 band is
+0.595 supported but its median own/sub is only **1.12** — marginal rather than
+decisively supported. Below MIDI 62 the proxy is solid (0.80–1.00 supported,
+median own/sub 9.9–22.1). This is exactly the range where Basic Pitch scores
+best and dettato scores worst. It is a **real** caveat on the absolute numbers
+and it is why the hand label (R-01 / **D-71**) is still the gate. It is reported
+here as a pointer list (`unsupported_notes` in the record): this is where the
+human's ear should go first.
 
 **But it does not rescue dettato**, for three reasons:
 
 1. The octave-equivalence table in §5.2 *is* the test for this hypothesis: if the
    proxy's high notes are octave errors, an engine that reports the true (lower)
    pitches still hits them under `tol_midi = 12`. **Basic Pitch wins there too**
-   (F1 0.556 vs 0.430; per part, 0.907 vs 0.340 on T1).
+   (F1 0.556 vs 0.430; per part, 0.763 vs 0.268 on T1, and Basic Pitch wins
+   every part).
 2. dettato's precision is *high* (0.840 at octave equivalence). If dettato were
    systematically mis-estimating the register, its precision would collapse; it
    does not. It is **missing** notes, not inventing them.
@@ -362,7 +415,7 @@ inserted, 16 dropped** (bypass arm); 342 → 328 kept, 19 inserted, 14 dropped
 | **transcriber RTF** | **7.33** | **5.51** |
 | repairer wall time | 4.1 s (0.4 % of the transcriber) | 5.8 s |
 | peak RSS | 1732.8 MB | 1712.7 MB |
-| tuning estimate | −22.2 cents (retuned, ratio 0.98726) | −19.5 cents (0.98882) |
+| tuning estimate | 22.2 cents flat (shift applied −22.2, ratio 0.98726) | 19.5 cents flat (shift −19.5, ratio 0.98882) |
 
 dettato estimated this recording **22 cents flat** and retuned it. The times map
 back with `t_source = t_retuned × r`, which is dettato's own convention
@@ -388,19 +441,24 @@ R-05 row's question is answered: it does not overturn Basic Pitch.**
 | strict recall | **0.451** | 0.191 | Basic Pitch |
 | octave F1 | **0.556** | 0.493 | Basic Pitch |
 | octave recall | **0.751** | 0.358 | Basic Pitch |
-| strict precision | 0.264 | **0.454** | dettato |
-| octave precision | 0.441 | **0.840** | dettato |
+| strict precision | 0.264 | **0.420** | dettato |
+| octave precision | 0.441 | **0.790** | dettato |
 | the 0.80 recall gate | **not met** (0 of 2240 settings) | **not met** | neither |
 
 *(dettato's "best" column is the best point of its own threshold sweep, §5.3 —
-the sweep runs on the 40 s cut of the scored window, so its absolute numbers
-differ slightly from the 130 s arm run in §5.1; both engines are scored against
-the same 346 reference notes in the same 90–130 s window.)*
+`floor_fr10_on10_v210_off15_nms1`, repaired level: 157 notes in the 40 s cut,
+strict R/P/F1 0.191/0.420/0.262, octave R/P/F1 0.358/0.790/0.493. The sweep
+runs on the 40 s cut of the scored window, so its absolute numbers differ
+slightly from the 130 s arm run in §5.1 (there, the same level reads
+0.156/0.454/0.232 strict and 0.289/0.840/0.430 octave, on 119 notes); both
+engines are scored against the same 346 reference notes in the same 90–130 s
+window.)*
 
 The human's stated priority for R1 is **note recall first**; on recall dettato is
 **2.4× worse** than Basic Pitch at its best, and **neither** engine is anywhere
-near the 0.80 gate. dettato's win is **precision**: it emits 119 notes for the
-same window where Basic Pitch emits 590, and 84 % of them land on a proxy note.
+near the 0.80 gate. dettato's win is **precision**: on the full 130 s window it
+emits 119 notes where Basic Pitch emits 590, and **84 %** of them land on a
+proxy note under octave equivalence (79 % at the sweep's best point).
 
 **The verdict is stated with its caveat, in this order:**
 
@@ -442,11 +500,18 @@ same window where Basic Pitch emits 590, and 84 % of them land on a proxy note.
   full form is ~360 points; at 3–7 minutes a point on this box that is **40+
   hours** of compute. R-06 runs a sparse grid around the points measured here
   and records the cost reality.
-* **R-07 (the ONNX/CoreML port) needs a chunking design before it starts.** The
-  repairer consumes the transcriber's hidden states: 368 dims × 88 keys × T
-  frames in fp16 is **≈10 MB per second of audio** (421 MB at 130 s, 583 MB at
-  180 s), on top of a 1.73 GB peak RSS. On an A14 with 6 GB that has to be
-  chunked; an unchunked port is a no-go.
+* **R-07 (the ONNX/CoreML port) needs a memory design before it starts.** The
+  repairer consumes the transcriber's hidden states: `H` is
+  **(T, 88, 368) fp16** at 20 ms frames, i.e. **≈3.2 MB per second of audio**
+  (421 MB at 130 s, 583 MB at 180 s), on top of a 1.73 GB peak RSS. On an A14
+  with 6 GB the whole-song buffer is a no-go. **Upstream already has the
+  answer**: `dettato/evidence/features.py` provides `gather_hidden_2pass` —
+  "the same two vectors without holding the whole song's hidden state" — and
+  `MAX_S_1PASS = 250.0` switches long recordings off the one-pass path. So the
+  port's requirement is **not** "invent chunking" but **"reproduce upstream's
+  two-pass gather"** (only 2 × 368 numbers per note ever survive into the
+  evidence vector). The ONNX port has to do that, or the memory scales with
+  song length.
 
 **It does NOT decide:**
 

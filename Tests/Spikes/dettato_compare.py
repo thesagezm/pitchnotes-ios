@@ -71,7 +71,12 @@ def _row(label: str, blk: dict, level_name: str, octave: dict | None = None) -> 
 
 
 def _octave(r04, ref, notes, window, tol_s=0.100) -> dict:
-    """The repo's matcher at tol_midi = 12 (octave equivalence)."""
+    """The repo's matcher at tol_midi = 12 (octave equivalence).
+
+    The aggregate numbers come from the repo's own matcher (score.match_notes);
+    the per-part breakdown comes from _match_pairs, which is the SAME greedy
+    one-to-one algorithm, so the two agree note for note.
+    """
     score = r04._load_score_module()
     lo, hi = window
     est_in = [n for n in notes if n["end_s"] > lo and n["start_s"] < hi]
@@ -81,8 +86,40 @@ def _octave(r04, ref, notes, window, tol_s=0.100) -> dict:
     recall = hits / len(ref) if ref else 0.0
     precision = hits / len(est_clip) if est_clip else 0.0
     f1 = (2 * recall * precision / (recall + precision)) if (recall + precision) else 0.0
+    hit_ref = {ri for ri, _ in _match_pairs(ref, est_clip, tol_s, 12)}
+    per_part = {}
+    for part in sorted({n.get("part", "?") for n in ref}):
+        idx = [i for i, n in enumerate(ref) if n.get("part", "?") == part]
+        hit = len([i for i in idx if i in hit_ref])
+        per_part[part] = {"notes": len(idx), "hits": hit,
+                          "recall": (hit / len(idx)) if idx else 0.0}
     return {"hits": hits, "recall": recall, "precision": precision, "f1": f1,
-            "estimate_notes_in_window": len(est_clip)}
+            "estimate_notes_in_window": len(est_clip), "per_part": per_part}
+
+
+def _score_distribution(notes) -> dict:
+    """The distribution of dettato's own note scores.
+
+    The app's release trim gates notes on a per-frame posterior amplitude
+    (0.30).  dettato's note scores are a DIFFERENT quantity (the repairer's
+    own note-level confidence), so the gate is not directly applicable — this
+    block is the measurement that says so instead of an assertion.
+    """
+    vals = sorted(float(n.get("amplitude", 0.0)) for n in notes)
+    if not vals:
+        return {"n": 0}
+    mid = len(vals) // 2
+    median = vals[mid] if len(vals) % 2 else (vals[mid - 1] + vals[mid]) / 2.0
+    return {
+        "n": len(vals),
+        "min": vals[0],
+        "max": vals[-1],
+        "median": median,
+        "below_0.30": len([v for v in vals if v < 0.30]),
+        "below_0.40": len([v for v in vals if v < 0.40]),
+        "note": ("dettato's note score is NOT a per-frame posterior amplitude; the "
+                 "app's 0.30 amplitude gate has no counterpart in it"),
+    }
 
 
 def _read_tsv(path: str) -> list[dict]:
@@ -97,6 +134,49 @@ def _read_tsv(path: str) -> list[dict]:
             out.append({"start_s": float(on), "end_s": float(off), "midi": int(midi),
                         "amplitude": float(conf)})
     return out
+
+
+def _diagnostics(r04, ref, notes, window) -> dict:
+    """Is dettato's miss a TIMING artefact, a PITCH artefact, or a tolerance effect?
+
+    Three sweeps over the SAME note list (the BYPASS arm's repaired notes):
+      * a constant onset offset (ms)
+      * a constant pitch offset (semitones)
+      * the matcher's onset tolerance (ms)
+    If the best offset is 0 and the best pitch offset is 0, dettato's low recall
+    is NOT a systematic shift — it is missing notes.
+    """
+    def sc(shift_s=0.0, pitch=0, tol_s=0.100):
+        est = [{"start_s": n["start_s"] + shift_s, "end_s": n["end_s"] + shift_s,
+                "midi": n["midi"] + pitch, "amplitude": n.get("amplitude", 0.0)}
+               for n in notes]
+        s = r04.score_notes(ref, est, tol_s, window)
+        return {"recall": s["recall"], "precision": s["precision"], "f1": s["f1"],
+                "hits": s["hits"]}
+
+    onset = []
+    for ms in (-300, -200, -150, -100, -80, -60, -40, -20, 0, 20, 40, 60, 80, 100,
+               150, 200, 300):
+        onset.append({"offset_ms": ms, **sc(ms / 1000.0)})
+    pitch = []
+    for semi in (-24, -12, -5, -2, -1, 0, 1, 2, 5, 12, 24):
+        pitch.append({"offset_semitones": semi, **sc(0.0, semi)})
+    tolerance = []
+    for tol_ms in (50, 100, 150, 200, 300, 500, 1000):
+        tolerance.append({"tolerance_ms": tol_ms, **sc(0.0, 0, tol_ms / 1000.0)})
+    best_onset = max(onset, key=lambda r: r["f1"])
+    best_pitch = max(pitch, key=lambda r: r["f1"])
+    best_tol = max(tolerance, key=lambda r: r["f1"])
+    return {
+        "baseline": sc(),
+        "onset_offset_sweep": onset,
+        "pitch_offset_sweep": pitch,
+        "tolerance_sweep": tolerance,
+        "best_onset_offset_ms": best_onset["offset_ms"],
+        "best_pitch_offset_semitones": best_pitch["offset_semitones"],
+        "note": ("the gate's tolerance is 100 ms; the sweeps above are DIAGNOSTICS, "
+                 "not legal settings (R-04's gate is +-100 ms)"),
+    }
 
 
 def _match_pairs(ref, est, tol_s, tol_midi):
@@ -311,6 +391,12 @@ def main(argv=None) -> int:
             "rows": [],
         }
         arm_notes = _read_tsv(notes_paths[i]) if i < len(notes_paths) else None
+        if arm_notes is not None:
+            arm["score_distribution"] = _score_distribution(arm_notes)
+            if i == 0:
+                # the diagnostics run on the FIRST arm only (the BYPASS arm —
+                # the one the doc's §5.4 quotes)
+                arm["diagnostics"] = _diagnostics(r04, ref, arm_notes, window)
         for level_name, blk in d["levels"].items():
             row = _row(f"dettato {d['label']} — {level_name}", blk, level_name)
             if arm_notes is not None and level_name.startswith("repaired"):
