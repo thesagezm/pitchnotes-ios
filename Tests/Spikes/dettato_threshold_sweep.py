@@ -1,0 +1,248 @@
+#!/usr/bin/env python3
+"""R-05 — dettato's OWN threshold sweep.
+
+WHY THIS EXISTS
+    R-04 gave Basic Pitch a 2240-point threshold sweep and that is the number
+    dettato has to beat.  Measuring dettato at its DEFAULT thresholds only
+    would not be a like-for-like comparison: R-04's own lesson is that the
+    default thresholds are what cost Basic Pitch two thirds of its recall
+    (0.205 -> 0.451 at its best setting).  So dettato gets the same treatment:
+    the same decoder, the same thresholds swept, the same matcher, the same
+    reference proxy, the same window.
+
+WHAT IT REPORTS, PER SETTING AND PER LEVEL
+    strict        — the repo's matcher at tol_midi = 0 (same MIDI)
+    octave        — the repo's matcher at tol_midi = 12 (octave equivalence)
+    Both are reported because a SPECTRAL diagnostic (see the doc) says the
+    reference proxy's upper parts are not supported by the audio, so the
+    strict number and the octave number can be read as two bounds.
+
+NOTHING IS INVENTED
+    The grouper and the drum model are never downloaded (NC weights, D-45).
+    The weights and the audio stay out of git.  Every number is a PROXY
+    number: the reference is R-02's annotator proxy, not a hand label (D-71).
+
+USAGE
+    python3 Tests/Spikes/dettato_threshold_sweep.py \
+        --input <wav> --label bypass-90-130 \
+        --window 90 130 --offset-s 90 \
+        --out Tests/Spikes/GroundTruth/r05-dettato-sweep.json \
+        --csv Tests/Spikes/GroundTruth/r05-dettato-sweep.csv
+"""
+from __future__ import annotations
+
+import argparse
+import csv
+import json
+import pathlib
+import sys
+import time
+
+sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent))
+
+from dettato_accuracy import REPO_ROOT, _load_r04, parse_thresholds, run_arm  # noqa: E402
+
+# The grid.  dettato's defaults are on_th 0.25 / v2_th 0.30 / off_th 0.30 /
+# fr_th 0.40 / fr_low_frames 2 / on_nms 3.  The names are the grid points; the
+# values are the overrides ("" = keep dettato's default for that key).
+DEFAULT_GRID = [
+    ("default", ""),
+    ("fr30", "fr=0.30"),
+    ("fr25_on20_v225", "fr=0.25,on=0.20,v2=0.25"),
+    ("fr20_on15_v220", "fr=0.20,on=0.15,v2=0.20"),
+    ("fr15_on10_v215_off20", "fr=0.15,on=0.10,v2=0.15,off=0.20"),
+    ("fr30_on15_v215_nms1", "fr=0.30,on=0.15,v2=0.15,nms=1"),
+    ("fr20_on15_v215_nms1_off20", "fr=0.20,on=0.15,v2=0.15,nms=1,off=0.20"),
+    ("floor_fr10_on10_v210_off15_nms1",
+     "fr=0.10,on=0.10,v2=0.10,off=0.15,nms=1"),
+]
+
+
+def _octave_metrics(r04, ref, notes, window, tol_s):
+    """The repo's matcher at tol_midi = 12 (octave equivalence)."""
+    score = r04._load_score_module()
+    lo, hi = window
+    est_in = [n for n in notes if n["end_s"] > lo and n["start_s"] < hi]
+    est_clip = [{"start_s": max(n["start_s"], lo), "end_s": min(n["end_s"], hi),
+                 "midi": n["midi"]} for n in est_in]
+    hits, _ = score.match_notes(ref, est_clip, tol_s, 12)
+    recall = hits / len(ref) if ref else 0.0
+    precision = hits / len(est_clip) if est_clip else 0.0
+    f1 = (2 * recall * precision / (recall + precision)) if (recall + precision) else 0.0
+    return {"hits": hits, "recall": recall, "precision": precision, "f1": f1,
+            "estimate_notes_in_window": len(est_clip)}
+
+
+def main(argv=None) -> int:
+    ap = argparse.ArgumentParser(description=__doc__.split("\n\n")[0])
+    ap.add_argument("--input", required=True)
+    ap.add_argument("--label", required=True)
+    ap.add_argument("--reference", default=str(REPO_ROOT / "Tests" / "Spikes" / "GroundTruth"
+                                                / "spirit_of_god_90-130_proxy.csv"))
+    ap.add_argument("--window", nargs=2, type=float, default=(90.0, 130.0))
+    ap.add_argument("--offset-s", type=float, default=0.0)
+    ap.add_argument("--hop-frac", type=float, default=0.25)
+    ap.add_argument("--out", required=True)
+    ap.add_argument("--csv", default=None)
+    ap.add_argument("--threads", type=int, default=0)
+    ap.add_argument("--device", default="cpu")
+    ap.add_argument("--grid", nargs="*", default=None,
+                    help="the grid points as name:key=val,key=val (default: the built-in grid)")
+    ap.add_argument("--arm-reports", nargs="*", default=None,
+                    help="already-measured arm reports to fold in (json)")
+    args = ap.parse_args(argv)
+
+    r04 = _load_r04()
+    ref = r04.load_reference(pathlib.Path(args.reference))
+    window = (args.window[0], args.window[1])
+
+    grid = DEFAULT_GRID
+    if args.grid:
+        grid = []
+        for item in args.grid:
+            name, _, spec = item.partition(":")
+            grid.append((name, spec))
+
+    record = {
+        "stage": "r05-dettato-sweep",
+        "label": args.label,
+        "engine": "dettato (transcriber + evidence repairer; NO grouper, NO drums)",
+        "source": {
+            "path": str(args.input),
+            "sha256": None,
+            "offset_s": args.offset_s,
+            "hop_frac": args.hop_frac,
+        },
+        "reference": {
+            "path": str(args.reference),
+            "kind": "R-02 ANNOTATOR PROXY - not a hand label (D-71 open)",
+            "notes": len(ref),
+        },
+        "window_s": list(window),
+        "matcher": ("scripts/groundtruth/score.py:match_notes — same MIDI, onset within "
+                    "+-100 ms, greedy one-to-one in onset order; the octave rows use the "
+                    "SAME matcher with tol_midi = 12"),
+        "levels": {
+            "transcriber": "dettato's stage-1 notes (the analogue of R-04's bridge level)",
+            "repaired": "after dettato's stage-2 evidence repairer",
+            "*_app_cleanup": "after the app's own cleanup (min duration 50 ms, same-pitch "
+                             "merge 30 ms, overlap repair; NO amplitude gate — dettato has "
+                             "no per-frame posterior amplitude)",
+        },
+        "grid": [],
+        "note": ("PROXY numbers, not accuracy (D-71 open). The grouper and the drum model "
+                 "were never downloaded (NC weights). The weights and the audio stay out "
+                 "of git."),
+    }
+
+    rows = []
+    for name, spec in grid:
+        thresholds = parse_thresholds(spec)
+        t0 = time.time()
+        rep = run_arm(args.input, name, args.reference, window=window,
+                      thresholds=thresholds, offset_s=args.offset_s,
+                      hop_frac=args.hop_frac, device=args.device, threads=args.threads)
+        notes_by_level = rep.pop("_notes")
+        record["source"]["sha256"] = rep["source"]["sha256"]
+        record["source"]["seconds"] = rep["source"]["seconds"]
+        point = {
+            "name": name,
+            "thresholds": rep["transcriber_thresholds"],
+            "overrides": thresholds,
+            "transcriber_seconds": rep["transcriber_seconds"],
+            "transcriber_rtf": rep["transcriber_rtf"],
+            "repair_seconds": rep["repair_seconds"],
+            "repair_info": rep.get("repair_info"),
+            "peak_rss_mb": rep["peak_rss_mb"],
+            "wall_seconds": round(time.time() - t0, 1),
+            "levels": {},
+        }
+        for level, blk in rep["levels"].items():
+            s = blk["score"]
+            oct_ = _octave_metrics(r04, ref, notes_by_level.get(level, []), window, 0.100)
+            point["levels"][level] = {
+                "notes_in_window": blk["notes_in_window"],
+                "strict": {"hits": s["hits"], "recall": s["recall"],
+                           "precision": s["precision"], "f1": s["f1"],
+                           "voiced_time_coverage": s["voiced_time_coverage"]},
+                "octave": oct_,
+                "per_part_recall": {p: v["recall"] for p, v in s.get("per_part", {}).items()},
+                "pitch_presence": s.get("pitch_presence", {}),
+            }
+            rows.append({
+                "setting": name,
+                "level": level,
+                "on_th": rep["transcriber_thresholds"].get("on_th"),
+                "v2_th": rep["transcriber_thresholds"].get("v2_th"),
+                "off_th": rep["transcriber_thresholds"].get("off_th"),
+                "fr_th": rep["transcriber_thresholds"].get("fr_th"),
+                "fr_low_frames": rep["transcriber_thresholds"].get("fr_low_frames"),
+                "on_nms": rep["transcriber_thresholds"].get("on_nms"),
+                "notes_in_window": blk["notes_in_window"],
+                "strict_recall": s["recall"], "strict_precision": s["precision"],
+                "strict_f1": s["f1"], "voiced_time_coverage": s["voiced_time_coverage"],
+                "octave_recall": oct_["recall"], "octave_precision": oct_["precision"],
+                "octave_f1": oct_["f1"],
+                "transcriber_rtf": rep["transcriber_rtf"],
+                "peak_rss_mb": rep["peak_rss_mb"],
+            })
+        record["grid"].append(point)
+        print(f"== {name}  ({point['wall_seconds']} s)")
+        for level, blk in point["levels"].items():
+            st, oc = blk["strict"], blk["octave"]
+            print(f"   {level:34s} n={blk['notes_in_window']:5d} "
+                  f"strict R={st['recall']:.4f} P={st['precision']:.4f} F1={st['f1']:.4f} | "
+                  f"octave R={oc['recall']:.4f} P={oc['precision']:.4f} F1={oc['f1']:.4f}")
+
+    # the best point, by strict F1 and by octave F1
+    def best(kind):
+        cands = [(p["name"], lvl, blk) for p in record["grid"]
+                 for lvl, blk in p["levels"].items()]
+        return max(cands, key=lambda c: c[2][kind]["f1"])
+
+    record["best_strict_f1"] = {"setting": best("strict")[0], "level": best("strict")[1],
+                                **{k: v for k, v in best("strict")[2]["strict"].items()}}
+    record["best_octave_f1"] = {"setting": best("octave")[0], "level": best("octave")[1],
+                                **{k: v for k, v in best("octave")[2]["octave"].items()}}
+
+    if args.arm_reports:
+        record["arm_reports"] = []
+        for p in args.arm_reports:
+            d = json.load(open(p))
+            record["arm_reports"].append({
+                "label": d.get("label"), "path": p,
+                "source": d.get("source"), "tuning": d.get("tuning"),
+                "transcriber_seconds": d.get("transcriber_seconds"),
+                "transcriber_rtf": d.get("transcriber_rtf"),
+                "repair_seconds": d.get("repair_seconds"),
+                "repair_info": d.get("repair_info"),
+                "peak_rss_mb": d.get("peak_rss_mb"),
+                "levels": {k: {"notes_in_window": v["notes_in_window"],
+                               "strict": {kk: v["score"][kk] for kk in
+                                          ("hits", "recall", "precision", "f1",
+                                           "voiced_time_coverage")},
+                               "per_part_recall": {p2: v2["recall"] for p2, v2 in
+                                                   v["score"].get("per_part", {}).items()}}
+                           for k, v in d.get("levels", {}).items()},
+            })
+
+    out = pathlib.Path(args.out)
+    out.parent.mkdir(parents=True, exist_ok=True)
+    out.write_text(json.dumps(record, indent=1))
+    print(f"wrote {out}")
+    print(f"best strict F1: {record['best_strict_f1']}")
+    print(f"best octave F1: {record['best_octave_f1']}")
+
+    if args.csv:
+        p = pathlib.Path(args.csv)
+        p.parent.mkdir(parents=True, exist_ok=True)
+        with p.open("w", newline="") as fh:
+            w = csv.DictWriter(fh, fieldnames=list(rows[0].keys()))
+            w.writeheader()
+            w.writerows(rows)
+        print(f"wrote {p} ({len(rows)} rows)")
+    return 0
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())
