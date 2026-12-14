@@ -392,6 +392,11 @@ R-05 row's question is answered: it does not overturn Basic Pitch.**
 | octave precision | 0.441 | **0.840** | dettato |
 | the 0.80 recall gate | **not met** (0 of 2240 settings) | **not met** | neither |
 
+*(dettato's "best" column is the best point of its own threshold sweep, §5.3 —
+the sweep runs on the 40 s cut of the scored window, so its absolute numbers
+differ slightly from the 130 s arm run in §5.1; both engines are scored against
+the same 346 reference notes in the same 90–130 s window.)*
+
 The human's stated priority for R1 is **note recall first**; on recall dettato is
 **2.4× worse** than Basic Pitch at its best, and **neither** engine is anywhere
 near the 0.80 gate. dettato's win is **precision**: it emits 119 notes for the
@@ -447,7 +452,7 @@ same window where Basic Pitch emits 590, and 84 % of them land on a proxy note.
 
 * **It is not an accuracy measurement.** The reference is a proxy; the hand
   label (R-01 / **D-71**) is still open and is the gate for R1.
-* **It does not clear or condemn dettato as an engine.** It is one 40–130 s
+* **It does not clear or condemn dettato as an engine.** It is one 90–130 s
   excerpt of one recording, one separator arm, one machine, no per-part
   grouping (the grouper is NC-encumbered and was never downloaded — so every
   dettato number here is **part-agnostic**), no live/streaming path.
