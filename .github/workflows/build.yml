@@ -369,6 +369,20 @@ jobs:
         run: '"$HOME/spike-venv/bin/python" scripts/groundtruth/regress.py'
       - name: Run the correction page's harness (no browser)
         run: node scripts/groundtruth/test_correct_page.js
+      # The R1 measurement harnesses (basicpitch_threshold_sweep.py,
+      # dettato_accuracy.py, dettato_threshold_sweep.py, dettato_compare.py,
+      # reference_support_check.py) run on the dev box with real audio and real
+      # weights, so CI cannot RUN them — but it can prove they still PARSE, so
+      # a broken harness can never sit unnoticed in the tree.
+      - name: Compile the R1 measurement harnesses (parse-only)
+        run: |
+          for f in Tests/Spikes/basicpitch_threshold_sweep.py \
+                   Tests/Spikes/dettato_accuracy.py \
+                   Tests/Spikes/dettato_threshold_sweep.py \
+                   Tests/Spikes/dettato_compare.py \
+                   Tests/Spikes/reference_support_check.py; do
+            "$HOME/spike-venv/bin/python" -m py_compile "$f" || exit 1
+          done
 
   # L-202 (M2): separation-spike is REAL-gated — continue-on-error REMOVED.
   # Mode is harness-driven per branch state: branches carrying Paul's
