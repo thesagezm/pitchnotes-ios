@@ -193,18 +193,21 @@ Three things in that table are worth reading carefully:
 
 1. **The app's amplitude gate has no counterpart in dettato.** The last row
    applies the shipped 0.30 gate to dettato's own score and drops **nothing** —
-   the repairer's scores are simply on a different scale from a per-frame
+   measured: the repairer's 360 scores run from **0.409 to 0.999** (median
+   0.870), so **0 of 360** fall below 0.30 (and 0 below the repairer's own
+   `keep_th` of 0.40). They are simply on a different scale from a per-frame
    posterior amplitude. This is why the cleanup rows are reported *without* the
    gate; the gate row exists only to show that it is not applicable, not as a
    setting anyone should copy.
-2. **The repairer is cheap and mildly positive** on the strict matcher
-   (0.233 → 0.232 strict F1 is a wash, but it *inserts* 21 notes and *drops* 16
-   — see §5.6 — and it is what makes the per-part picture stable). Its cost is
-   4.1 s against the transcriber's 953.5 s: **0.4 % of the runtime**.
-3. **The separator hurts dettato too** (bypass 0.232 → demucs 0.211 F1), the
-   same direction R-04 measured for Basic Pitch (0.333 → 0.276). On this
-   recording the separator is a **net loss for note recall in both engines**;
-   that is a fact about the separator arm, not about the transcriber.
+2. **The repairer is cheap and roughly neutral** on the strict matcher (F1
+   0.233 → 0.232 — a wash), but it is **not a no-op**: it *inserts* 21 notes and
+   *drops* 16 (see §5.6), and it moves onsets and ends. Its cost is 4.1 s
+   against the transcriber's 953.5 s: **0.4 % of the runtime**.
+3. **The separator hurts dettato too** (bypass F1 0.232 → demucs 0.211), the
+   same direction R-04 measured for Basic Pitch (best-setting F1 0.333 → 0.308,
+   recall 0.451 → 0.387). On this recording the separator is a **net loss for
+   note recall in both engines**; that is a fact about the separator arm, not
+   about the transcriber.
 
 **Per-part recall (strict, BYPASS, repaired level):**
 
