@@ -268,7 +268,13 @@ def run_arm(input_path: str, label: str, reference: str, window=(90.0, 130.0),
     report["note"] = ("PROXY numbers, not accuracy (D-71 open). The grouper and the drum "
                       "model were never downloaded (NC-encumbered weights). The weights and "
                       "the audio stay out of git.")
-    report["_notes"] = {"transcriber": trans_notes, "repaired": rep_notes}
+    report["_notes"] = {
+        "transcriber": trans_notes,
+        "transcriber_app_cleanup": trans_app,
+        "repaired": rep_notes,
+        "repaired_app_cleanup": rep_app,
+        "repaired_app_cleanup_gate_on_conf": rep_app_gate,
+    }
     return report
 
 
