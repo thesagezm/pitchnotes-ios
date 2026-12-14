@@ -159,10 +159,10 @@ scores recall 0.156 / precision 0.454 / F1 0.232 on the bypass arm, and at its
 own swept best F1 0.262 — below Basic Pitch's 0.451 / 0.333. Under **octave
 equivalence** (the same matcher at `tol_midi = 12`) Basic Pitch still wins,
 0.556 vs 0.493. dettato's precision is much higher (0.840 vs 0.441), so it is
-**missing** notes, not inventing them. It is **not** discarded: it finds 40
-proxy notes under octave equivalence that Basic Pitch misses, and a union of
-the two engines reaches recall 0.815 in that mode — **R-22** gets a union-chain
-row.
+**missing** notes, not inventing them. It is **not** discarded: it finds 14
+proxy notes under octave equivalence that Basic Pitch misses (12 in strict
+mode), and a union of the two engines reaches recall 0.815 in that mode —
+**R-22** gets a union-chain row.
 
 ## Where the proxy itself is weakest (R-05's reference-support check)
 

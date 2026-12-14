@@ -325,7 +325,8 @@ The overlap of the two engines' hits, on the same note lists (BYPASS arm):
 | Basic Pitch best — hits | 156 | 260 |
 | dettato repaired — hits | 54 | 100 |
 | **both** | 42 | 86 |
-| **dettato only** | 12 | **40** |
+| **dettato only** | **12** | **14** |
+| Basic Pitch only | 114 | 174 |
 | reference notes **neither** finds | 178 | **72** |
 
 A naive union chain (both note lists concatenated, no de-duplication) gives:
@@ -341,6 +342,10 @@ does not, because the note lists are not de-duplicated. It is a signal that the
 two engines see **different** notes, so a second-opinion chain is worth a proper
 row — and a signal that **21 % of the proxy's notes (72 of 346) are found by
 neither engine at all**, which is the real shape of the R1 recall gap.
+
+dettato's own contribution is small but real: **12 reference notes in strict
+mode, 14 in octave mode, that Basic Pitch does not find**. It is not a second
+full transcription — it is a different, sparser slice of the same song.
 
 dettato's repairer, measured on its own: 355 notes transcribed → **339 kept, 21
 inserted, 16 dropped** (bypass arm); 342 → 328 kept, 19 inserted, 14 dropped
@@ -405,10 +410,10 @@ same window where Basic Pitch emits 590, and 84 % of them land on a proxy note.
    and the two engines' hits only partly overlap (§5.6), which a proxy error
    alone cannot explain.
 5. **What survives the verdict:** dettato's note list is **complementary**. It
-   contributes 40 reference notes under octave equivalence that Basic Pitch
-   misses, and a union chain reaches recall **0.815** in that mode. dettato
-   should therefore be carried into **R-22 (the bake-off)** as a **second
-   opinion**, not discarded.
+   contributes 14 reference notes under octave equivalence that Basic Pitch
+   misses (12 in strict mode), and a union chain reaches recall **0.815** in
+   that mode. dettato should therefore be carried into **R-22 (the bake-off)**
+   as a **second opinion**, not discarded.
 
 ---
 

@@ -99,6 +99,79 @@ def _read_tsv(path: str) -> list[dict]:
     return out
 
 
+def _match_pairs(ref, est, tol_s, tol_midi):
+    """The SAME greedy one-to-one algorithm as scripts/groundtruth/score.py:match_notes,
+    but it also returns WHICH reference notes were hit (that is what the overlap
+    analysis needs)."""
+    order = sorted(range(len(est)), key=lambda i: est[i]["start_s"])
+    used = [False] * len(est)
+    out = []
+    for ri in sorted(range(len(ref)), key=lambda j: ref[j]["start_s"]):
+        r = ref[ri]
+        for i in order:
+            if used[i]:
+                continue
+            if abs(est[i]["midi"] - r["midi"]) > tol_midi:
+                continue
+            if abs(est[i]["start_s"] - r["start_s"]) <= tol_s:
+                used[i] = True
+                out.append((ri, i))
+                break
+    return out
+
+
+def overlap_analysis(ref, bp_notes, dt_notes, window, tol_s=0.100) -> dict:
+    """Do the two engines find the SAME notes?
+
+    If dettato's hits were a subset of Basic Pitch's, dettato would add nothing
+    and the bake-off (R-22) would have no union to try.  If they are partly
+    DISJOINT, a union chain is worth a row.  This is the measurement that says
+    which — on the same notes, the same matcher and the same reference.
+    """
+    lo, hi = window
+
+    def clip(notes):
+        return [{"start_s": max(n["start_s"], lo), "end_s": min(n["end_s"], hi),
+                 "midi": n["midi"]} for n in notes
+                if n["end_s"] > lo and n["start_s"] < hi]
+
+    bp_c, dt_c = clip(bp_notes), clip(dt_notes)
+    out = {"window_s": list(window), "modes": {}}
+    for tol_midi, label in ((0, "strict"), (12, "octave")):
+        bp_pairs = _match_pairs(ref, bp_c, tol_s, tol_midi)
+        dt_pairs = _match_pairs(ref, dt_c, tol_s, tol_midi)
+        bp_hits = {p[0] for p in bp_pairs}
+        dt_hits = {p[0] for p in dt_pairs}
+        union = bp_c + dt_c
+        u_pairs = _match_pairs(ref, union, tol_s, tol_midi)
+        u_hits = len(u_pairs)
+        r, p = (u_hits / len(ref) if ref else 0.0), (u_hits / len(union) if union else 0.0)
+        f1 = (2 * r * p / (r + p)) if (r + p) else 0.0
+        missed = [i for i in range(len(ref)) if i not in bp_hits and i not in dt_hits]
+        per_part = {}
+        for part in sorted({n.get("part", "?") for n in ref}):
+            idx = [i for i, n in enumerate(ref) if n.get("part", "?") == part]
+            per_part[part] = {
+                "notes": len(idx),
+                "missed_by_both": len([i for i in idx if i in set(missed)]),
+            }
+        out["modes"][label] = {
+            "basic_pitch_hits": len(bp_hits),
+            "dettato_hits": len(dt_hits),
+            "both": len(bp_hits & dt_hits),
+            "dettato_only": len(dt_hits - bp_hits),
+            "basic_pitch_only": len(bp_hits - dt_hits),
+            "neither": len(missed),
+            "reference_notes": len(ref),
+            "union_chain": {"notes": len(union), "hits": u_hits, "recall": r,
+                            "precision": p, "f1": f1},
+            "per_part_missed_by_both": per_part,
+        }
+    out["note"] = ("the union chain is a DIAGNOSTIC (both note lists concatenated, "
+                   "no de-duplication, no part assignment) — a real union chain is R-22's row")
+    return out
+
+
 def basic_pitch_rows(bp: dict, r04=None, tensors: str | None = None,
                       ref=None, window=(90.0, 130.0)) -> list[dict]:
     """Basic Pitch: the shipped setting, its best setting (bridge) and its best
@@ -282,6 +355,19 @@ def main(argv=None) -> int:
             "per_band": sup["per_band"],
             "unsupported_notes": len(sup.get("unsupported_notes", [])),
             "note": sup["note"],
+        }
+
+    # the overlap analysis: are the two engines' hits the SAME notes?  (R-22's
+    # union chain needs this, and the record should carry it, not a scratch file)
+    if args.basicpitch_tensors and notes_paths:
+        notes_t, onsets_t = r04.read_tensors(pathlib.Path(args.basicpitch_tensors))
+        bp_best = r04.decode(notes_t, onsets_t, 0.50, 0.15, 60.0, 1, (65.0, 1100.0))
+        bp_ship = r04.decode(notes_t, onsets_t, 0.50, 0.30, 127.70, 1, None)
+        dt_notes = _read_tsv(notes_paths[0])
+        record["overlap"] = {
+            "dettato_arm": json.load(open(args.dettato[0]))["label"],
+            "basic_pitch_best": overlap_analysis(ref, bp_best, dt_notes, window),
+            "basic_pitch_shipped": overlap_analysis(ref, bp_ship, dt_notes, window),
         }
 
     # the verdict: the best row of each engine, in each matching mode
