@@ -58,6 +58,73 @@ DEFAULT_GRID = [
 ]
 
 
+# The app's own cleanup constants (NoteTrackBuilder.applyCleanup, mirrored in
+# the R-04 replica).  dettato's notes carry a NOTE SCORE where Basic Pitch
+# carries an amplitude posterior, so the amplitude gate has no counterpart in
+# them (R-05 measured 0 of 360 notes below 0.30) — the levels below keep the
+# gate at 0.0, exactly like the R-05 'repaired_app_cleanup' level.
+CLEANUP_MIN_DURATION_S = 0.050
+CLEANUP_MERGE_GAP_S = 0.030
+
+
+def app_cleanup_switchable(notes, min_duration=CLEANUP_MIN_DURATION_S,
+                            merge_gap=CLEANUP_MERGE_GAP_S,
+                            keep_amplitude=0.0, do_merge=True, do_overlap=True):
+    """The app's cleanup with each stage switchable.
+
+    Mirrors `basicpitch_threshold_sweep.py:app_cleanup` (which mirrors
+    `NoteTrackBuilder.applyCleanup`) and lets the caller turn the same-pitch
+    merge and the overlap repair off.  `as_shipped` is checked against the
+    R-04 replica at run time, so this copy cannot silently drift from it.
+    """
+    working = [n for n in notes
+               if (n["end_s"] - n["start_s"]) >= min_duration]
+    working = [n for n in working if n["amplitude"] >= keep_amplitude]
+    if do_merge:
+        ordered = sorted(working, key=lambda n: (n["midi"], n["start_s"]))
+        merged = []
+        for note in ordered:
+            if (merged and merged[-1]["midi"] == note["midi"]
+                    and note["start_s"] - merged[-1]["end_s"] <= merge_gap):
+                last = merged[-1]
+                merged[-1] = {"start_s": last["start_s"],
+                              "end_s": max(last["end_s"], note["end_s"]),
+                              "midi": last["midi"],
+                              "amplitude": (last["amplitude"] + note["amplitude"]) / 2.0}
+                continue
+            merged.append(dict(note))
+        working = merged
+    ordered = sorted(working, key=lambda n: (n["start_s"], n["midi"]))
+    if not do_overlap:
+        return [dict(n) for n in ordered]
+    result = []
+    for note in ordered:
+        if result and note["start_s"] < result[-1]["end_s"]:
+            last = result[-1]
+            truncated = {"start_s": last["start_s"], "end_s": note["start_s"],
+                         "midi": last["midi"], "amplitude": last["amplitude"]}
+            if truncated["end_s"] - truncated["start_s"] > 0:
+                result[-1] = truncated
+            else:
+                result.pop()
+        result.append(dict(note))
+    return result
+
+
+CLEANUP_VARIANTS = [
+    # (name, description, kwargs)
+    ("as_shipped", "min duration + same-pitch merge + overlap repair (the app's "
+     "cleanup as it ships, amplitude gate at 0.0 because dettato has no "
+     "amplitude posterior)", {}),
+    ("no_overlap_repair", "as shipped, but the overlap repair is OFF",
+     {"do_overlap": False}),
+    ("no_same_pitch_merge", "as shipped, but the same-pitch merge is OFF",
+     {"do_merge": False}),
+    ("no_merge_no_overlap", "as shipped, but both the merge and the overlap "
+     "repair are OFF", {"do_merge": False, "do_overlap": False}),
+]
+
+
 def _octave_metrics(r04, ref, notes, window, tol_s):
     """The repo's matcher at tol_midi = 12 (octave equivalence)."""
     score = r04._load_score_module()
@@ -71,6 +138,51 @@ def _octave_metrics(r04, ref, notes, window, tol_s):
     f1 = (2 * recall * precision / (recall + precision)) if (recall + precision) else 0.0
     return {"hits": hits, "recall": recall, "precision": precision, "f1": f1,
             "estimate_notes_in_window": len(est_clip)}
+
+
+def _cleanup_variant_scores(r04, ref, notes_by_level, window):
+    """Score the APP's cleanup with each stage switchable.
+
+    The R-06 grid shows the app's cleanup removing notes that dettato found
+    (157 -> 85 at the floor point).  This measures WHERE they go: the
+    same-pitch merge, the overlap repair, or the amplitude gate.  The
+    `as_shipped` variant is checked against the R-04 replica at run time, so
+    the switchable copy cannot silently drift from the app's behaviour.
+    """
+    out = {}
+    for level in ("transcriber", "repaired"):
+        notes = notes_by_level.get(level) or []
+        if not notes:
+            continue
+        replica = r04.app_cleanup([{"start_s": n["start_s"], "end_s": n["end_s"],
+                                    "midi": n["midi"], "amplitude": n["amplitude"]}
+                                   for n in notes],
+                                  keep_amplitude=0.0,
+                                  min_duration=CLEANUP_MIN_DURATION_S)
+        mine = app_cleanup_switchable(notes)
+        same = (len(replica) == len(mine)
+                and all(abs(a["start_s"] - b["start_s"]) < 1e-9
+                        and abs(a["end_s"] - b["end_s"]) < 1e-9
+                        and a["midi"] == b["midi"]
+                        for a, b in zip(replica, mine)))
+        block = {"self_check_matches_r04_replica": same, "variants": {}}
+        for name, desc, kwargs in CLEANUP_VARIANTS:
+            cleaned = app_cleanup_switchable(notes, **kwargs)
+            s = r04.score_notes(ref, cleaned, 0.100, window)
+            oc = _octave_metrics(r04, ref, cleaned, window, 0.100)
+            block["variants"][name] = {
+                "description": desc,
+                "notes_in_window": len([n for n in cleaned
+                                        if n["end_s"] > window[0] and n["start_s"] < window[1]]),
+                "notes_total": len(cleaned),
+                "strict": {"hits": s["hits"], "recall": s["recall"],
+                           "precision": s["precision"], "f1": s["f1"],
+                           "voiced_time_coverage": s["voiced_time_coverage"]},
+                "octave": oc,
+                "per_part_recall": {p: v["recall"] for p, v in s.get("per_part", {}).items()},
+            }
+        out[level] = block
+    return out
 
 
 def main(argv=None) -> int:
@@ -93,6 +205,10 @@ def main(argv=None) -> int:
     ap.add_argument("--resume", action="store_true",
                     help="skip the grid points already present in --out (this box can "
                          "be killed mid-sweep; the record is written after every point)")
+    ap.add_argument("--cleanup-variants", action="store_true",
+                    help="also score the APP's cleanup with its same-pitch merge and "
+                         "its overlap repair switched off (R-06: the app's cleanup is "
+                         "where dettato's notes go)")
     args = ap.parse_args(argv)
 
     r04 = _load_r04()
@@ -197,6 +313,9 @@ def main(argv=None) -> int:
                 "level": level,
                 "notes_in_window": blk["notes_in_window"],
             })
+        if args.cleanup_variants:
+            point["cleanup_variants"] = _cleanup_variant_scores(r04, ref, notes_by_level,
+                                                                window)
         record["grid"].append(point)
         # write after EVERY point: this box can be killed mid-sweep (memory
         # pressure from other work), and a lost point is 4 minutes of compute.
