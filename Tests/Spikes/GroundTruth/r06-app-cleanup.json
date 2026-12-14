@@ -1,0 +1,446 @@
+{
+ "stage": "r06-app-cleanup",
+ "label": "bypass-90-130-r06-best-hop025",
+ "engine": "dettato (transcriber + evidence repairer; NO grouper, NO drums)",
+ "source": {
+  "path": "scratch/r05/win90_130_bypass.f32.wav",
+  "sha256": "17a5e2cd900fc2f23d36ebf53b5a22309f5add8c945919d57f6bf8d7313f6842",
+  "offset_s": 90.0,
+  "hop_frac": 0.25,
+  "seconds": 40.0
+ },
+ "reference": {
+  "path": "Tests/Spikes/GroundTruth/spirit_of_god_90-130_proxy.csv",
+  "kind": "R-02 ANNOTATOR PROXY - not a hand label (D-71 open)",
+  "notes": 346
+ },
+ "window_s": [
+  90.0,
+  130.0
+ ],
+ "matcher": "scripts/groundtruth/score.py:match_notes \u2014 same MIDI, onset within +-100 ms, greedy one-to-one in onset order; the octave rows use the SAME matcher with tol_midi = 12",
+ "levels": {
+  "transcriber": "dettato's stage-1 notes (the analogue of R-04's bridge level)",
+  "repaired": "after dettato's stage-2 evidence repairer",
+  "*_app_cleanup": "after the app's own cleanup (min duration 50 ms, same-pitch merge 30 ms, overlap repair; NO amplitude gate \u2014 dettato has no per-frame posterior amplitude)"
+ },
+ "grid": [
+  {
+   "name": "on05_v205",
+   "thresholds": {
+    "on_th": 0.05,
+    "off_th": 0.15,
+    "fr_th": 0.1,
+    "fr_low_frames": 2,
+    "on_nms": 1,
+    "v2_th": 0.05
+   },
+   "overrides": {
+    "fr_th": 0.1,
+    "on_th": 0.05,
+    "v2_th": 0.05,
+    "off_th": 0.15,
+    "on_nms": 1
+   },
+   "transcriber_seconds": 167.5,
+   "transcriber_rtf": 4.1875,
+   "repair_seconds": 0.301,
+   "repair_info": {
+    "transcribed": 230,
+    "kept": 173,
+    "inserted": 3,
+    "dropped": 57
+   },
+   "peak_rss_mb": 1420.8,
+   "wall_seconds": 169.7,
+   "levels": {
+    "transcriber": {
+     "notes_in_window": 230,
+     "strict": {
+      "hits": 72,
+      "recall": 0.20809248554913296,
+      "precision": 0.3130434782608696,
+      "f1": 0.25,
+      "voiced_time_coverage": 0.9538461538461539
+     },
+     "octave": {
+      "hits": 149,
+      "recall": 0.430635838150289,
+      "precision": 0.6478260869565218,
+      "f1": 0.517361111111111,
+      "estimate_notes_in_window": 230
+     },
+     "per_part_recall": {
+      "BARITENOR": 0.35294117647058826,
+      "BARITONE": 0.3698630136986301,
+      "BASS": 0.2711864406779661,
+      "T1": 0.030927835051546393,
+      "T2": 0.18181818181818182
+     },
+     "pitch_presence": {
+      "same_pitch_and_overlapping": 168,
+      "same_pitch_no_overlap": 86,
+      "pitch_never_emitted": 92
+     }
+    },
+    "transcriber_app_cleanup": {
+     "notes_in_window": 93,
+     "strict": {
+      "hits": 45,
+      "recall": 0.13005780346820808,
+      "precision": 0.4838709677419355,
+      "f1": 0.20501138952164008,
+      "voiced_time_coverage": 0.8287373004354136
+     },
+     "octave": {
+      "hits": 76,
+      "recall": 0.21965317919075145,
+      "precision": 0.8172043010752689,
+      "f1": 0.34624145785877,
+      "estimate_notes_in_window": 93
+     },
+     "per_part_recall": {
+      "BARITENOR": 0.19607843137254902,
+      "BARITONE": 0.1917808219178082,
+      "BASS": 0.22033898305084745,
+      "T1": 0.020618556701030927,
+      "T2": 0.15151515151515152
+     },
+     "pitch_presence": {
+      "same_pitch_and_overlapping": 72,
+      "same_pitch_no_overlap": 168,
+      "pitch_never_emitted": 106
+     }
+    },
+    "repaired": {
+     "notes_in_window": 176,
+     "strict": {
+      "hits": 70,
+      "recall": 0.2023121387283237,
+      "precision": 0.3977272727272727,
+      "f1": 0.2681992337164751,
+      "voiced_time_coverage": 0.941944847605225
+     },
+     "octave": {
+      "hits": 136,
+      "recall": 0.3930635838150289,
+      "precision": 0.7727272727272727,
+      "f1": 0.521072796934866,
+      "estimate_notes_in_window": 176
+     },
+     "per_part_recall": {
+      "BARITENOR": 0.3333333333333333,
+      "BARITONE": 0.3424657534246575,
+      "BASS": 0.2542372881355932,
+      "T1": 0.020618556701030927,
+      "T2": 0.19696969696969696
+     },
+     "pitch_presence": {
+      "same_pitch_and_overlapping": 156,
+      "same_pitch_no_overlap": 92,
+      "pitch_never_emitted": 98
+     }
+    },
+    "repaired_app_cleanup": {
+     "notes_in_window": 85,
+     "strict": {
+      "hits": 46,
+      "recall": 0.1329479768786127,
+      "precision": 0.5411764705882353,
+      "f1": 0.21345707656612528,
+      "voiced_time_coverage": 0.7851959361393324
+     },
+     "octave": {
+      "hits": 75,
+      "recall": 0.21676300578034682,
+      "precision": 0.8823529411764706,
+      "f1": 0.3480278422273782,
+      "estimate_notes_in_window": 85
+     },
+     "per_part_recall": {
+      "BARITENOR": 0.21568627450980393,
+      "BARITONE": 0.1643835616438356,
+      "BASS": 0.2033898305084746,
+      "T1": 0.020618556701030927,
+      "T2": 0.16666666666666666
+     },
+     "pitch_presence": {
+      "same_pitch_and_overlapping": 75,
+      "same_pitch_no_overlap": 159,
+      "pitch_never_emitted": 112
+     }
+    },
+    "repaired_app_cleanup_gate_on_conf": {
+     "notes_in_window": 85,
+     "strict": {
+      "hits": 46,
+      "recall": 0.1329479768786127,
+      "precision": 0.5411764705882353,
+      "f1": 0.21345707656612528,
+      "voiced_time_coverage": 0.7851959361393324
+     },
+     "octave": {
+      "hits": 75,
+      "recall": 0.21676300578034682,
+      "precision": 0.8823529411764706,
+      "f1": 0.3480278422273782,
+      "estimate_notes_in_window": 85
+     },
+     "per_part_recall": {
+      "BARITENOR": 0.21568627450980393,
+      "BARITONE": 0.1643835616438356,
+      "BASS": 0.2033898305084746,
+      "T1": 0.020618556701030927,
+      "T2": 0.16666666666666666
+     },
+     "pitch_presence": {
+      "same_pitch_and_overlapping": 75,
+      "same_pitch_no_overlap": 159,
+      "pitch_never_emitted": 112
+     }
+    }
+   },
+   "cleanup_variants": {
+    "transcriber": {
+     "self_check_matches_r04_replica": true,
+     "variants": {
+      "as_shipped": {
+       "description": "min duration + same-pitch merge + overlap repair (the app's cleanup as it ships, amplitude gate at 0.0 because dettato has no amplitude posterior)",
+       "notes_in_window": 93,
+       "notes_total": 93,
+       "strict": {
+        "hits": 45,
+        "recall": 0.13005780346820808,
+        "precision": 0.4838709677419355,
+        "f1": 0.20501138952164008,
+        "voiced_time_coverage": 0.8287373004354136
+       },
+       "octave": {
+        "hits": 76,
+        "recall": 0.21965317919075145,
+        "precision": 0.8172043010752689,
+        "f1": 0.34624145785877,
+        "estimate_notes_in_window": 93
+       },
+       "per_part_recall": {
+        "BARITENOR": 0.19607843137254902,
+        "BARITONE": 0.1917808219178082,
+        "BASS": 0.22033898305084745,
+        "T1": 0.020618556701030927,
+        "T2": 0.15151515151515152
+       }
+      },
+      "no_overlap_repair": {
+       "description": "as shipped, but the overlap repair is OFF",
+       "notes_in_window": 99,
+       "notes_total": 99,
+       "strict": {
+        "hits": 49,
+        "recall": 0.1416184971098266,
+        "precision": 0.494949494949495,
+        "f1": 0.22022471910112362,
+        "voiced_time_coverage": 0.9538461538461539
+       },
+       "octave": {
+        "hits": 80,
+        "recall": 0.23121387283236994,
+        "precision": 0.8080808080808081,
+        "f1": 0.3595505617977528,
+        "estimate_notes_in_window": 99
+       },
+       "per_part_recall": {
+        "BARITENOR": 0.21568627450980393,
+        "BARITONE": 0.2054794520547945,
+        "BASS": 0.23728813559322035,
+        "T1": 0.020618556701030927,
+        "T2": 0.16666666666666666
+       }
+      },
+      "no_same_pitch_merge": {
+       "description": "as shipped, but the same-pitch merge is OFF",
+       "notes_in_window": 216,
+       "notes_total": 216,
+       "strict": {
+        "hits": 68,
+        "recall": 0.19653179190751446,
+        "precision": 0.3148148148148148,
+        "f1": 0.24199288256227755,
+        "voiced_time_coverage": 0.9271407837445573
+       },
+       "octave": {
+        "hits": 143,
+        "recall": 0.41329479768786126,
+        "precision": 0.6620370370370371,
+        "f1": 0.5088967971530248,
+        "estimate_notes_in_window": 216
+       },
+       "per_part_recall": {
+        "BARITENOR": 0.3333333333333333,
+        "BARITONE": 0.3561643835616438,
+        "BASS": 0.2542372881355932,
+        "T1": 0.030927835051546393,
+        "T2": 0.16666666666666666
+       }
+      },
+      "no_merge_no_overlap": {
+       "description": "as shipped, but both the merge and the overlap repair are OFF",
+       "notes_in_window": 223,
+       "notes_total": 223,
+       "strict": {
+        "hits": 72,
+        "recall": 0.20809248554913296,
+        "precision": 0.32286995515695066,
+        "f1": 0.25307557117750445,
+        "voiced_time_coverage": 0.9538461538461539
+       },
+       "octave": {
+        "hits": 147,
+        "recall": 0.42485549132947975,
+        "precision": 0.6591928251121076,
+        "f1": 0.5166959578207382,
+        "estimate_notes_in_window": 223
+       },
+       "per_part_recall": {
+        "BARITENOR": 0.35294117647058826,
+        "BARITONE": 0.3698630136986301,
+        "BASS": 0.2711864406779661,
+        "T1": 0.030927835051546393,
+        "T2": 0.18181818181818182
+       }
+      }
+     }
+    },
+    "repaired": {
+     "self_check_matches_r04_replica": true,
+     "variants": {
+      "as_shipped": {
+       "description": "min duration + same-pitch merge + overlap repair (the app's cleanup as it ships, amplitude gate at 0.0 because dettato has no amplitude posterior)",
+       "notes_in_window": 85,
+       "notes_total": 85,
+       "strict": {
+        "hits": 46,
+        "recall": 0.1329479768786127,
+        "precision": 0.5411764705882353,
+        "f1": 0.21345707656612528,
+        "voiced_time_coverage": 0.7851959361393324
+       },
+       "octave": {
+        "hits": 75,
+        "recall": 0.21676300578034682,
+        "precision": 0.8823529411764706,
+        "f1": 0.3480278422273782,
+        "estimate_notes_in_window": 85
+       },
+       "per_part_recall": {
+        "BARITENOR": 0.21568627450980393,
+        "BARITONE": 0.1643835616438356,
+        "BASS": 0.2033898305084746,
+        "T1": 0.020618556701030927,
+        "T2": 0.16666666666666666
+       }
+      },
+      "no_overlap_repair": {
+       "description": "as shipped, but the overlap repair is OFF",
+       "notes_in_window": 91,
+       "notes_total": 91,
+       "strict": {
+        "hits": 50,
+        "recall": 0.14450867052023122,
+        "precision": 0.5494505494505495,
+        "f1": 0.22883295194508013,
+        "voiced_time_coverage": 0.9422351233671988
+       },
+       "octave": {
+        "hits": 79,
+        "recall": 0.22832369942196531,
+        "precision": 0.8681318681318682,
+        "f1": 0.36155606407322655,
+        "estimate_notes_in_window": 91
+       },
+       "per_part_recall": {
+        "BARITENOR": 0.23529411764705882,
+        "BARITONE": 0.1780821917808219,
+        "BASS": 0.22033898305084745,
+        "T1": 0.020618556701030927,
+        "T2": 0.18181818181818182
+       }
+      },
+      "no_same_pitch_merge": {
+       "description": "as shipped, but the same-pitch merge is OFF",
+       "notes_in_window": 169,
+       "notes_total": 169,
+       "strict": {
+        "hits": 66,
+        "recall": 0.1907514450867052,
+        "precision": 0.3905325443786982,
+        "f1": 0.2563106796116505,
+        "voiced_time_coverage": 0.8702467343976777
+       },
+       "octave": {
+        "hits": 132,
+        "recall": 0.3815028901734104,
+        "precision": 0.7810650887573964,
+        "f1": 0.512621359223301,
+        "estimate_notes_in_window": 169
+       },
+       "per_part_recall": {
+        "BARITENOR": 0.3137254901960784,
+        "BARITONE": 0.3287671232876712,
+        "BASS": 0.23728813559322035,
+        "T1": 0.020618556701030927,
+        "T2": 0.18181818181818182
+       }
+      },
+      "no_merge_no_overlap": {
+       "description": "as shipped, but both the merge and the overlap repair are OFF",
+       "notes_in_window": 176,
+       "notes_total": 176,
+       "strict": {
+        "hits": 70,
+        "recall": 0.2023121387283237,
+        "precision": 0.3977272727272727,
+        "f1": 0.2681992337164751,
+        "voiced_time_coverage": 0.941944847605225
+       },
+       "octave": {
+        "hits": 136,
+        "recall": 0.3930635838150289,
+        "precision": 0.7727272727272727,
+        "f1": 0.521072796934866,
+        "estimate_notes_in_window": 176
+       },
+       "per_part_recall": {
+        "BARITENOR": 0.3333333333333333,
+        "BARITONE": 0.3424657534246575,
+        "BASS": 0.2542372881355932,
+        "T1": 0.020618556701030927,
+        "T2": 0.19696969696969696
+       }
+      }
+     }
+    }
+   }
+  }
+ ],
+ "note": "PROXY numbers, not accuracy (D-71 open). The grouper and the drum model were never downloaded (NC weights). The weights and the audio stay out of git.",
+ "best_strict_f1": {
+  "setting": "on05_v205",
+  "level": "repaired",
+  "hits": 70,
+  "recall": 0.2023121387283237,
+  "precision": 0.3977272727272727,
+  "f1": 0.2681992337164751,
+  "voiced_time_coverage": 0.941944847605225,
+  "notes_in_window": 176
+ },
+ "best_octave_f1": {
+  "setting": "on05_v205",
+  "level": "repaired",
+  "hits": 136,
+  "recall": 0.3930635838150289,
+  "precision": 0.7727272727272727,
+  "f1": 0.521072796934866,
+  "estimate_notes_in_window": 176,
+  "notes_in_window": 176
+ }
+}
