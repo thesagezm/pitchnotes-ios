@@ -90,6 +90,9 @@ def main(argv=None) -> int:
                     help="the grid points as name:key=val,key=val (default: the built-in grid)")
     ap.add_argument("--arm-reports", nargs="*", default=None,
                     help="already-measured arm reports to fold in (json)")
+    ap.add_argument("--resume", action="store_true",
+                    help="skip the grid points already present in --out (this box can "
+                         "be killed mid-sweep; the record is written after every point)")
     args = ap.parse_args(argv)
 
     r04 = _load_r04()
@@ -136,7 +139,27 @@ def main(argv=None) -> int:
     }
 
     rows = []
+    out = pathlib.Path(args.out)
+    out.parent.mkdir(parents=True, exist_ok=True)
+
+    if args.resume and out.exists():
+        try:
+            prev = json.load(open(out))
+            prev_grid = prev.get("grid", [])
+            if prev_grid:
+                record["grid"] = prev_grid
+                record["source"].update({k: v for k, v in prev.get("source", {}).items()
+                                         if v is not None})
+                print(f"resume: {len(prev_grid)} point(s) already measured "
+                      f"({', '.join(p['name'] for p in prev_grid)})")
+        except (OSError, ValueError, KeyError) as exc:
+            print(f"resume: could not read {out} ({exc}); starting fresh")
+
+    done = {p.get("name") for p in record["grid"]}
     for name, spec in grid:
+        if name in done:
+            print(f"== {name}  (already measured — skipped)")
+            continue
         thresholds = parse_thresholds(spec)
         t0 = time.time()
         rep = run_arm(args.input, name, args.reference, window=window,
@@ -172,21 +195,12 @@ def main(argv=None) -> int:
             rows.append({
                 "setting": name,
                 "level": level,
-                "on_th": rep["transcriber_thresholds"].get("on_th"),
-                "v2_th": rep["transcriber_thresholds"].get("v2_th"),
-                "off_th": rep["transcriber_thresholds"].get("off_th"),
-                "fr_th": rep["transcriber_thresholds"].get("fr_th"),
-                "fr_low_frames": rep["transcriber_thresholds"].get("fr_low_frames"),
-                "on_nms": rep["transcriber_thresholds"].get("on_nms"),
                 "notes_in_window": blk["notes_in_window"],
-                "strict_recall": s["recall"], "strict_precision": s["precision"],
-                "strict_f1": s["f1"], "voiced_time_coverage": s["voiced_time_coverage"],
-                "octave_recall": oct_["recall"], "octave_precision": oct_["precision"],
-                "octave_f1": oct_["f1"],
-                "transcriber_rtf": rep["transcriber_rtf"],
-                "peak_rss_mb": rep["peak_rss_mb"],
             })
         record["grid"].append(point)
+        # write after EVERY point: this box can be killed mid-sweep (memory
+        # pressure from other work), and a lost point is 4 minutes of compute.
+        out.write_text(json.dumps(record, indent=1))
         print(f"== {name}  ({point['wall_seconds']} s)")
         for level, blk in point["levels"].items():
             st, oc = blk["strict"], blk["octave"]
@@ -234,13 +248,38 @@ def main(argv=None) -> int:
     print(f"best octave F1: {record['best_octave_f1']}")
 
     if args.csv:
+        # the CSV is rebuilt from the GRID (not from the in-memory rows), so a
+        # resumed sweep still writes every point it has.
+        csv_rows = []
+        for p in record["grid"]:
+            th = p.get("thresholds", {})
+            for level, blk in p["levels"].items():
+                st, oc = blk["strict"], blk["octave"]
+                csv_rows.append({
+                    "setting": p["name"],
+                    "level": level,
+                    "on_th": th.get("on_th"),
+                    "v2_th": th.get("v2_th"),
+                    "off_th": th.get("off_th"),
+                    "fr_th": th.get("fr_th"),
+                    "fr_low_frames": th.get("fr_low_frames"),
+                    "on_nms": th.get("on_nms"),
+                    "notes_in_window": blk["notes_in_window"],
+                    "strict_recall": st["recall"], "strict_precision": st["precision"],
+                    "strict_f1": st["f1"],
+                    "voiced_time_coverage": st["voiced_time_coverage"],
+                    "octave_recall": oc["recall"], "octave_precision": oc["precision"],
+                    "octave_f1": oc["f1"],
+                    "transcriber_rtf": p.get("transcriber_rtf"),
+                    "peak_rss_mb": p.get("peak_rss_mb"),
+                })
         p = pathlib.Path(args.csv)
         p.parent.mkdir(parents=True, exist_ok=True)
         with p.open("w", newline="") as fh:
-            w = csv.DictWriter(fh, fieldnames=list(rows[0].keys()))
+            w = csv.DictWriter(fh, fieldnames=list(csv_rows[0].keys()))
             w.writeheader()
-            w.writerows(rows)
-        print(f"wrote {p} ({len(rows)} rows)")
+            w.writerows(csv_rows)
+        print(f"wrote {p} ({len(csv_rows)} rows)")
     return 0
 
 

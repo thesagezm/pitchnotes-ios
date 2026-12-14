@@ -124,17 +124,18 @@ filter** — relaxed one at a time. The full table is in
 - The instrumented annotator **reproduces this proxy's 346 rows exactly**,
   and the fixture regression still passes every row.
 
-## What the engines score against it (R-03, R-04)
+## What the engines score against it (R-03, R-04, R-05)
 
-Two measurement rows have scored engines against **this proxy** — with the
+Three measurement rows have scored engines against **this proxy** — with the
 repo's own matcher (`scripts/groundtruth/score.py:match_notes`, same MIDI,
-onset within ±100 ms, one-to-one) and the 90–130 s window. **Both are proxy
+onset within ±100 ms, one-to-one) and the 90–130 s window. **All are proxy
 numbers, not accuracy**, for the reason at the top of this file.
 
 | row | what it measured | record | write-up |
 |---|---|---|---|
 | **R-03** | input parity: is the port faithful, and where do the notes go? | `r03-input-parity.json` | `Docs/R1-INPUT-PARITY.md` |
 | **R-04** | the Basic Pitch **threshold sweep** — 560 settings × 2 separator arms × 2 melodia modes | `r04-threshold-sweep.json` | `Docs/R1-THRESHOLD-SWEEP.md` |
+| **R-05** | **dettato** on the same excerpt, at its defaults and at its own threshold sweep | `r05-dettato-accuracy.json`, `r05-dettato-sweep.json` / `.csv` | `Docs/R1-DETTATO-ACCURACY.md` |
 
 **R-03's verdict:** the port is faithful (840 vs 841 notes against upstream
 Python on the identical WAV; the salience tensors agree to 1.19e-07), but the
@@ -152,6 +153,39 @@ points**. **But no setting reaches the 0.80 gate**: 0 of 2240 settings do,
 the best recall any setting reaches is 0.780 at a precision of 0.050, and the
 best honest F1 for Basic Pitch on this excerpt is **0.333**. Basic Pitch stays
 the **fallback** (D-70 §3); the primary engine has to beat that number.
+
+**R-05's verdict:** **dettato does not beat it.** At dettato's own defaults it
+scores recall 0.156 / precision 0.454 / F1 0.232 on the bypass arm, and at its
+own swept best F1 0.262 — below Basic Pitch's 0.451 / 0.333. Under **octave
+equivalence** (the same matcher at `tol_midi = 12`) Basic Pitch still wins,
+0.556 vs 0.493. dettato's precision is much higher (0.840 vs 0.441), so it is
+**missing** notes, not inventing them. It is **not** discarded: it finds 40
+proxy notes under octave equivalence that Basic Pitch misses, and a union of
+the two engines reaches recall 0.815 in that mode — **R-22** gets a union-chain
+row.
+
+## Where the proxy itself is weakest (R-05's reference-support check)
+
+`Tests/Spikes/reference_support_check.py` measures, in each proxy note's own
+time span, the energy at the note's harmonic series (f0, 2f0, 3f0) against the
+energy at its sub-harmonics (f0/2, f0/4). Where the sub-harmonics dominate,
+the label has the signature of a harmonic being read as a fundamental. **This
+is a spectral check, not a label** — it cannot tell a harmonic from a real high
+voice, only the ear can. But it says where to spend the ear:
+
+| part | notes | supported | median own/sub | | MIDI band | notes | supported |
+|---|---|---|---|---|---|---|---|
+| T1 | 97 | **0.302** | 0.52 | | 36–48 | 22 | 1.000 |
+| T2 | 66 | **0.515** | 1.03 | | 48–55 | 88 | 0.932 |
+| BARITENOR | 51 | 0.863 | 10.23 | | 55–62 | 73 | 0.863 |
+| BARITONE | 73 | 0.822 | 10.42 | | **62–67** | 68 | **0.375** |
+| BASS | 59 | 1.000 | 20.62 | | **67–72** | 68 | **0.279** |
+| | | | | | 72–90 | 27 | 0.185 |
+
+**Above MIDI 62 the proxy is shaky** — and that is exactly the range where
+Basic Pitch scores best and dettato scores worst. The full list of unsupported
+notes is in the R-05 record (`reference_support.unsupported_notes`); those are
+the notes to listen to first when correcting this file.
 
 ## Correcting it — the part of R-01 that needs ears
 
