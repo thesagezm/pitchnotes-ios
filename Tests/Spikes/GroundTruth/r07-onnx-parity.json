@@ -1,0 +1,257 @@
+{
+  "stage": "r07-dettato-onnx",
+  "engine": "dettato transcriber, ONNX Runtime CPU (no grouper, no drums)",
+  "source": {
+    "path": "scratch/r05/win90_130_bypass.f32.wav",
+    "sha256": "17a5e2cd900fc2f23d36ebf53b5a22309f5add8c945919d57f6bf8d7313f6842",
+    "bytes": 3528080,
+    "note": "the REAL 90-130 s excerpt of the user's own recording, as a 32-bit float wav \u2014 the copyrighted audio itself stays out of git; only its hash is recorded here"
+  },
+  "reference": {
+    "path": "Tests/Spikes/GroundTruth/spirit_of_god_90-130_proxy.csv",
+    "kind": "R-02 ANNOTATOR PROXY - not a hand label (D-71 open)",
+    "sha256": "7cf5cecbaa5c909ba472be857b7b7130216a797db9d4fb1660393b7b767ea9e3"
+  },
+  "onnx": {
+    "path": "scratch/r05/out/dettato-transcriber.onnx",
+    "sha256": "cdcbd06480b2e735ae8d408ae3b0c527347812c4cda123894c65e809f34a3094",
+    "bytes": 69293596,
+    "note": "the exported graph NEVER enters git (weights are fetched by URL + SHA256)"
+  },
+  "hop_frac": 0.5,
+  "hop_seconds": 4.0,
+  "thresholds": {
+    "on_th": 0.05,
+    "v2_th": 0.05,
+    "fr_th": 0.1,
+    "off_th": 0.15,
+    "on_nms": 1,
+    "fr_low_frames": 2
+  },
+  "ort": {
+    "version": "1.32.0",
+    "threads": 4
+  },
+  "torch": "2.15.0+cpu",
+  "numpy": "2.5.5",
+  "tuning": {
+    "delta_cents": 22.632809977426824,
+    "strength": 0.21718766029949582,
+    "shift_cents": -22.632809977426824,
+    "ratio": 0.9870118597270332,
+    "scale_to_source_axis": 0.9870118597270332,
+    "retuned": true
+  },
+  "torch_path": {
+    "seconds": 141.889,
+    "rtf": 3.5472,
+    "notes": 230
+  },
+  "onnx_path": {
+    "setup_seconds": 0.856,
+    "seconds": 195.324,
+    "rtf": 4.8831,
+    "notes": 230
+  },
+  "tensor_parity": {
+    "per_head": {
+      "onset": {
+        "max_abs_diff": 8.344650268554688e-07,
+        "mean_abs_diff": 7.670466484199778e-10,
+        "max_rel_diff": 9.356616601507994e-07
+      },
+      "frame": {
+        "max_abs_diff": 9.238719940185547e-07,
+        "mean_abs_diff": 8.790224548249626e-09,
+        "max_rel_diff": 9.252434551854094e-07
+      },
+      "offset": {
+        "max_abs_diff": 6.109476089477539e-07,
+        "mean_abs_diff": 5.991449558706563e-10,
+        "max_rel_diff": 8.717320838513842e-07
+      },
+      "onset2": {
+        "max_abs_diff": 7.152557373046875e-07,
+        "mean_abs_diff": 2.8969948662194156e-10,
+        "max_rel_diff": 1.1090427278759307e-06
+      },
+      "frame2": {
+        "max_abs_diff": 9.238719940185547e-07,
+        "mean_abs_diff": 2.9906297438486718e-09,
+        "max_rel_diff": 9.632992714614375e-07
+      },
+      "offset2": {
+        "max_abs_diff": 7.450580596923828e-07,
+        "mean_abs_diff": 2.97036895080538e-10,
+        "max_rel_diff": 1.5865747400312102e-06
+      }
+    },
+    "worst_max_rel_diff": 1.5865747400312102e-06
+  },
+  "note_parity": {
+    "matched": 230,
+    "a_notes": 230,
+    "b_notes": 230,
+    "recall_of_a": 1.0,
+    "recall_of_b": 1.0,
+    "note": "the repo's matcher (scripts/groundtruth/score.py), same MIDI, onset within +-100 ms, one-to-one"
+  },
+  "levels": {
+    "onnx": {
+      "notes_in_window": 230,
+      "notes_total": 230,
+      "score": {
+        "reference_notes": 346,
+        "estimate_notes_in_window": 230,
+        "hits": 73,
+        "recall": 0.21098265895953758,
+        "precision": 0.3173913043478261,
+        "f1": 0.25347222222222227,
+        "voiced_time_coverage": 0.9509433962264151,
+        "per_part": {
+          "BARITENOR": {
+            "reference_notes": 51,
+            "hits": 18,
+            "recall": 0.35294117647058826
+          },
+          "BARITONE": {
+            "reference_notes": 73,
+            "hits": 27,
+            "recall": 0.3698630136986301
+          },
+          "BASS": {
+            "reference_notes": 59,
+            "hits": 16,
+            "recall": 0.2711864406779661
+          },
+          "T1": {
+            "reference_notes": 97,
+            "hits": 3,
+            "recall": 0.030927835051546393
+          },
+          "T2": {
+            "reference_notes": 66,
+            "hits": 12,
+            "recall": 0.18181818181818182
+          }
+        },
+        "pitch_presence": {
+          "same_pitch_and_overlapping": 172,
+          "same_pitch_no_overlap": 82,
+          "pitch_never_emitted": 92
+        }
+      }
+    },
+    "torch": {
+      "notes_in_window": 230,
+      "notes_total": 230,
+      "score": {
+        "reference_notes": 346,
+        "estimate_notes_in_window": 230,
+        "hits": 73,
+        "recall": 0.21098265895953758,
+        "precision": 0.3173913043478261,
+        "f1": 0.25347222222222227,
+        "voiced_time_coverage": 0.9509433962264151,
+        "per_part": {
+          "BARITENOR": {
+            "reference_notes": 51,
+            "hits": 18,
+            "recall": 0.35294117647058826
+          },
+          "BARITONE": {
+            "reference_notes": 73,
+            "hits": 27,
+            "recall": 0.3698630136986301
+          },
+          "BASS": {
+            "reference_notes": 59,
+            "hits": 16,
+            "recall": 0.2711864406779661
+          },
+          "T1": {
+            "reference_notes": 97,
+            "hits": 3,
+            "recall": 0.030927835051546393
+          },
+          "T2": {
+            "reference_notes": 66,
+            "hits": 12,
+            "recall": 0.18181818181818182
+          }
+        },
+        "pitch_presence": {
+          "same_pitch_and_overlapping": 172,
+          "same_pitch_no_overlap": 82,
+          "pitch_never_emitted": 92
+        }
+      }
+    }
+  },
+  "per_part_cleanup": {
+    "method": "ORACLE assignment (the reference proxy decides the part) \u2014 an UPPER BOUND on the cleanup's survival; the app's real assignment is a heuristic, so the truth lies between this and the part-agnostic number.",
+    "parts": [
+      "BARITENOR",
+      "BARITONE",
+      "BASS",
+      "T1",
+      "T2"
+    ],
+    "per_part": {
+      "BARITENOR": {
+        "assigned": 27,
+        "kept": 18,
+        "lost": 9
+      },
+      "BARITONE": {
+        "assigned": 35,
+        "kept": 24,
+        "lost": 11
+      },
+      "BASS": {
+        "assigned": 15,
+        "kept": 15,
+        "lost": 0
+      },
+      "T1": {
+        "assigned": 2,
+        "kept": 2,
+        "lost": 0
+      },
+      "T2": {
+        "assigned": 13,
+        "kept": 12,
+        "lost": 1
+      }
+    },
+    "assigned_total": 92,
+    "unassigned_notes": 138,
+    "kept_after_per_part_cleanup": 71,
+    "part_agnostic_cleanup": {
+      "before": 230,
+      "after": 93,
+      "lost": 137
+    }
+  },
+  "peak_rss_mb": 2872.1,
+  "note": "PROXY numbers, not accuracy (D-71 is still open: the reference is R-02's ANNOTATOR PROXY, not a hand label). The grouper and the drum model were never downloaded (NC weights). The stage compared here is dettato's STAGE 1 (the transcriber); upstream's stage 2 (the evidence repairer) is NOT ported yet \u2014 R-06 measured it separately. The RTF/RSS are THIS BOX, under the human's own load \u2014 never a device number.",
+  "label": "dettato transcriber: ONNX Runtime (CPU) vs upstream PyTorch \u2014 the whole 40 s excerpt",
+  "provenance": {
+    "upstream": {
+      "repo": "https://github.com/kobimusic/dettato",
+      "pin": "097b0bd3061ff367e36d4f9a1b9970aa0a62ae1a",
+      "license_code": "Apache-2.0",
+      "license_weights": "Apache-2.0 (model card) \u2014 TIER B per D-45 (training audio in-house and unreleased; ~20 source soundfonts UNNAMED upstream \u21d2 provenance NOT verifiable)",
+      "notice": "Dettato, Copyright 2026 KobiMusic. This product includes software and model weights developed by KobiMusic.",
+      "notice_url": "https://github.com/kobimusic/dettato/blob/main/NOTICE",
+      "weights_never_in_git": true
+    },
+    "our_notice": "NOTICE (repo root)",
+    "port": "the front end, the windowing and the peak picker are transcribed from upstream's Python; the network is exported to ONNX and run by ONNX Runtime"
+  },
+  "stage_scope": {
+    "ported": "stage 1 \u2014 the transcriber (front end + network + windowing + peak picker)",
+    "not_ported": "stage 2 \u2014 the evidence repairer (a second model that reads the transcriber's hidden state); stage 3 \u2014 the grouper and stage 4 \u2014 the drums (NC weights, never downloaded)",
+    "two_pass_gather": "upstream's gather_hidden_2pass belongs to the EVIDENCE path (the repairer's features), NOT to the transcriber's notes \u2014 so the transcriber port needs no hidden-state gather at all"
+  }
+}
