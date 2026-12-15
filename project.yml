@@ -39,6 +39,20 @@ packages:
     # Swift over the STATIC ORT ar archive — no new @rpath surface (build-ipa
     # verify step guards).
     path: Engine/PitchORT
+  DettatoKit:
+    # R-07 (PAUL lane, under D-67's solo deviation): the Apple-only ONNX
+    # Runtime seam for dettato's TRANSCRIBER — the exported graph (the
+    # network only; the HCQT front end is ported natively in EngineCore,
+    # because torch.stft has no ONNX equivalent) → the six head maps → the
+    # peak picker.  Same split as PitchORT: the ORT mirror's ObjC bindings are
+    # Apple-only, so the package sits OUTSIDE EngineCore and the portable core
+    # stays Linux-clean.  Same OnnxRuntime mirror pin (D-13 tag 1.24.2) and
+    # the same EngineCore path-dep — no new remote dependency, no new @rpath
+    # surface (the build-ipa verify step guards that).  The model itself is
+    # NEVER in git: it is fetched by URL + SHA256 (Models/manifest.json).
+    # Upstream: github.com/kobimusic/dettato (Apache-2.0 CODE; the WEIGHTS
+    # are TIER B per D-45 — see NOTICE).
+    path: Engine/DettatoKit
   MicCapture:
     # Paul's Apple-only mic-capture wrapper (P-104; wired per X-011/X-013, 7 smoke
     # tests green run 44981256783): AVAudioEngine input tap → AVAudioConverter
@@ -158,6 +172,13 @@ targets:
         product: EngineCore
       - package: PitchORT
         product: PitchORT
+      # R-07 (PAUL lane, under D-67's solo deviation): the dettato
+      # transcriber's ONNX seam enters the app target — the SAME local
+      # path-package + SAME OnnxRuntime mirror pin as PitchORT, so the graph
+      # resolution stays identical.  No app code calls it yet (R-22 wires the
+      # bake-off); the wiring IS the iOS compile proof.
+      - package: DettatoKit
+        product: DettatoKit
       - package: MicCapture
         product: MicCapture
       # M2 GATE STEP 5(a) (X-209): the real import engine enters the app

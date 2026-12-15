@@ -134,6 +134,21 @@ jobs:
           cd Engine/PlaybackKit
           swift test 2>&1 | tee ../playbackkit-tests.log
 
+      # R-07 (PAUL lane, under D-67's solo deviation): DettatoKit's contract
+      # tests — the head names, the output frame rate, the input tensor's
+      # shape, the window layout the wrapper uses, and the fact that a missing
+      # model fails LOUDLY.  NO model, NO network, NO audio hardware: the
+      # weights are never in git (they are fetched by URL + SHA256) and the
+      # end-to-end parity against upstream's Python is measured by the ONNX
+      # parity spike (Tests/Spikes/GroundTruth/r07-onnx-parity.json), not
+      # here.  Apple-only (the ORT ObjC bindings): the Linux docker loop
+      # CANNOT build it — the macOS runner IS the compile proof.
+      - name: Run DettatoKit package tests (R-07 BLOCKING)
+        run: |
+          set -o pipefail
+          cd Engine/DettatoKit
+          swift test 2>&1 | tee ../dettatokit-tests.log
+
       # X-204 (P-203 ac leg, BLOCKING where present): ImportKit format-import
       # tests — 3 lossless BIT-IDENTITY vs ffmpeg reference (loud XCTSkip if
       # ffmpeg missing, never fake-pass), 1 MP3 tolerance (CoreAudio vs ffmpeg
