@@ -1,0 +1,55 @@
+{
+  "stage": "r07-dettato-front-end",
+  "label": "the Swift front end's ALGORITHM vs upstream's torch HCQT",
+  "mirror": "Tests/Spikes/dettato_hcqt_reference.py (a numpy mirror of Engine/Sources/EngineCore/Transcription/DettatoFrontEnd.swift)",
+  "upstream": {
+    "repo": "https://github.com/kobimusic/dettato",
+    "pin": "097b0bd3061ff367e36d4f9a1b9970aa0a62ae1a",
+    "file": "src/dettato/transcriber/frontend.py",
+    "license": "Apache-2.0"
+  },
+  "why": "the exported ONNX graph starts AFTER the front end (torch.stft has no ONNX equivalent), so the front end is ported natively \u2014 this record is the proof that the port computes upstream's spectrogram",
+  "bug_caught": "the first Swift framing cut the frames at `nFFT/2 + t\u00b7hop`, a whole window (2048 samples = 128 ms) late; torch.stft's centre=True frames start at `t\u00b7hop - nFFT/2` in the original signal \u2014 the mirror caught it",
+  "cases": [
+    {
+      "case": "synthetic-1s",
+      "note": "the deterministic synthetic signal (NOT real audio)",
+      "frames": 100,
+      "bins": 288,
+      "max_abs_diff_log_domain": 0.0009243307723245664,
+      "mean_abs_diff_log_domain": 2.418004754819823e-05,
+      "per_channel_max_abs_diff": [
+        0.0009243307723245664,
+        0.0009243307723245664,
+        0.0009243307723245664,
+        0.0003892642220275633,
+        0.0003892642220275633,
+        0.0003892642220275633,
+        0.0003892642220275633,
+        0.0003892642220275633,
+        0.00020789472110394058
+      ],
+      "argmax_bin_agreement": 1.0
+    },
+    {
+      "case": "excerpt-8s-window",
+      "note": "the first 8 s of win90_130_bypass.f32.wav (22050 Hz, fed to the 16 kHz front end AS IS \u2014 the comparison is between two implementations of the same front end on the same samples)",
+      "frames": 800,
+      "bins": 288,
+      "max_abs_diff_log_domain": 8.234676893437154e-05,
+      "mean_abs_diff_log_domain": 6.2945799424331e-07,
+      "per_channel_max_abs_diff": [
+        6.301619694859539e-05,
+        6.301619694859539e-05,
+        8.195566801916243e-05,
+        8.195566801916243e-05,
+        8.195566801916243e-05,
+        8.195566801916243e-05,
+        8.195566801916243e-05,
+        8.195566801916243e-05,
+        8.234676893437154e-05
+      ],
+      "argmax_bin_agreement": 1.0
+    }
+  ]
+}

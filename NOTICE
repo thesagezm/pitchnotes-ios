@@ -1,0 +1,56 @@
+PitchNotes-iOS — NOTICE
+======================
+
+This file carries the attribution notices for the third-party components that
+PitchNotes-iOS includes or derives from.  It is maintained by Leto (AGENTS
+§12); the in-app licenses screen (J-204) reads this file and must show the
+same statements (D-45).
+
+Nothing in this file is a warranty about a component's cleanliness — where a
+component carries a recorded provenance risk, the statement says so.
+
+
+--------------------------------------------------------------------------------
+Dettato (github.com/kobimusic/dettato)
+--------------------------------------------------------------------------------
+
+Dettato
+Copyright 2026 KobiMusic
+
+This product includes software and model weights developed by KobiMusic
+(https://github.com/kobimusic/dettato, https://huggingface.co/kobimusic).
+
+  Upstream:  https://github.com/kobimusic/dettato
+  Pin:       097b0bd3061ff367e36d4f9a1b9970aa0a62ae1a
+  Licence:   Apache License 2.0 — the CODE (the transcriber, the front end,
+             the decoder, the grouper, the drums model and the training
+             scripts)
+  What we   use:
+             · the TRANSCODER's algorithm — the HCQT front end, the windowing
+               and the peak picker are transcribed into Swift
+               (Engine/Sources/EngineCore/Transcription/DettatoFrontEnd.swift,
+               DettatoWindowing.swift, DettatoDecoder.swift);
+             · the transcriber's MODEL WEIGHTS, exported to ONNX and run by
+               ONNX Runtime (Engine/DettatoKit/).
+  WEIGHTS:   Apache-2.0, TIER B per D-30/D-45 — the training audio is in-house
+             and unreleased and upstream does not name the ~20 source
+             soundfonts, so the training-data provenance is NOT verifiable.
+             Recorded risk, human sign-off required before any commercial or
+             App Store distribution.  This component is NEVER described as
+             "clean".
+  NOT SHIPPED: the grouper and the drums model (stage 3 and stage 4) were
+             never downloaded — their weights are NC and are banned
+             (D-21.3).  The evidence repairer (stage 2) is not ported.
+  The model files are NEVER in this repository: they are fetched by URL and
+  verified by SHA256 (Models/manifest.json, scripts/models/download.py).
+
+
+--------------------------------------------------------------------------------
+Other components
+--------------------------------------------------------------------------------
+
+The remaining attributions (ONNX Runtime, demucs.cpp, SwiftF0, basicpitch.cpp,
+silero-vad, GRDB, and the vendored C/C++ under vendor/) are collected in the
+M6 licence audit (L-603, PLAN.md) and land here in the same commit that
+publishes the in-app licenses screen.  Until then, each component's licence
+and provenance are recorded in DECISIONS.md and in the model manifest.

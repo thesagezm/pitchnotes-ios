@@ -133,7 +133,36 @@
       1,
       400,
       88
-    ]
+    ],
+    "swift_port": {
+      "files": [
+        "Engine/Sources/EngineCore/Transcription/DettatoFrontEnd.swift",
+        "Engine/Sources/EngineCore/Transcription/DettatoWindowing.swift",
+        "Engine/Sources/EngineCore/Transcription/DettatoDecoder.swift",
+        "Engine/DettatoKit/Sources/DettatoKit/OnnxDettatoTranscriber.swift"
+      ],
+      "mirror": "Tests/Spikes/dettato_hcqt_reference.py",
+      "validation_script": "Tests/Spikes/dettato_frontend_validation.py",
+      "validation_record": "Tests/Spikes/GroundTruth/r07-front-end-validation.json",
+      "golden_vector": {
+        "path": "Tests/Spikes/Fixtures/dettato_frontend_golden.json",
+        "sha256": "69c0d4349ab4689ef543fdef31359b032993a8172e5e46c40682135a663b1f3f",
+        "bytes": 52546,
+        "signal": "SYNTHETIC (the copyrighted audio never enters git)",
+        "regenerate": "python3 -I Tests/Spikes/dettato_frontend_golden.py"
+      },
+      "measured": {
+        "max_abs_diff_log_domain": 0.000924,
+        "mean_abs_diff_log_domain": 2.42e-05,
+        "argmax_bin_agreement": 1.0,
+        "cases": [
+          "synthetic-1s",
+          "the real 8 s excerpt"
+        ],
+        "what_it_means": "the numpy mirror of the Swift front end computes upstream's torch spectrogram; the golden vector therefore pins the Swift to upstream's numbers"
+      },
+      "bug_caught": "the first Swift framing cut the frames at `nFFT/2 + t\u00b7hop`, a whole window (2048 samples = 128 ms) late; torch.stft's centre=True frames start at `t\u00b7hop - nFFT/2` in the original signal \u2014 the mirror caught it before the Swift ran"
+    }
   },
   "note": "The parity in this record is ONE 8 s window on the real excerpt: PyTorch's network vs the exported graph under ONNX Runtime (CPU). The END-TO-END note parity over the whole 40 s excerpt is the r07-onnx-parity.json record. The RTF/RSS here are THIS BOX under the human's own load \u2014 never a device number."
 }
