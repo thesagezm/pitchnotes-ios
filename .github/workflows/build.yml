@@ -1085,6 +1085,28 @@ jobs:
           fi
           echo "the commercial configuration carries no VAMP bridge symbol (D-68 §1 holds)"
 
+      # R-08: the Swift seam is guarded by
+      # `#if PERSONAL_RESEARCH_STACK && canImport(VampHostShim)`.  If the
+      # module map did not resolve, that guard would compile the file to
+      # NOTHING — silently — and the app would have no plugin path at all
+      # while the build stayed green.  So the module is proved importable and
+      # the seam is proved to type-check against it, HERE.
+      - name: Verify the VAMP Swift seam resolves its module and type-checks (R-08)
+        if: success()
+        run: |
+          set -e
+          cat > "$RUNNER_TEMP/vamp-seam-probe.swift" <<'SWIFT'
+          import VampHostShim
+          func probe() { _ = pitchnotes_vamp_version() }
+          SWIFT
+          # The PROBE imports the module UNCONDITIONALLY: if the module map
+          # is not found, this is a hard "no such module" failure.
+          xcrun swiftc -typecheck -I Engine/VampHost "$RUNNER_TEMP/vamp-seam-probe.swift"
+          # The SEAM, with the research flag ON, must type-check against it.
+          xcrun swiftc -typecheck -D PERSONAL_RESEARCH_STACK -I Engine/VampHost \
+            Engine/VampHost/VampHostBridge.swift
+          echo "the VAMP Swift seam resolves the VampHostShim module and type-checks"
+
       - name: Package unsigned IPA
         if: success()
         run: ./Scripts/package-ipa.sh build/PitchNotesIOS.xcarchive

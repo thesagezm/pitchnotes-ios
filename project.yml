@@ -353,6 +353,8 @@ targets:
           # (vendored — the SDK's loader is NOT vendored: it dlopens).
           - "$(SRCROOT)/Engine/VampHost"
           - "$(SRCROOT)/Engine/VampHost/include"
+          # the registry includes the plugin's header by name
+          - "$(SRCROOT)/Engine/VampHost/plugins/PitchTestPlugin"
           - "$(SRCROOT)/vendor/vamp-plugin-sdk"
           - "$(SRCROOT)/vendor/demucs.cpp/src"
           - "$(SRCROOT)/vendor/basicpitch/src"
