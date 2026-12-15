@@ -94,10 +94,16 @@ final class DettatoWindowingTests: XCTestCase {
         let maps = accumulator.finish()
         XCTAssertEqual(maps.count, 1)
         let map = maps[0]
-        XCTAssertEqual(map[0], 1.0, accuracy: 1e-6, "only the first window covers frame 0")
-        XCTAssertEqual(map[1], 1.0, accuracy: 1e-6)
-        XCTAssertEqual(map[2], 2.0, accuracy: 1e-6, "the average of 1.0 and 3.0")
-        XCTAssertEqual(map[3], 2.0, accuracy: 1e-6)
+        // The map is FRAME-MAJOR (`frames × 88`), exactly as the decoder
+        // reads it (`p[frame * keyCount + key]`), so frame `f`'s key 0 is at
+        // `f * keyCount` — not at the flat index `f`.
+        let keyCount = DettatoMapAccumulator.keyCount
+        XCTAssertEqual(map[0 * keyCount], 1.0, accuracy: 1e-6, "only the first window covers frame 0")
+        XCTAssertEqual(map[1 * keyCount], 1.0, accuracy: 1e-6)
+        XCTAssertEqual(map[2 * keyCount], 2.0, accuracy: 1e-6, "the average of 1.0 and 3.0")
+        XCTAssertEqual(map[3 * keyCount], 2.0, accuracy: 1e-6)
+        // A frame's other keys are untouched.
+        XCTAssertEqual(map[1 * keyCount + 1], 0.0, accuracy: 1e-6)
     }
 
     /// A window that hangs over the song's edges is clipped, not wrapped.
