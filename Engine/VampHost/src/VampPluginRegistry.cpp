@@ -24,12 +24,17 @@
 //   * **An UNKNOWN licence** is refused outright (AGENTS §9).
 
 #include "VampPluginRegistry.h"
+
+#if defined(PERSONAL_RESEARCH_STACK)
 #include "PitchTestPlugin.h"
+#endif
 
 namespace pitchnotes {
 namespace vamp {
 
 namespace {
+
+#if defined(PERSONAL_RESEARCH_STACK)
 
 /// The test plugin's conversions: output 0 is the pitch track, output 1 is
 /// the note track.
@@ -54,6 +59,15 @@ const PluginRegistration kRegistry[] = {
         /* conversionCount */ sizeof(kPitchTestConversions) / sizeof(kPitchTestConversions[0]),
     },
 };
+
+#else // !PERSONAL_RESEARCH_STACK
+
+// The COMMERCIAL configuration: no plugin is registered at all, so no
+// plugin descriptor symbol is linked into the binary.  D-68 §1 — the
+// exclusion is a flip of the condition, not a rip-out of the sources.
+const PluginRegistration kRegistry[] = {};
+
+#endif // PERSONAL_RESEARCH_STACK
 
 } // namespace
 

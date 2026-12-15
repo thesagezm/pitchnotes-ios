@@ -154,6 +154,22 @@ targets:
       # and the weights are never in git.
       - path: Engine/Transcription/BasicPitchBridge.cpp
       - path: Engine/Transcription/BasicPitchTranscriber.swift
+      # R-08 (LETO lane, under D-67's solo deviation): the STATIC VAMP host.
+      # iOS cannot dlopen an arbitrary plugin, so the host reaches its
+      # plugins through a STATIC REGISTRY (a table of
+      # `vampGetPluginDescriptor` function pointers) instead of the SDK's
+      # loader.  The whole stack is behind D-68's `PERSONAL_RESEARCH_STACK`
+      # condition — the commercial configuration compiles none of it.
+      #
+      # The header search path below makes `vamp/vamp.h` resolve (the BSD
+      # public header, vendored under vendor/vamp-plugin-sdk/), and the
+      # module map (Engine/VampHost/module.modulemap) makes
+      # `import VampHostShim` resolve.
+      - path: Engine/VampHost/VampHostBridge.cpp
+      - path: Engine/VampHost/VampHostBridge.swift
+      - path: Engine/VampHost/src/VampHost.cpp
+      - path: Engine/VampHost/src/VampPluginRegistry.cpp
+      - path: Engine/VampHost/plugins/PitchTestPlugin/PitchTestPlugin.c
       - path: vendor/basicpitch/src/midi_notes.cpp
       - path: vendor/basicpitch/src/ort_inference.cpp
       - path: vendor/demucs.cpp/src/crosstransformer.cpp
@@ -333,11 +349,16 @@ targets:
         HEADER_SEARCH_PATHS:
           - "$(SRCROOT)/Engine/Separation"
           - "$(SRCROOT)/Engine/Transcription"
+          # R-08: the VAMP host's own headers, and the BSD `vamp/vamp.h`
+          # (vendored — the SDK's loader is NOT vendored: it dlopens).
+          - "$(SRCROOT)/Engine/VampHost"
+          - "$(SRCROOT)/Engine/VampHost/include"
+          - "$(SRCROOT)/vendor/vamp-plugin-sdk"
           - "$(SRCROOT)/vendor/demucs.cpp/src"
           - "$(SRCROOT)/vendor/basicpitch/src"
           - "$(SRCROOT)/vendor/demucs.cpp/third_party/eigen"
           - "$(BUILT_PRODUCTS_DIR)/onnxruntime.framework/Headers"
-        SWIFT_INCLUDE_PATHS: "$(SRCROOT)/Engine/Separation $(SRCROOT)/Engine/Transcription"
+        SWIFT_INCLUDE_PATHS: "$(SRCROOT)/Engine/Separation $(SRCROOT)/Engine/Transcription $(SRCROOT)/Engine/VampHost"
         # The ONNX Runtime pod is linked as a framework; this makes the
         # framework-style include (<onnxruntime/onnxruntime_cxx_api.h>)
         # resolve too, so the vendored file compiles whichever spelling the
@@ -356,7 +377,18 @@ targets:
         # (Engine/Separation/SeparationImportEngine.swift) does not exist and
         # is not needed — the real engine is Paula's SPM package `ImportKit`
         # and Jess's own app-side factory binds it.
-        SWIFT_ACTIVE_COMPILATION_CONDITIONS: "$(inherited) SEPARATION_IMPORT_ENGINE"
+        SWIFT_ACTIVE_COMPILATION_CONDITIONS: "$(inherited) SEPARATION_IMPORT_ENGINE PERSONAL_RESEARCH_STACK"
+        # D-68 §1: the PERSONAL build carries the research stack (the GPL /
+        # AGPL / NC components R1 measures).  The COMMERCIAL build sets this
+        # OFF — it is a flip, not a rip-out (the sources stay; the guard
+        # disappears).  The C/C++ side needs its OWN define, because
+        # SWIFT_ACTIVE_COMPILATION_CONDITIONS only reaches Swift files:
+        # the VAMP bridge and the plugin registry are guarded by it.
+        #
+        # A COMMERCIAL BUILD THAT ACCIDENTALLY CARRIES THESE IS A
+        # RELEASE-BLOCKING DEFECT (D-68 §3) — the CI's `vamp-host-spike`
+        # job asserts that the flagless configuration registers NO plugin.
+        GCC_PREPROCESSOR_DEFINITIONS: "$(inherited) PERSONAL_RESEARCH_STACK=1"
 schemes:
   PitchNotesIOS:
     build:

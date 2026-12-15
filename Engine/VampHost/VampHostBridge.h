@@ -1,0 +1,140 @@
+// The VAMP host bridge — the C ABI between Swift and the static Vamp host
+// (R-08, LETO's lane, under D-67's solo deviation).
+//
+// WHY A C ABI (and not C++/Swift interop): the app target compiles the host
+// (our own C++ over the BSD `vamp/vamp.h`), and the Swift side should see
+// plain structs and plain functions — no `std::string`, no `std::vector`, no
+// C++ interop headers in a Swift file.  This is the same pattern as
+// `Engine/Transcription/BasicPitchBridge.h` (P-301, Paul's lane).
+//
+// WHAT THIS BRIDGE DOES NOT DO:
+//   * it does not `dlopen` anything (iOS forbids loading arbitrary dynamic
+//     code — the whole point of the static registry);
+//   * it does not read `VAMP_PATH`;
+//   * it does not run a frequency-domain plugin (the SDK's input-domain
+//     adapter is not vendored — such a plugin is refused with a clear
+//     error);
+//   * it does not guess a plugin's licence: every registry entry carries
+//     its verdict, and an UNKNOWN licence is refused (AGENTS §9, D-68 §6).
+//
+// THE `PERSONAL_RESEARCH_STACK` CONDITION (D-68 §1): in the COMMERCIAL
+// configuration this whole bridge compiles to nothing — the functions do not
+// exist, the Swift seam does not compile, and the app cannot reach a plugin
+// at all.  That is the "flip, not a rip-out" the ruling asks for: the
+// personal build carries the code, the commercial build does not.
+//
+// THREADING: the functions are re-entrant (no shared mutable state except
+// the last-error string, which is thread-local).
+
+#ifndef PITCHNOTES_VAMP_HOST_BRIDGE_H
+#define PITCHNOTES_VAMP_HOST_BRIDGE_H
+
+#include <stddef.h>
+#include <stdint.h>
+
+#ifdef __cplusplus
+extern "C" {
+#endif
+
+/// One statically registered plugin's metadata.  Every string is owned by the
+/// bridge and stays valid for the process's lifetime.
+typedef struct {
+    const char *identifier;
+    const char *name;
+    const char *maker;
+    const char *copyright;
+    /// The plugin's licence ("MIT", "GPL-2.0", …).  Never "UNKNOWN" — an
+    /// unknown licence is refused at REGISTRATION time, so it never
+    /// reaches this list.
+    const char *licence;
+    const char *source_url;
+    /// The D-68 distribution verdict: "ship" (permissive), "personal"
+    /// (copyleft — the personal build only) or "study" (never shipped).
+    const char *distribution;
+} PitchnotesVampPluginInfo;
+
+/// One note, in the contract's TIME domain (a NoteTrack row).
+typedef struct {
+    double start_s;
+    double end_s;
+    int32_t midi;
+    float confidence;
+} PitchnotesVampNote;
+
+/// One pitch frame, in the contract's TIME domain (a PitchFrames row).
+typedef struct {
+    double t;
+    double hz;
+    float confidence;
+} PitchnotesVampPitchFrame;
+
+/// The result of one run.  `notes` and `pitch_frames` are heap-allocated and
+/// owned by the caller — release them with `pitchnotes_vamp_result_free`.
+typedef struct {
+    PitchnotesVampNote *notes;
+    size_t note_count;
+    PitchnotesVampPitchFrame *pitch_frames;
+    size_t pitch_frame_count;
+    /// Wall time of the run, in seconds.
+    double elapsed_seconds;
+    /// The sample rate the run used.
+    double sample_rate;
+    /// The block/step sizes the plugin asked for.
+    int32_t block_size;
+    int32_t step_size;
+} PitchnotesVampResult;
+
+/// Return codes.
+#define PITCHNOTES_VAMP_OK 0
+#define PITCHNOTES_VAMP_ERR_INVALID_ARGUMENT (-1)
+#define PITCHNOTES_VAMP_ERR_UNKNOWN_PLUGIN (-2)
+#define PITCHNOTES_VAMP_ERR_OUT_OF_MEMORY (-3)
+#define PITCHNOTES_VAMP_ERR_UNSUPPORTED (-4)
+/// The bridge is not compiled into this configuration (the commercial build
+/// without `PERSONAL_RESEARCH_STACK` — D-68 §1).
+#define PITCHNOTES_VAMP_ERR_UNAVAILABLE (-5)
+
+/// The number of statically registered plugins.
+int32_t pitchnotes_vamp_plugin_count(void);
+
+/// The metadata of plugin `index` (0 … count-1).  Returns
+/// PITCHNOTES_VAMP_OK, or PITCHNOTES_VAMP_ERR_INVALID_ARGUMENT.
+int32_t pitchnotes_vamp_plugin_info(int32_t index,
+                                    PitchnotesVampPluginInfo *out);
+
+/// Run a plugin over interleaved audio.
+///
+/// - Parameters:
+///   - plugin_id: the plugin's identifier (as in the registry).
+///   - interleaved: the audio, interleaved by channel, in [-1, 1].
+///   - channel_count: the number of channels (>= 1).
+///   - frame_count: the number of frames per channel (> 0).
+///   - sample_rate: the audio's sample rate in Hz (> 0).
+///   - out: the result.  Zero-initialised by the caller; on success
+///     `notes` and `pitch_frames` are set and must be freed with
+///     `pitchnotes_vamp_result_free`.
+/// - Returns: PITCHNOTES_VAMP_OK, or a negative error code (the message is
+///   available from `pitchnotes_vamp_last_error`).
+int32_t pitchnotes_vamp_run(const char *plugin_id,
+                            const float *interleaved,
+                            int32_t channel_count,
+                            int32_t frame_count,
+                            double sample_rate,
+                            PitchnotesVampResult *out);
+
+/// Release a result's arrays and zero the struct.  Safe on a zeroed or
+/// already-freed struct.
+void pitchnotes_vamp_result_free(PitchnotesVampResult *result);
+
+/// The last error message on this thread ("" when there is none).  The
+/// pointer stays valid until the next bridge call on the same thread.
+const char *pitchnotes_vamp_last_error(void);
+
+/// The host's version string (the bundle manifest's `engineVersion` source).
+const char *pitchnotes_vamp_version(void);
+
+#ifdef __cplusplus
+} // extern "C"
+#endif
+
+#endif // PITCHNOTES_VAMP_HOST_BRIDGE_H

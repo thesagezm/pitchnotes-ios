@@ -207,6 +207,17 @@ float adaptedSample(unsigned int pluginChannel,
     return channels[pluginChannel][frame];
 }
 
+/// AGENTS §9 / D-68 §6: a plugin whose licence is not known is NOT
+/// shipped — the entry is refused outright, behind any compile flag.
+bool isShippableLicence(const char* licence)
+{
+    if (licence == nullptr) return false;
+    std::string text(licence);
+    for (char& c : text) c = static_cast<char>(std::toupper(static_cast<unsigned char>(c)));
+    if (text == "UNKNOWN" || text.empty()) return false;
+    return true;
+}
+
 } // namespace
 
 std::vector<PluginInfo> Host::availablePlugins()
@@ -215,6 +226,10 @@ std::vector<PluginInfo> Host::availablePlugins()
     size_t count = 0;
     const PluginRegistration* entries = registryEntries(&count);
     for (size_t i = 0; i < count; ++i) {
+        // AGENTS §9 / D-68 §6: an UNKNOWN licence is NOT shipped.  The
+        // entry is skipped here, so it never reaches the app's plugin list
+        // and never runs.
+        if (!isShippableLicence(entries[i].licence)) continue;
         PluginInfo info;
         info.identifier = entries[i].identifier;
         info.name = entries[i].name;
@@ -233,6 +248,7 @@ const PluginRegistration* Host::findPlugin(const std::string& identifier)
     size_t count = 0;
     const PluginRegistration* entries = registryEntries(&count);
     for (size_t i = 0; i < count; ++i) {
+        if (!isShippableLicence(entries[i].licence)) continue;
         if (identifier == entries[i].identifier) return &entries[i];
     }
     return nullptr;

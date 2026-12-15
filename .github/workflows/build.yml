@@ -763,6 +763,39 @@ jobs:
       - name: Run spike harness (real D-19/D-20 pinned model, SHA-verified)
         run: '"$HOME/spike-venv/bin/python" Tests/Spikes/run_spike.py --spike silero-vad'
 
+  # R-08 (the static VAMP host): the host must run a plugin END TO END and
+  # its CSV must match the SDK's OWN reference host (`vamp-simple-host`)
+  # BYTE FOR BYTE — the same feature layout Sonic Annotator renders.
+  #
+  # The oracle is built OUT OF TREE from the pinned upstream SDK (BSD); only
+  # the public header is vendored (vendor/vamp-plugin-sdk/).  The SDK's
+  # reference host is compiled against the repo's own libsndfile-API shim, so
+  # the job needs no system package.
+  #
+  # The job ALSO proves D-68 §1's COMMERCIAL EXCLUSION: the same sources,
+  # compiled WITHOUT `PERSONAL_RESEARCH_STACK`, must register NO plugin.
+  # (A commercial build that accidentally carries the flag is a
+  # release-blocking defect — D-68 §3.)
+  #
+  # The iOS/macOS compile proof of the same sources is the `build-ipa` job:
+  # the app target compiles the host, the bridge and the Swift seam.
+  vamp-host-spike:
+    name: VAMP host spike (R-08, CSV parity + commercial exclusion)
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+      - name: Run the parity test (our host vs the SDK's reference host)
+        run: Engine/VampHost/tests/run-parity-test.sh "$HOME/vamp-parity-build"
+      - name: Upload the parity artefacts
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: vamp-host-parity
+          path: $HOME/vamp-parity-build/*.csv
+          if-no-files-found: warn
+
   # X-012 (P-106): NON-BLOCKING informational pitch bench — F1@50c/RPA/RCA per
   # Docs/BENCHMARKS §1 on the pinned swiftf0 (ONNX) + vendored ribbon-cpp
   # (sevagh compiles from vendor/ — g++ present on ubuntu); ribbon-swift rows
@@ -1014,6 +1047,43 @@ jobs:
             echo "::error::the app must register exactly ONE background task (the import's)."
             exit 1
           }
+
+      # D-68 §1/§3: the RESEARCH STACK'S EXCLUSION MUST BE A FLIP, NOT A
+      # RIP-OUT, and a commercial build that accidentally carries the flag is
+      # a RELEASE-BLOCKING DEFECT.  This step proves the exclusion is real
+      # by compiling the VAMP bridge WITHOUT `PERSONAL_RESEARCH_STACK` and
+      # asserting that the resulting object carries NO bridge symbol at all
+      # (the whole file is behind the guard, so the commercial build cannot
+      # reach a plugin).  The registry's own exclusion — "no plugin is
+      # registered without the flag" — is proven by the `vamp-host-spike`
+      # job; this is the app-target half of the same ruling.
+      - name: Verify the research stack's exclusion (D-68 §1/§3)
+        run: |
+          set -e
+          # The flag must be declared ONCE per language, in project.yml.
+          SWIFT_DECLS=$(grep -c 'SWIFT_ACTIVE_COMPILATION_CONDITIONS:.*PERSONAL_RESEARCH_STACK' project.yml || true)
+          C_DECLS=$(grep -c 'GCC_PREPROCESSOR_DEFINITIONS:.*PERSONAL_RESEARCH_STACK' project.yml || true)
+          echo "PERSONAL_RESEARCH_STACK declarations: swift=$SWIFT_DECLS c=$C_DECLS"
+          test "$SWIFT_DECLS" = "1" || {
+            echo "::error::PERSONAL_RESEARCH_STACK must be declared exactly once in SWIFT_ACTIVE_COMPILATION_CONDITIONS (got $SWIFT_DECLS)."
+            exit 1
+          }
+          test "$C_DECLS" = "1" || {
+            echo "::error::PERSONAL_RESEARCH_STACK must be declared exactly once in GCC_PREPROCESSOR_DEFINITIONS (got $C_DECLS)."
+            exit 1
+          }
+          # The COMMERCIAL configuration: no flag -> no bridge symbol.
+          xcrun clang++ -std=c++17 -fsyntax-only \
+            -I Engine/VampHost -I Engine/VampHost/include -I vendor/vamp-plugin-sdk \
+            Engine/VampHost/VampHostBridge.cpp
+          xcrun clang++ -std=c++17 -c \
+            -I Engine/VampHost -I Engine/VampHost/include -I vendor/vamp-plugin-sdk \
+            Engine/VampHost/VampHostBridge.cpp -o "$RUNNER_TEMP/vamp-bridge-commercial.o"
+          if nm -g "$RUNNER_TEMP/vamp-bridge-commercial.o" | grep -q 'pitchnotes_vamp'; then
+            echo "::error::the COMMERCIAL configuration still carries the VAMP bridge — D-68 §1's exclusion is broken."
+            exit 1
+          fi
+          echo "the commercial configuration carries no VAMP bridge symbol (D-68 §1 holds)"
 
       - name: Package unsigned IPA
         if: success()

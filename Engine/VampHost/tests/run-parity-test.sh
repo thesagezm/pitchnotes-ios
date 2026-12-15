@@ -30,7 +30,7 @@ set -euo pipefail
 HERE="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 REPO="$(cd "${HERE}/../../.." && pwd)"
 BUILD="${1:-${TMPDIR:-/tmp}/pitchnotes-vamp-parity}"
-SDK_PIN="44c2487"
+SDK_PIN="44c2487763eb248a933e9eff9169cfadee375009"
 
 mkdir -p "${BUILD}"
 
@@ -49,7 +49,9 @@ else
     if [ ! -d "${SDK}/.git" ]; then
         git clone --quiet https://github.com/vamp-plugins/vamp-plugin-sdk "${SDK}"
     fi
-    git -C "${SDK}" fetch --quiet --all || true
+    # The pin is the FULL commit sha, so the checkout never depends on a
+    # short sha resolving in a shallow clone.
+    git -C "${SDK}" fetch --quiet origin "${SDK_PIN}" 2>/dev/null || git -C "${SDK}" fetch --quiet --all || true
     git -C "${SDK}" checkout --quiet "${SDK_PIN}"
 fi
 echo "sdk:   ${SDK} ($(git -C "${SDK}" rev-parse --short HEAD 2>/dev/null || echo unknown))"
@@ -63,13 +65,17 @@ echo "-- building the static host"
 # The file is named `pitchtest.so` (no `lib` prefix) because the SDK's
 # loader strips the extension from the file name and matches it against
 # the library name in the plugin key.
-"${CC}" -std=c99 -O2 -Wall -fPIC -shared \
+#
+# `PERSONAL_RESEARCH_STACK` is defined here because the registry only
+# registers a plugin in that configuration (D-68 §1) — this Linux build IS
+# the personal/research configuration.
+"${CC}" -std=c99 -O2 -Wall -fPIC -shared -DPERSONAL_RESEARCH_STACK=1 \
     "${REPO}/Engine/VampHost/plugins/PitchTestPlugin/PitchTestPlugin.c" \
     -I"${REPO}/vendor/vamp-plugin-sdk" \
     -I"${REPO}/Engine/VampHost/plugins/PitchTestPlugin" \
     -o "${BUILD}/pitchtest.so" -lm
 
-"${CXX}" -std=c++17 -O2 -Wall \
+"${CXX}" -std=c++17 -O2 -Wall -DPERSONAL_RESEARCH_STACK=1 \
     -I"${REPO}/vendor/vamp-plugin-sdk" \
     -I"${REPO}/Engine/VampHost/include" \
     -I"${REPO}/Engine/VampHost/plugins/PitchTestPlugin" \
@@ -86,6 +92,22 @@ echo "-- building the static host"
     "${REPO}/Engine/VampHost/tools/WavFile.cpp" \
     "${REPO}/Engine/VampHost/tools/make-test-wav.cpp" \
     -o "${BUILD}/make-test-wav" -lm
+
+# The COMMERCIAL configuration (D-68 §1): the same sources, compiled WITHOUT
+# `PERSONAL_RESEARCH_STACK`.  No plugin may be registered — that is the
+# "flip, not a rip-out" the ruling asks for, and this build is the proof
+# that the flip excludes the stack.
+"${CXX}" -std=c++17 -O2 -Wall \
+    -I"${REPO}/vendor/vamp-plugin-sdk" \
+    -I"${REPO}/Engine/VampHost/include" \
+    -I"${REPO}/Engine/VampHost/plugins/PitchTestPlugin" \
+    -I"${REPO}/Engine/VampHost/tools" \
+    "${REPO}/Engine/VampHost/src/VampHost.cpp" \
+    "${REPO}/Engine/VampHost/src/VampPluginRegistry.cpp" \
+    "${REPO}/Engine/VampHost/plugins/PitchTestPlugin/PitchTestPlugin.c" \
+    "${REPO}/Engine/VampHost/tools/WavFile.cpp" \
+    "${REPO}/Engine/VampHost/tools/vamp-host-cli.cpp" \
+    -o "${BUILD}/vamp-host-cli-commercial" -lm
 
 # --------------------------------------------- the SDK's reference host
 echo "-- building the SDK's reference host (out of tree, BSD)"
@@ -148,6 +170,17 @@ for OUTPUT in pitch notes; do
         STATUS=1
     fi
 done
+
+# -------------------------------------------- the commercial exclusion
+echo "-- checking the commercial exclusion (D-68 §1)"
+COMMERCIAL_PLUGINS="$(timeout "${HOST_TIMEOUT}" "${BUILD}/vamp-host-cli-commercial" --list || true)"
+if [ -n "${COMMERCIAL_PLUGINS}" ]; then
+    echo "FAIL: a plugin is registered without PERSONAL_RESEARCH_STACK:"
+    echo "${COMMERCIAL_PLUGINS}"
+    STATUS=1
+else
+    echo "   no plugin is registered without PERSONAL_RESEARCH_STACK"
+fi
 
 # ------------------------------------------------- the contract conversion
 echo "-- checking the contract conversion (the JSON notes)"

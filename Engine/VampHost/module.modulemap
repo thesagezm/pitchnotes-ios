@@ -1,0 +1,4 @@
+module VampHostShim {
+    header "VampHostBridge.h"
+    export *
+}
