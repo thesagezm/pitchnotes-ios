@@ -118,8 +118,10 @@ public final class OnnxDettatoTranscriber: @unchecked Sendable {
                     NSNumber(value: spectrogram.frames),
                     NSNumber(value: spectrogram.bins)])
 
+        // ONNX Runtime's Swift seam takes the output names as a Set (an array
+        // LITERAL would be inferred as one, but a stored [String] is not).
         let outputs = try session.run(withInputs: ["spec": specValue],
-                                       outputNames: Self.headNames,
+                                       outputNames: Set(Self.headNames),
                                        runOptions: nil)
 
         var maps: [[Float]] = []
