@@ -16,6 +16,82 @@ Entry format (one `##` block per decision):
 
 ---
 
+## D-73 | 2026-12-15 UTC | Leto | RULED (**THE VAMP COMPONENTS' LICENCE VERDICTS (D-68 §6) — THE SDK IS BSD AND SHIP-SAFE; SILVET AND pYIN ARE GPL-2.0, STUDY-ONLY, PERSONAL-BUILD-ONLY AND MEASURED OUT OF TREE. AN UNKNOWN LICENCE IS REFUSED AT RUNTIME, BEHIND THE FLAG OR NOT. THE PARITY ORACLE IS THE SDK's OWN BSD REFERENCE HOST, NOT SONIC ANNOTATOR — AND THAT SUBSTITUTION IS RECORDED, NOT HIDDEN.**)
+
+**Context.** D-68 §6 requires every Vamp component R1 brings in to carry a
+`{url, licence, capability, portability, verdict}` record, verified **before**
+porting, and states that *"the flag governs distribution, not provenance"*.
+R-08 (the static Vamp host) needs the API header; R-09/R-10/R-11 need the
+plugins themselves. The licences below were read from the **upstream trees
+themselves** — the `COPYING` files, read verbatim, plus the GitHub licence SPDX
+id — not from a badge, a README sentence or a search result:
+
+| component | upstream | state used | licence **as found** | verdict |
+|---|---|---|---|---|
+| `vamp-plugin-sdk` | `https://github.com/vamp-plugins/vamp-plugin-sdk` | pinned `44c2487763eb248a933e9eff9169cfadee375009` | **BSD-style** (`COPYING` verbatim; © Chris Cannam 2005–2006, Queen Mary, University of London 2006–2024) | **SHIP-SAFE** (AGENTS §9) |
+| `silvet` | `https://github.com/cannam/silvet` | upstream master, built **out of tree** in scratch at R-09 | **GNU GPL, Version 2** (`COPYING` verbatim, "Version 2, June 1991") | **STUDY-ONLY / personal build** (D-68) |
+| `pyin` | `https://github.com/c4dm/pyin` | upstream master, built **out of tree** in scratch | **GNU GPL, Version 2** (`COPYING` verbatim, "Version 2, June 1991"; GitHub SPDX id `GPL-2.0`) | **STUDY-ONLY / personal build** (D-68) |
+
+**Ruling.**
+1. **THE SDK IS SHIP-SAFE, AND ONLY ITS PUBLIC C HEADER IS VENDORED.**
+   `vendor/vamp-plugin-sdk/` holds `vamp/vamp.h` (the plugin-facing C ABI) and
+   `COPYING`, with both files' SHA-256 recorded in that directory's README.
+   The SDK's **dynamic loader** (`PluginLoader`, `dlopen`) and its **C++
+   convenience layer** (`src/vamp-sdk/`) are **NOT vendored**: iOS forbids
+   loading arbitrary dynamic code, and R-08's host speaks the raw C API
+   instead. The C++ layer is still used — **out of tree, at the pinned commit**
+   — as the parity oracle (ruling 5). BSD is ship-safe under AGENTS §9.
+2. **SILVET AND pYIN ARE STUDY-ONLY AND ARE NEVER VENDORED, NEVER LINKED INTO
+   THE IPA, AND NEVER COMMITTED TO THIS REPOSITORY.** They are GPL-2.0, so
+   linking them into a shipped target would impose the GPL on that target.
+   Under D-68 they may be built into the **personal** build behind
+   `PERSONAL_RESEARCH_STACK`, and R-09/R-10/R-11 measure them **in a scratch
+   directory outside the repository**. **Silvet's `data/*.csv` instrument
+   templates are GPL-2.0 with the rest of the tree**: the voice/choir template
+   R-09 needs is therefore **our own** data (authored by us from the published
+   method), and any template derived from Silvet's files stays study-only.
+3. **THE LICENCE VERDICT IS PART OF THE REGISTRY ENTRY, AND THE HOST REFUSES
+   AN UNKNOWN LICENCE AT RUNTIME.** Every entry in the static registry carries
+   its `licence` string and a `distribution` verdict (`ship` / `personal` /
+   `study`), and `Host::availablePlugins()` / `Host::findPlugin()` **skip any
+   entry whose licence is empty or `UNKNOWN` — behind the flag or not**. A
+   compile flag therefore cannot launder an unverified provenance: the licence
+   has to be right in the source AND in the descriptor.
+4. **THE COMMERCIAL BUILD REGISTERS NO PLUGIN AT ALL.** With
+   `PERSONAL_RESEARCH_STACK` off, the registry table is empty, so **no plugin
+   descriptor symbol is linked into the binary** — the exclusion is a flip,
+   not a rip-out (D-68 §1). Two independent proofs are kept in CI: the parity
+   script builds a **flagless** CLI and asserts it lists **no** plugin, and
+   `build-ipa` compiles `VampHostBridge.cpp` without the flag and asserts with
+   `nm -g` that **no `pitchnotes_vamp` symbol** survives. The flag reaches the
+   C/C++ side through `GCC_PREPROCESSOR_DEFINITIONS` (a Swift compilation
+   condition does not reach `.cpp`/`.c` files) — both declarations are counted
+   by the same guard.
+5. **THE PARITY ORACLE IS THE SDK's OWN BSD REFERENCE HOST (`vamp-simple-host`),
+   NOT SONIC ANNOTATOR — AND THIS IS STATED, NOT PAPERED OVER.** The R-08 row's
+   acceptance criterion says "output matches Sonic Annotator CSV on the same
+   input/params". **Sonic Annotator is not installed on the build machines and
+   is itself GPL**, so it cannot be the automated oracle here. The oracle is
+   the SDK's reference host, built **out of tree from the pinned commit**, which
+   drives the **same `PluginHostAdapter` layer** Sonic Annotator uses; the
+   comparison is a **byte-for-byte `diff` of the two CSV files** for the same
+   plugin, input and parameters. **What is claimed is therefore: "our static
+   host's CSV is byte-identical to the SDK's reference host's CSV". It is NOT
+   claimed that Sonic Annotator's own export format was compared byte-for-byte
+   — Sonic Annotator's CSV writer may add its own headers or columns.** The
+   full statement, the pinned commit and the two artefacts' contents are in
+   `Docs/R1-VAMP-HOST.md`.
+6. **NO WEIGHTS, NO AUDIO AND NO GPL SOURCE ENTER THE REPOSITORY.** The
+   upstream plugin trees are cloned into scratch directories only; the
+   copyrighted audio used in R1 stays out of git; model weights follow D-72
+   (download once, verify SHA-256, then offline).
+
+**Affects:** `vendor/vamp-plugin-sdk/**`, `Engine/VampHost/**`,
+`project.yml` (`PERSONAL_RESEARCH_STACK` + `GCC_PREPROCESSOR_DEFINITIONS`),
+`.github/workflows/build.yml` (the `vamp-host-spike` job + the commercial
+exclusion guard), `Docs/R1-VAMP-HOST.md`, `Docs/RESEARCH.md`, the in-app
+licences screen, R-08, R-09, R-10, R-11, R-22, L-602, X-401.
+
 ## D-72 | 2026-12-13 UTC | Leto | RULED (**THE MODEL WEIGHTS ARE NO LONGER PREINSTALLED IN THE IPA. THEY ARE DOWNLOADED FROM THE MODELS SECTION, ONE-TIME, VERIFIED BY SHA256, AND THEN THE APP IS FULLY OFFLINE. THIS SUPERSEDES D-64 RULING 4 (L-629) FOR ALL FUTURE BUILDS.**)
 **Context:** The human: *"going forward the weights/models/sourcefiles that are needed
 should be linked(weblink/source) to the download in the models section... coming
