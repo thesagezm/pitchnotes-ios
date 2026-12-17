@@ -221,7 +221,8 @@ public enum VampHost {
                     sampleRate,
                     UnsafePointer(identifierPointers),
                     valueBuffer.baseAddress,
-                    UInt(identifierBuffers.count),
+                    // `size_t` is imported by Swift as `Int`, NOT as `UInt`.
+                    identifierBuffers.count,
                     &result)
             }
         }
