@@ -192,10 +192,6 @@ Two rules are enforced in the code, not only in the ruling:
 * **No frequency-domain plugins.** The SDK's input-domain adapter is not
   vendored; such a plugin is refused with a clear error rather than silently
   mis-run.
-* **No plugin parameters.** The host runs each plugin with its **default**
-  parameters; `setParameter` is not implemented yet. **This is the first thing
-  R-09 must add** — Silvet's template and threshold parameters are exactly
-  what its tuning needs.
 * **No plugin selection UI.** The Swift seam exposes the plugin list and one
   run call; nothing in the app calls it yet.
 * **No device numbers.** Everything measured here is a **Linux dev-box**
@@ -204,6 +200,32 @@ Two rules are enforced in the code, not only in the ruling:
 * **No accuracy claim.** R-08 proves the *host*, not the *transcription*. The
   note-recall numbers for the Vamp plugins are R-09/R-22's business, measured
   on the real excerpt against the ground truth.
+
+### Plugin parameters — **added by R-09**
+
+The host now carries each plugin's **parameters**, because "tune the
+template" is not expressible without them:
+
+* the plugin's **declarations** are read out of its own descriptor
+  (`Host::parameterDescriptors`), so the app sees the plugin's real knobs
+  (Silvet's `mode`, `instrument` and `finetune`, with its fourteen pack
+  names) instead of guessing;
+* the settings are applied **after `instantiate` and before `initialise`**,
+  exactly as the Vamp API requires ("may only be called before
+  initialise");
+* an identifier the plugin does not declare is an **error**, never a silent
+  no-op — a mistyped knob must not look like a plugin that ignores it;
+* the values are read **back from the plugin** with `getParameter`, so a
+  plugin that clamps or ignores a value is visible to the caller
+  (`appliedParameters`).
+
+The proof is in the parity test: the parameterised runs are **byte-identical**
+to the SDK's BSD reference host's CSV (patched out of tree to accept
+`-P name=value`), the parameter demonstrably changes the output, `pitch-bias=12`
+moves every note up exactly an octave in the note conversion too, and the
+host reports back the value the plugin took. See
+`Engine/VampHost/tests/run-parity-test.sh` and
+`Docs/R1-SILVET.md` §7.
 
 ---
 
@@ -237,3 +259,4 @@ Two rules are enforced in the code, not only in the ruling:
 | the exclusion guards | `.github/workflows/build.yml` → `build-ipa` |
 | the vendored SDK header | `vendor/vamp-plugin-sdk/` (pinned, SHA-256 in its README) |
 | the ruling | `DECISIONS.md` → **D-73** |
+| the first measurement on the real excerpt | `Docs/R1-SILVET.md` + `Tests/Spikes/GroundTruth/r09-silvet-*.{json,csv}` |

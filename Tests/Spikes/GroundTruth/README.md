@@ -136,6 +136,7 @@ numbers, not accuracy**, for the reason at the top of this file.
 | **R-03** | input parity: is the port faithful, and where do the notes go? | `r03-input-parity.json` | `Docs/R1-INPUT-PARITY.md` |
 | **R-04** | the Basic Pitch **threshold sweep** — 560 settings × 2 separator arms × 2 melodia modes | `r04-threshold-sweep.json` | `Docs/R1-THRESHOLD-SWEEP.md` |
 | **R-05** | **dettato** on the same excerpt, at its defaults and at its own threshold sweep | `r05-dettato-accuracy.json`, `r05-dettato-sweep.json` / `.csv` | `Docs/R1-DETTATO-ACCURACY.md` |
+| **R-09** | **Silvet** (GPL-2.0, study-only, measured out of tree) over **all 30** of its configurations — 2 processing modes × 14 instrument packs + 2 fine-tune arms — plus a pitch-vs-timing diagnosis | `r09-silvet-accuracy.json`, `r09-silvet-sweep.csv`, `r09-silvet-diagnosis.json` | `Docs/R1-SILVET.md` |
 
 **R-03's verdict:** the port is faithful (840 vs 841 notes against upstream
 Python on the identical WAV; the salience tensors agree to 1.19e-07), but the
@@ -163,6 +164,24 @@ equivalence** (the same matcher at `tol_midi = 12`) Basic Pitch still wins,
 proxy notes under octave equivalence that Basic Pitch misses (12 in strict
 mode), and a union of the two engines reaches recall 0.815 in that mode —
 **R-22** gets a union-chain row.
+
+**R-09's verdict:** **Silvet does not beat Basic Pitch either, and it has no
+vocal template to tune.** Over all 30 of its own configurations the best
+strict F1 is **0.291** (the *Clarinet* pack), against Basic Pitch's 0.341;
+the best strict recall any configuration reaches is **0.301** — against the
+0.80 gate — and the best voiced-time coverage is 0.978. Under octave
+equivalence it is competitive (best octave F1 0.583 vs Basic Pitch's 0.556),
+but that is the mode the proxy is least trustworthy in. The diagnosis is
+**specific**: only 27 of the 346 reference notes have their MIDI *never*
+emitted, but the median nearest same-pitch note is **0.54 s** away (1.44 s
+for the default pack) and only 78 of ~290 are within the gate's 100 ms;
+widening the onset tolerance to 500 ms still only reaches recall 0.353. So
+Silvet **hears the pitches and misses the note structure** — it reports a
+sustained polyphony where the reference has articulated notes by five
+singers. **The "voice/choir template" the task asks for does not exist in
+Silvet** (its own README says so; its trainer is MATLAB-only and its
+templates are compiled in), so the template question is queued as **R-09b**,
+not answered here.
 
 ## Where the proxy itself is weakest (R-05's reference-support check)
 

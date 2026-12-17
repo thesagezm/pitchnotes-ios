@@ -1,0 +1,3312 @@
+{
+ "stage": "r09-silvet",
+ "reference": {
+  "kind": "R-02 ANNOTATOR PROXY - not a hand label (D-71 open)",
+  "path": "Tests/Spikes/GroundTruth/spirit_of_god_90-130_proxy.csv",
+  "notes": 346
+ },
+ "matcher": "scripts/groundtruth/score.py:match_notes (same MIDI, onset within +-100 ms, greedy one-to-one in onset order)",
+ "window_s": [
+  90.0,
+  130.0
+ ],
+ "gate_targets": {
+  "note_recall": 0.8,
+  "voiced_time_coverage": 0.9
+ },
+ "metric_definitions": {
+  "voiced_time_coverage": "the R-04 one - the ESTIMATE's voiced share of the 40 s window (a part-agnostic engine has no per-part frame track, so score.py's per-part frame coverage is not available)",
+  "strict": "the repo's matcher at tol_midi = 0 (the same MIDI)",
+  "octave": "the repo's matcher at tol_midi = 12 (octave equivalence)",
+  "rtf": "wall seconds / 40 s of audio, on the Linux dev box"
+ },
+ "input": {
+  "path": "scratch/r05/win90_130_bypass.f32.wav",
+  "sha256": "17a5e2cd900fc2f23d36ebf53b5a22309f5add8c945919d57f6bf8d7313f6842",
+  "sample_rate": 22050,
+  "seconds": 40.0,
+  "offset_s": 90.0,
+  "why": "the same 90-130 s window of the same mix that the basic-pitch and dettato rows were measured on, so the numbers are comparable",
+  "scratch_root_on_the_dev_box": "/home/sagestation/scratch",
+  "sha256_identifies_the_file": true
+ },
+ "plugin": {
+  "name": "Silvet",
+  "upstream": "https://github.com/cannam/silvet",
+  "licence": "GNU GPL v2",
+  "verdict": "study-only (D-73) - built OUT OF TREE, measured out of tree, never vendored, never committed, never linked",
+  "vocal_template": "NONE - the upstream README says so; the upstream template trainer is MATLAB-only, so a vocal template would have to be trained by us, on our own data, in our own code (D-73)",
+  "packs": [
+   "Multiple or unknown instruments",
+   "Piano",
+   "Guitar",
+   "Violin",
+   "Viola",
+   "Cello",
+   "Horn",
+   "Flute",
+   "Oboe",
+   "Clarinet",
+   "Tenor Sax",
+   "Bassoon",
+   "String quartet",
+   "Wind ensemble"
+  ]
+ },
+ "environment": {
+  "where": "Linux dev box",
+  "not_a_device_number": true,
+  "host": "the SDK's BSD reference host, patched OUT OF TREE with Engine/VampHost/tests/reference-host/parameter-support.patch so it can set parameters"
+ },
+ "sweep": [
+  {
+   "label": "intensive-pack0",
+   "params": [
+    "mode=1",
+    "instrument=0"
+   ],
+   "wall_seconds": 30.027,
+   "rtf": 0.7507,
+   "notes": 186,
+   "strict": {
+    "reference_notes": 346,
+    "estimate_notes_in_window": 186,
+    "hits": 58,
+    "recall": 0.1676300578034682,
+    "precision": 0.3118279569892473,
+    "f1": 0.21804511278195488,
+    "voiced_time_coverage": 0.8806966618287373,
+    "per_part": {
+     "BARITENOR": {
+      "reference_notes": 51,
+      "hits": 13,
+      "recall": 0.2549019607843137
+     },
+     "BARITONE": {
+      "reference_notes": 73,
+      "hits": 24,
+      "recall": 0.3287671232876712
+     },
+     "BASS": {
+      "reference_notes": 59,
+      "hits": 13,
+      "recall": 0.22033898305084745
+     },
+     "T1": {
+      "reference_notes": 97,
+      "hits": 7,
+      "recall": 0.07216494845360824
+     },
+     "T2": {
+      "reference_notes": 66,
+      "hits": 3,
+      "recall": 0.045454545454545456
+     }
+    },
+    "pitch_presence": {
+     "same_pitch_and_overlapping": 108,
+     "same_pitch_no_overlap": 211,
+     "pitch_never_emitted": 27
+    },
+    "reference_note_sustain": {
+     "covered_90pct_of_span": 29,
+     "covered_but_short": 290,
+     "never_covered": 27
+    }
+   },
+   "octave": {
+    "reference_notes": 346,
+    "estimate_notes_in_window": 186,
+    "hits": 123,
+    "recall": 0.3554913294797688,
+    "precision": 0.6612903225806451,
+    "f1": 0.46240601503759393,
+    "voiced_time_coverage": 0.8806966618287373,
+    "per_part": {
+     "BARITENOR": {
+      "reference_notes": 51,
+      "hits": 31,
+      "recall": 0.6078431372549019
+     },
+     "BARITONE": {
+      "reference_notes": 73,
+      "hits": 55,
+      "recall": 0.7534246575342466
+     },
+     "BASS": {
+      "reference_notes": 59,
+      "hits": 26,
+      "recall": 0.4406779661016949
+     },
+     "T1": {
+      "reference_notes": 97,
+      "hits": 58,
+      "recall": 0.5979381443298969
+     },
+     "T2": {
+      "reference_notes": 66,
+      "hits": 38,
+      "recall": 0.5757575757575758
+     }
+    },
+    "pitch_presence": {
+     "same_pitch_and_overlapping": 108,
+     "same_pitch_no_overlap": 211,
+     "pitch_never_emitted": 27
+    },
+    "reference_note_sustain": {
+     "covered_90pct_of_span": 29,
+     "covered_but_short": 290,
+     "never_covered": 27
+    }
+   },
+   "tuning_check": {
+    "identical_integer_mapping_with_and_without_offset": true,
+    "notes_with_offset": 186,
+    "notes_total": 186,
+    "silvet_hz_are_equal_tempered_a440_grid_points": 186
+   }
+  },
+  {
+   "label": "intensive-pack1",
+   "params": [
+    "mode=1",
+    "instrument=1"
+   ],
+   "wall_seconds": 20.937,
+   "rtf": 0.5234,
+   "notes": 224,
+   "strict": {
+    "reference_notes": 346,
+    "estimate_notes_in_window": 224,
+    "hits": 63,
+    "recall": 0.18208092485549132,
+    "precision": 0.28125,
+    "f1": 0.22105263157894736,
+    "voiced_time_coverage": 0.9068214804063861,
+    "per_part": {
+     "BARITENOR": {
+      "reference_notes": 51,
+      "hits": 12,
+      "recall": 0.23529411764705882
+     },
+     "BARITONE": {
+      "reference_notes": 73,
+      "hits": 22,
+      "recall": 0.3013698630136986
+     },
+     "BASS": {
+      "reference_notes": 59,
+      "hits": 13,
+      "recall": 0.22033898305084745
+     },
+     "T1": {
+      "reference_notes": 97,
+      "hits": 12,
+      "recall": 0.12371134020618557
+     },
+     "T2": {
+      "reference_notes": 66,
+      "hits": 6,
+      "recall": 0.09090909090909091
+     }
+    },
+    "pitch_presence": {
+     "same_pitch_and_overlapping": 129,
+     "same_pitch_no_overlap": 201,
+     "pitch_never_emitted": 16
+    },
+    "reference_note_sustain": {
+     "covered_90pct_of_span": 26,
+     "covered_but_short": 304,
+     "never_covered": 16
+    }
+   },
+   "octave": {
+    "reference_notes": 346,
+    "estimate_notes_in_window": 224,
+    "hits": 142,
+    "recall": 0.41040462427745666,
+    "precision": 0.6339285714285714,
+    "f1": 0.49824561403508777,
+    "voiced_time_coverage": 0.9068214804063861,
+    "per_part": {
+     "BARITENOR": {
+      "reference_notes": 51,
+      "hits": 31,
+      "recall": 0.6078431372549019
+     },
+     "BARITONE": {
+      "reference_notes": 73,
+      "hits": 51,
+      "recall": 0.6986301369863014
+     },
+     "BASS": {
+      "reference_notes": 59,
+      "hits": 29,
+      "recall": 0.4915254237288136
+     },
+     "T1": {
+      "reference_notes": 97,
+      "hits": 64,
+      "recall": 0.6597938144329897
+     },
+     "T2": {
+      "reference_notes": 66,
+      "hits": 42,
+      "recall": 0.6363636363636364
+     }
+    },
+    "pitch_presence": {
+     "same_pitch_and_overlapping": 129,
+     "same_pitch_no_overlap": 201,
+     "pitch_never_emitted": 16
+    },
+    "reference_note_sustain": {
+     "covered_90pct_of_span": 26,
+     "covered_but_short": 304,
+     "never_covered": 16
+    }
+   },
+   "tuning_check": {
+    "identical_integer_mapping_with_and_without_offset": true,
+    "notes_with_offset": 224,
+    "notes_total": 224,
+    "silvet_hz_are_equal_tempered_a440_grid_points": 224
+   }
+  },
+  {
+   "label": "intensive-pack2",
+   "params": [
+    "mode=1",
+    "instrument=2"
+   ],
+   "wall_seconds": 13.426,
+   "rtf": 0.3357,
+   "notes": 194,
+   "strict": {
+    "reference_notes": 346,
+    "estimate_notes_in_window": 194,
+    "hits": 57,
+    "recall": 0.16473988439306358,
+    "precision": 0.29381443298969073,
+    "f1": 0.2111111111111111,
+    "voiced_time_coverage": 0.9013062409288825,
+    "per_part": {
+     "BARITENOR": {
+      "reference_notes": 51,
+      "hits": 13,
+      "recall": 0.2549019607843137
+     },
+     "BARITONE": {
+      "reference_notes": 73,
+      "hits": 21,
+      "recall": 0.2876712328767123
+     },
+     "BASS": {
+      "reference_notes": 59,
+      "hits": 12,
+      "recall": 0.2033898305084746
+     },
+     "T1": {
+      "reference_notes": 97,
+      "hits": 10,
+      "recall": 0.10309278350515463
+     },
+     "T2": {
+      "reference_notes": 66,
+      "hits": 2,
+      "recall": 0.030303030303030304
+     }
+    },
+    "pitch_presence": {
+     "same_pitch_and_overlapping": 110,
+     "same_pitch_no_overlap": 188,
+     "pitch_never_emitted": 48
+    },
+    "reference_note_sustain": {
+     "covered_90pct_of_span": 25,
+     "covered_but_short": 273,
+     "never_covered": 48
+    }
+   },
+   "octave": {
+    "reference_notes": 346,
+    "estimate_notes_in_window": 194,
+    "hits": 128,
+    "recall": 0.3699421965317919,
+    "precision": 0.6597938144329897,
+    "f1": 0.4740740740740741,
+    "voiced_time_coverage": 0.9013062409288825,
+    "per_part": {
+     "BARITENOR": {
+      "reference_notes": 51,
+      "hits": 32,
+      "recall": 0.6274509803921569
+     },
+     "BARITONE": {
+      "reference_notes": 73,
+      "hits": 51,
+      "recall": 0.6986301369863014
+     },
+     "BASS": {
+      "reference_notes": 59,
+      "hits": 17,
+      "recall": 0.288135593220339
+     },
+     "T1": {
+      "reference_notes": 97,
+      "hits": 64,
+      "recall": 0.6597938144329897
+     },
+     "T2": {
+      "reference_notes": 66,
+      "hits": 35,
+      "recall": 0.5303030303030303
+     }
+    },
+    "pitch_presence": {
+     "same_pitch_and_overlapping": 110,
+     "same_pitch_no_overlap": 188,
+     "pitch_never_emitted": 48
+    },
+    "reference_note_sustain": {
+     "covered_90pct_of_span": 25,
+     "covered_but_short": 273,
+     "never_covered": 48
+    }
+   },
+   "tuning_check": {
+    "identical_integer_mapping_with_and_without_offset": true,
+    "notes_with_offset": 194,
+    "notes_total": 194,
+    "silvet_hz_are_equal_tempered_a440_grid_points": 194
+   }
+  },
+  {
+   "label": "intensive-pack3",
+   "params": [
+    "mode=1",
+    "instrument=3"
+   ],
+   "wall_seconds": 12.872,
+   "rtf": 0.3218,
+   "notes": 207,
+   "strict": {
+    "reference_notes": 346,
+    "estimate_notes_in_window": 207,
+    "hits": 31,
+    "recall": 0.08959537572254335,
+    "precision": 0.1497584541062802,
+    "f1": 0.11211573236889692,
+    "voiced_time_coverage": 0.9314949201741655,
+    "per_part": {
+     "BARITENOR": {
+      "reference_notes": 51,
+      "hits": 10,
+      "recall": 0.19607843137254902
+     },
+     "BARITONE": {
+      "reference_notes": 73,
+      "hits": 6,
+      "recall": 0.0821917808219178
+     },
+     "BASS": {
+      "reference_notes": 59,
+      "hits": 1,
+      "recall": 0.01694915254237288
+     },
+     "T1": {
+      "reference_notes": 97,
+      "hits": 10,
+      "recall": 0.10309278350515463
+     },
+     "T2": {
+      "reference_notes": 66,
+      "hits": 4,
+      "recall": 0.06060606060606061
+     }
+    },
+    "pitch_presence": {
+     "same_pitch_and_overlapping": 72,
+     "same_pitch_no_overlap": 106,
+     "pitch_never_emitted": 168
+    },
+    "reference_note_sustain": {
+     "covered_90pct_of_span": 13,
+     "covered_but_short": 165,
+     "never_covered": 168
+    }
+   },
+   "octave": {
+    "reference_notes": 346,
+    "estimate_notes_in_window": 207,
+    "hits": 124,
+    "recall": 0.3583815028901734,
+    "precision": 0.5990338164251208,
+    "f1": 0.4484629294755877,
+    "voiced_time_coverage": 0.9314949201741655,
+    "per_part": {
+     "BARITENOR": {
+      "reference_notes": 51,
+      "hits": 35,
+      "recall": 0.6862745098039216
+     },
+     "BARITONE": {
+      "reference_notes": 73,
+      "hits": 49,
+      "recall": 0.6712328767123288
+     },
+     "BASS": {
+      "reference_notes": 59,
+      "hits": 15,
+      "recall": 0.2542372881355932
+     },
+     "T1": {
+      "reference_notes": 97,
+      "hits": 63,
+      "recall": 0.6494845360824743
+     },
+     "T2": {
+      "reference_notes": 66,
+      "hits": 45,
+      "recall": 0.6818181818181818
+     }
+    },
+    "pitch_presence": {
+     "same_pitch_and_overlapping": 72,
+     "same_pitch_no_overlap": 106,
+     "pitch_never_emitted": 168
+    },
+    "reference_note_sustain": {
+     "covered_90pct_of_span": 13,
+     "covered_but_short": 165,
+     "never_covered": 168
+    }
+   },
+   "tuning_check": {
+    "identical_integer_mapping_with_and_without_offset": true,
+    "notes_with_offset": 207,
+    "notes_total": 207,
+    "silvet_hz_are_equal_tempered_a440_grid_points": 207
+   }
+  },
+  {
+   "label": "intensive-pack4",
+   "params": [
+    "mode=1",
+    "instrument=4"
+   ],
+   "wall_seconds": 14.259,
+   "rtf": 0.3565,
+   "notes": 206,
+   "strict": {
+    "reference_notes": 346,
+    "estimate_notes_in_window": 206,
+    "hits": 40,
+    "recall": 0.11560693641618497,
+    "precision": 0.1941747572815534,
+    "f1": 0.14492753623188406,
+    "voiced_time_coverage": 0.9312046444121915,
+    "per_part": {
+     "BARITENOR": {
+      "reference_notes": 51,
+      "hits": 13,
+      "recall": 0.2549019607843137
+     },
+     "BARITONE": {
+      "reference_notes": 73,
+      "hits": 16,
+      "recall": 0.2191780821917808
+     },
+     "BASS": {
+      "reference_notes": 59,
+      "hits": 5,
+      "recall": 0.0847457627118644
+     },
+     "T1": {
+      "reference_notes": 97,
+      "hits": 4,
+      "recall": 0.041237113402061855
+     },
+     "T2": {
+      "reference_notes": 66,
+      "hits": 2,
+      "recall": 0.030303030303030304
+     }
+    },
+    "pitch_presence": {
+     "same_pitch_and_overlapping": 80,
+     "same_pitch_no_overlap": 154,
+     "pitch_never_emitted": 112
+    },
+    "reference_note_sustain": {
+     "covered_90pct_of_span": 17,
+     "covered_but_short": 217,
+     "never_covered": 112
+    }
+   },
+   "octave": {
+    "reference_notes": 346,
+    "estimate_notes_in_window": 206,
+    "hits": 129,
+    "recall": 0.37283236994219654,
+    "precision": 0.6262135922330098,
+    "f1": 0.4673913043478261,
+    "voiced_time_coverage": 0.9312046444121915,
+    "per_part": {
+     "BARITENOR": {
+      "reference_notes": 51,
+      "hits": 36,
+      "recall": 0.7058823529411765
+     },
+     "BARITONE": {
+      "reference_notes": 73,
+      "hits": 56,
+      "recall": 0.7671232876712328
+     },
+     "BASS": {
+      "reference_notes": 59,
+      "hits": 23,
+      "recall": 0.3898305084745763
+     },
+     "T1": {
+      "reference_notes": 97,
+      "hits": 58,
+      "recall": 0.5979381443298969
+     },
+     "T2": {
+      "reference_notes": 66,
+      "hits": 48,
+      "recall": 0.7272727272727273
+     }
+    },
+    "pitch_presence": {
+     "same_pitch_and_overlapping": 80,
+     "same_pitch_no_overlap": 154,
+     "pitch_never_emitted": 112
+    },
+    "reference_note_sustain": {
+     "covered_90pct_of_span": 17,
+     "covered_but_short": 217,
+     "never_covered": 112
+    }
+   },
+   "tuning_check": {
+    "identical_integer_mapping_with_and_without_offset": true,
+    "notes_with_offset": 206,
+    "notes_total": 206,
+    "silvet_hz_are_equal_tempered_a440_grid_points": 206
+   }
+  },
+  {
+   "label": "intensive-pack5",
+   "params": [
+    "mode=1",
+    "instrument=5"
+   ],
+   "wall_seconds": 14.617,
+   "rtf": 0.3654,
+   "notes": 219,
+   "strict": {
+    "reference_notes": 346,
+    "estimate_notes_in_window": 219,
+    "hits": 59,
+    "recall": 0.17052023121387283,
+    "precision": 0.2694063926940639,
+    "f1": 0.2088495575221239,
+    "voiced_time_coverage": 0.923367198838897,
+    "per_part": {
+     "BARITENOR": {
+      "reference_notes": 51,
+      "hits": 15,
+      "recall": 0.29411764705882354
+     },
+     "BARITONE": {
+      "reference_notes": 73,
+      "hits": 18,
+      "recall": 0.2465753424657534
+     },
+     "BASS": {
+      "reference_notes": 59,
+      "hits": 11,
+      "recall": 0.1864406779661017
+     },
+     "T1": {
+      "reference_notes": 97,
+      "hits": 10,
+      "recall": 0.10309278350515463
+     },
+     "T2": {
+      "reference_notes": 66,
+      "hits": 7,
+      "recall": 0.10606060606060606
+     }
+    },
+    "pitch_presence": {
+     "same_pitch_and_overlapping": 109,
+     "same_pitch_no_overlap": 177,
+     "pitch_never_emitted": 60
+    },
+    "reference_note_sustain": {
+     "covered_90pct_of_span": 16,
+     "covered_but_short": 270,
+     "never_covered": 60
+    }
+   },
+   "octave": {
+    "reference_notes": 346,
+    "estimate_notes_in_window": 219,
+    "hits": 131,
+    "recall": 0.3786127167630058,
+    "precision": 0.5981735159817352,
+    "f1": 0.46371681415929206,
+    "voiced_time_coverage": 0.923367198838897,
+    "per_part": {
+     "BARITENOR": {
+      "reference_notes": 51,
+      "hits": 37,
+      "recall": 0.7254901960784313
+     },
+     "BARITONE": {
+      "reference_notes": 73,
+      "hits": 54,
+      "recall": 0.7397260273972602
+     },
+     "BASS": {
+      "reference_notes": 59,
+      "hits": 28,
+      "recall": 0.4745762711864407
+     },
+     "T1": {
+      "reference_notes": 97,
+      "hits": 58,
+      "recall": 0.5979381443298969
+     },
+     "T2": {
+      "reference_notes": 66,
+      "hits": 43,
+      "recall": 0.6515151515151515
+     }
+    },
+    "pitch_presence": {
+     "same_pitch_and_overlapping": 109,
+     "same_pitch_no_overlap": 177,
+     "pitch_never_emitted": 60
+    },
+    "reference_note_sustain": {
+     "covered_90pct_of_span": 16,
+     "covered_but_short": 270,
+     "never_covered": 60
+    }
+   },
+   "tuning_check": {
+    "identical_integer_mapping_with_and_without_offset": true,
+    "notes_with_offset": 219,
+    "notes_total": 219,
+    "silvet_hz_are_equal_tempered_a440_grid_points": 219
+   }
+  },
+  {
+   "label": "intensive-pack6",
+   "params": [
+    "mode=1",
+    "instrument=6"
+   ],
+   "wall_seconds": 14.097,
+   "rtf": 0.3524,
+   "notes": 183,
+   "strict": {
+    "reference_notes": 346,
+    "estimate_notes_in_window": 183,
+    "hits": 54,
+    "recall": 0.15606936416184972,
+    "precision": 0.29508196721311475,
+    "f1": 0.20415879017013233,
+    "voiced_time_coverage": 0.9097242380261248,
+    "per_part": {
+     "BARITENOR": {
+      "reference_notes": 51,
+      "hits": 10,
+      "recall": 0.19607843137254902
+     },
+     "BARITONE": {
+      "reference_notes": 73,
+      "hits": 23,
+      "recall": 0.3150684931506849
+     },
+     "BASS": {
+      "reference_notes": 59,
+      "hits": 12,
+      "recall": 0.2033898305084746
+     },
+     "T1": {
+      "reference_notes": 97,
+      "hits": 6,
+      "recall": 0.061855670103092786
+     },
+     "T2": {
+      "reference_notes": 66,
+      "hits": 4,
+      "recall": 0.06060606060606061
+     }
+    },
+    "pitch_presence": {
+     "same_pitch_and_overlapping": 97,
+     "same_pitch_no_overlap": 173,
+     "pitch_never_emitted": 76
+    },
+    "reference_note_sustain": {
+     "covered_90pct_of_span": 25,
+     "covered_but_short": 245,
+     "never_covered": 76
+    }
+   },
+   "octave": {
+    "reference_notes": 346,
+    "estimate_notes_in_window": 183,
+    "hits": 118,
+    "recall": 0.34104046242774566,
+    "precision": 0.644808743169399,
+    "f1": 0.44612476370510395,
+    "voiced_time_coverage": 0.9097242380261248,
+    "per_part": {
+     "BARITENOR": {
+      "reference_notes": 51,
+      "hits": 34,
+      "recall": 0.6666666666666666
+     },
+     "BARITONE": {
+      "reference_notes": 73,
+      "hits": 54,
+      "recall": 0.7397260273972602
+     },
+     "BASS": {
+      "reference_notes": 59,
+      "hits": 27,
+      "recall": 0.4576271186440678
+     },
+     "T1": {
+      "reference_notes": 97,
+      "hits": 61,
+      "recall": 0.6288659793814433
+     },
+     "T2": {
+      "reference_notes": 66,
+      "hits": 42,
+      "recall": 0.6363636363636364
+     }
+    },
+    "pitch_presence": {
+     "same_pitch_and_overlapping": 97,
+     "same_pitch_no_overlap": 173,
+     "pitch_never_emitted": 76
+    },
+    "reference_note_sustain": {
+     "covered_90pct_of_span": 25,
+     "covered_but_short": 245,
+     "never_covered": 76
+    }
+   },
+   "tuning_check": {
+    "identical_integer_mapping_with_and_without_offset": true,
+    "notes_with_offset": 183,
+    "notes_total": 183,
+    "silvet_hz_are_equal_tempered_a440_grid_points": 183
+   }
+  },
+  {
+   "label": "intensive-pack7",
+   "params": [
+    "mode=1",
+    "instrument=7"
+   ],
+   "wall_seconds": 13.748,
+   "rtf": 0.3437,
+   "notes": 146,
+   "strict": {
+    "reference_notes": 346,
+    "estimate_notes_in_window": 146,
+    "hits": 27,
+    "recall": 0.07803468208092486,
+    "precision": 0.18493150684931506,
+    "f1": 0.1097560975609756,
+    "voiced_time_coverage": 0.972133526850508,
+    "per_part": {
+     "BARITENOR": {
+      "reference_notes": 51,
+      "hits": 7,
+      "recall": 0.13725490196078433
+     },
+     "BARITONE": {
+      "reference_notes": 73,
+      "hits": 1,
+      "recall": 0.0136986301369863
+     },
+     "BASS": {
+      "reference_notes": 59,
+      "hits": 0,
+      "recall": 0.0
+     },
+     "T1": {
+      "reference_notes": 97,
+      "hits": 14,
+      "recall": 0.14432989690721648
+     },
+     "T2": {
+      "reference_notes": 66,
+      "hits": 5,
+      "recall": 0.07575757575757576
+     }
+    },
+    "pitch_presence": {
+     "same_pitch_and_overlapping": 60,
+     "same_pitch_no_overlap": 112,
+     "pitch_never_emitted": 174
+    },
+    "reference_note_sustain": {
+     "covered_90pct_of_span": 9,
+     "covered_but_short": 163,
+     "never_covered": 174
+    }
+   },
+   "octave": {
+    "reference_notes": 346,
+    "estimate_notes_in_window": 146,
+    "hits": 86,
+    "recall": 0.24855491329479767,
+    "precision": 0.589041095890411,
+    "f1": 0.34959349593495936,
+    "voiced_time_coverage": 0.972133526850508,
+    "per_part": {
+     "BARITENOR": {
+      "reference_notes": 51,
+      "hits": 27,
+      "recall": 0.5294117647058824
+     },
+     "BARITONE": {
+      "reference_notes": 73,
+      "hits": 27,
+      "recall": 0.3698630136986301
+     },
+     "BASS": {
+      "reference_notes": 59,
+      "hits": 6,
+      "recall": 0.1016949152542373
+     },
+     "T1": {
+      "reference_notes": 97,
+      "hits": 54,
+      "recall": 0.5567010309278351
+     },
+     "T2": {
+      "reference_notes": 66,
+      "hits": 35,
+      "recall": 0.5303030303030303
+     }
+    },
+    "pitch_presence": {
+     "same_pitch_and_overlapping": 60,
+     "same_pitch_no_overlap": 112,
+     "pitch_never_emitted": 174
+    },
+    "reference_note_sustain": {
+     "covered_90pct_of_span": 9,
+     "covered_but_short": 163,
+     "never_covered": 174
+    }
+   },
+   "tuning_check": {
+    "identical_integer_mapping_with_and_without_offset": true,
+    "notes_with_offset": 146,
+    "notes_total": 146,
+    "silvet_hz_are_equal_tempered_a440_grid_points": 146
+   }
+  },
+  {
+   "label": "intensive-pack8",
+   "params": [
+    "mode=1",
+    "instrument=8"
+   ],
+   "wall_seconds": 12.75,
+   "rtf": 0.3188,
+   "notes": 192,
+   "strict": {
+    "reference_notes": 346,
+    "estimate_notes_in_window": 192,
+    "hits": 43,
+    "recall": 0.12427745664739884,
+    "precision": 0.22395833333333334,
+    "f1": 0.15985130111524162,
+    "voiced_time_coverage": 0.9341074020319303,
+    "per_part": {
+     "BARITENOR": {
+      "reference_notes": 51,
+      "hits": 10,
+      "recall": 0.19607843137254902
+     },
+     "BARITONE": {
+      "reference_notes": 73,
+      "hits": 1,
+      "recall": 0.0136986301369863
+     },
+     "BASS": {
+      "reference_notes": 59,
+      "hits": 1,
+      "recall": 0.01694915254237288
+     },
+     "T1": {
+      "reference_notes": 97,
+      "hits": 20,
+      "recall": 0.20618556701030927
+     },
+     "T2": {
+      "reference_notes": 66,
+      "hits": 11,
+      "recall": 0.16666666666666666
+     }
+    },
+    "pitch_presence": {
+     "same_pitch_and_overlapping": 80,
+     "same_pitch_no_overlap": 85,
+     "pitch_never_emitted": 181
+    },
+    "reference_note_sustain": {
+     "covered_90pct_of_span": 12,
+     "covered_but_short": 153,
+     "never_covered": 181
+    }
+   },
+   "octave": {
+    "reference_notes": 346,
+    "estimate_notes_in_window": 192,
+    "hits": 123,
+    "recall": 0.3554913294797688,
+    "precision": 0.640625,
+    "f1": 0.4572490706319703,
+    "voiced_time_coverage": 0.9341074020319303,
+    "per_part": {
+     "BARITENOR": {
+      "reference_notes": 51,
+      "hits": 36,
+      "recall": 0.7058823529411765
+     },
+     "BARITONE": {
+      "reference_notes": 73,
+      "hits": 45,
+      "recall": 0.6164383561643836
+     },
+     "BASS": {
+      "reference_notes": 59,
+      "hits": 7,
+      "recall": 0.11864406779661017
+     },
+     "T1": {
+      "reference_notes": 97,
+      "hits": 68,
+      "recall": 0.7010309278350515
+     },
+     "T2": {
+      "reference_notes": 66,
+      "hits": 50,
+      "recall": 0.7575757575757576
+     }
+    },
+    "pitch_presence": {
+     "same_pitch_and_overlapping": 80,
+     "same_pitch_no_overlap": 85,
+     "pitch_never_emitted": 181
+    },
+    "reference_note_sustain": {
+     "covered_90pct_of_span": 12,
+     "covered_but_short": 153,
+     "never_covered": 181
+    }
+   },
+   "tuning_check": {
+    "identical_integer_mapping_with_and_without_offset": true,
+    "notes_with_offset": 192,
+    "notes_total": 192,
+    "silvet_hz_are_equal_tempered_a440_grid_points": 192
+   }
+  },
+  {
+   "label": "intensive-pack9",
+   "params": [
+    "mode=1",
+    "instrument=9"
+   ],
+   "wall_seconds": 12.183,
+   "rtf": 0.3046,
+   "notes": 190,
+   "strict": {
+    "reference_notes": 346,
+    "estimate_notes_in_window": 190,
+    "hits": 78,
+    "recall": 0.2254335260115607,
+    "precision": 0.4105263157894737,
+    "f1": 0.291044776119403,
+    "voiced_time_coverage": 0.8676342525399129,
+    "per_part": {
+     "BARITENOR": {
+      "reference_notes": 51,
+      "hits": 8,
+      "recall": 0.1568627450980392
+     },
+     "BARITONE": {
+      "reference_notes": 73,
+      "hits": 22,
+      "recall": 0.3013698630136986
+     },
+     "BASS": {
+      "reference_notes": 59,
+      "hits": 3,
+      "recall": 0.05084745762711865
+     },
+     "T1": {
+      "reference_notes": 97,
+      "hits": 35,
+      "recall": 0.36082474226804123
+     },
+     "T2": {
+      "reference_notes": 66,
+      "hits": 10,
+      "recall": 0.15151515151515152
+     }
+    },
+    "pitch_presence": {
+     "same_pitch_and_overlapping": 129,
+     "same_pitch_no_overlap": 158,
+     "pitch_never_emitted": 59
+    },
+    "reference_note_sustain": {
+     "covered_90pct_of_span": 26,
+     "covered_but_short": 261,
+     "never_covered": 59
+    }
+   },
+   "octave": {
+    "reference_notes": 346,
+    "estimate_notes_in_window": 190,
+    "hits": 126,
+    "recall": 0.36416184971098264,
+    "precision": 0.6631578947368421,
+    "f1": 0.4701492537313433,
+    "voiced_time_coverage": 0.8676342525399129,
+    "per_part": {
+     "BARITENOR": {
+      "reference_notes": 51,
+      "hits": 29,
+      "recall": 0.5686274509803921
+     },
+     "BARITONE": {
+      "reference_notes": 73,
+      "hits": 46,
+      "recall": 0.6301369863013698
+     },
+     "BASS": {
+      "reference_notes": 59,
+      "hits": 14,
+      "recall": 0.23728813559322035
+     },
+     "T1": {
+      "reference_notes": 97,
+      "hits": 72,
+      "recall": 0.7422680412371134
+     },
+     "T2": {
+      "reference_notes": 66,
+      "hits": 41,
+      "recall": 0.6212121212121212
+     }
+    },
+    "pitch_presence": {
+     "same_pitch_and_overlapping": 129,
+     "same_pitch_no_overlap": 158,
+     "pitch_never_emitted": 59
+    },
+    "reference_note_sustain": {
+     "covered_90pct_of_span": 26,
+     "covered_but_short": 261,
+     "never_covered": 59
+    }
+   },
+   "tuning_check": {
+    "identical_integer_mapping_with_and_without_offset": true,
+    "notes_with_offset": 190,
+    "notes_total": 190,
+    "silvet_hz_are_equal_tempered_a440_grid_points": 190
+   }
+  },
+  {
+   "label": "intensive-pack10",
+   "params": [
+    "mode=1",
+    "instrument=10"
+   ],
+   "wall_seconds": 13.688,
+   "rtf": 0.3422,
+   "notes": 187,
+   "strict": {
+    "reference_notes": 346,
+    "estimate_notes_in_window": 187,
+    "hits": 56,
+    "recall": 0.16184971098265896,
+    "precision": 0.2994652406417112,
+    "f1": 0.21013133208255158,
+    "voiced_time_coverage": 0.9074020319303339,
+    "per_part": {
+     "BARITENOR": {
+      "reference_notes": 51,
+      "hits": 12,
+      "recall": 0.23529411764705882
+     },
+     "BARITONE": {
+      "reference_notes": 73,
+      "hits": 31,
+      "recall": 0.4246575342465753
+     },
+     "BASS": {
+      "reference_notes": 59,
+      "hits": 11,
+      "recall": 0.1864406779661017
+     },
+     "T1": {
+      "reference_notes": 97,
+      "hits": 0,
+      "recall": 0.0
+     },
+     "T2": {
+      "reference_notes": 66,
+      "hits": 2,
+      "recall": 0.030303030303030304
+     }
+    },
+    "pitch_presence": {
+     "same_pitch_and_overlapping": 92,
+     "same_pitch_no_overlap": 134,
+     "pitch_never_emitted": 120
+    },
+    "reference_note_sustain": {
+     "covered_90pct_of_span": 18,
+     "covered_but_short": 208,
+     "never_covered": 120
+    }
+   },
+   "octave": {
+    "reference_notes": 346,
+    "estimate_notes_in_window": 187,
+    "hits": 117,
+    "recall": 0.33815028901734107,
+    "precision": 0.6256684491978609,
+    "f1": 0.43902439024390244,
+    "voiced_time_coverage": 0.9074020319303339,
+    "per_part": {
+     "BARITENOR": {
+      "reference_notes": 51,
+      "hits": 31,
+      "recall": 0.6078431372549019
+     },
+     "BARITONE": {
+      "reference_notes": 73,
+      "hits": 53,
+      "recall": 0.726027397260274
+     },
+     "BASS": {
+      "reference_notes": 59,
+      "hits": 22,
+      "recall": 0.3728813559322034
+     },
+     "T1": {
+      "reference_notes": 97,
+      "hits": 55,
+      "recall": 0.5670103092783505
+     },
+     "T2": {
+      "reference_notes": 66,
+      "hits": 36,
+      "recall": 0.5454545454545454
+     }
+    },
+    "pitch_presence": {
+     "same_pitch_and_overlapping": 92,
+     "same_pitch_no_overlap": 134,
+     "pitch_never_emitted": 120
+    },
+    "reference_note_sustain": {
+     "covered_90pct_of_span": 18,
+     "covered_but_short": 208,
+     "never_covered": 120
+    }
+   },
+   "tuning_check": {
+    "identical_integer_mapping_with_and_without_offset": true,
+    "notes_with_offset": 187,
+    "notes_total": 187,
+    "silvet_hz_are_equal_tempered_a440_grid_points": 187
+   }
+  },
+  {
+   "label": "intensive-pack11",
+   "params": [
+    "mode=1",
+    "instrument=11"
+   ],
+   "wall_seconds": 13.707,
+   "rtf": 0.3427,
+   "notes": 165,
+   "strict": {
+    "reference_notes": 346,
+    "estimate_notes_in_window": 165,
+    "hits": 44,
+    "recall": 0.12716763005780346,
+    "precision": 0.26666666666666666,
+    "f1": 0.17221135029354206,
+    "voiced_time_coverage": 0.9114658925979681,
+    "per_part": {
+     "BARITENOR": {
+      "reference_notes": 51,
+      "hits": 10,
+      "recall": 0.19607843137254902
+     },
+     "BARITONE": {
+      "reference_notes": 73,
+      "hits": 19,
+      "recall": 0.2602739726027397
+     },
+     "BASS": {
+      "reference_notes": 59,
+      "hits": 15,
+      "recall": 0.2542372881355932
+     },
+     "T1": {
+      "reference_notes": 97,
+      "hits": 0,
+      "recall": 0.0
+     },
+     "T2": {
+      "reference_notes": 66,
+      "hits": 1,
+      "recall": 0.015151515151515152
+     }
+    },
+    "pitch_presence": {
+     "same_pitch_and_overlapping": 87,
+     "same_pitch_no_overlap": 163,
+     "pitch_never_emitted": 96
+    },
+    "reference_note_sustain": {
+     "covered_90pct_of_span": 23,
+     "covered_but_short": 227,
+     "never_covered": 96
+    }
+   },
+   "octave": {
+    "reference_notes": 346,
+    "estimate_notes_in_window": 165,
+    "hits": 103,
+    "recall": 0.2976878612716763,
+    "precision": 0.6242424242424243,
+    "f1": 0.4031311154598826,
+    "voiced_time_coverage": 0.9114658925979681,
+    "per_part": {
+     "BARITENOR": {
+      "reference_notes": 51,
+      "hits": 26,
+      "recall": 0.5098039215686274
+     },
+     "BARITONE": {
+      "reference_notes": 73,
+      "hits": 48,
+      "recall": 0.6575342465753424
+     },
+     "BASS": {
+      "reference_notes": 59,
+      "hits": 32,
+      "recall": 0.5423728813559322
+     },
+     "T1": {
+      "reference_notes": 97,
+      "hits": 50,
+      "recall": 0.5154639175257731
+     },
+     "T2": {
+      "reference_notes": 66,
+      "hits": 27,
+      "recall": 0.4090909090909091
+     }
+    },
+    "pitch_presence": {
+     "same_pitch_and_overlapping": 87,
+     "same_pitch_no_overlap": 163,
+     "pitch_never_emitted": 96
+    },
+    "reference_note_sustain": {
+     "covered_90pct_of_span": 23,
+     "covered_but_short": 227,
+     "never_covered": 96
+    }
+   },
+   "tuning_check": {
+    "identical_integer_mapping_with_and_without_offset": true,
+    "notes_with_offset": 165,
+    "notes_total": 165,
+    "silvet_hz_are_equal_tempered_a440_grid_points": 165
+   }
+  },
+  {
+   "label": "intensive-pack12",
+   "params": [
+    "mode=1",
+    "instrument=12"
+   ],
+   "wall_seconds": 19.196,
+   "rtf": 0.4799,
+   "notes": 326,
+   "strict": {
+    "reference_notes": 346,
+    "estimate_notes_in_window": 326,
+    "hits": 86,
+    "recall": 0.24855491329479767,
+    "precision": 0.26380368098159507,
+    "f1": 0.25595238095238093,
+    "voiced_time_coverage": 0.9782293178519593,
+    "per_part": {
+     "BARITENOR": {
+      "reference_notes": 51,
+      "hits": 14,
+      "recall": 0.27450980392156865
+     },
+     "BARITONE": {
+      "reference_notes": 73,
+      "hits": 29,
+      "recall": 0.3972602739726027
+     },
+     "BASS": {
+      "reference_notes": 59,
+      "hits": 15,
+      "recall": 0.2542372881355932
+     },
+     "T1": {
+      "reference_notes": 97,
+      "hits": 19,
+      "recall": 0.1958762886597938
+     },
+     "T2": {
+      "reference_notes": 66,
+      "hits": 9,
+      "recall": 0.13636363636363635
+     }
+    },
+    "pitch_presence": {
+     "same_pitch_and_overlapping": 165,
+     "same_pitch_no_overlap": 162,
+     "pitch_never_emitted": 19
+    },
+    "reference_note_sustain": {
+     "covered_90pct_of_span": 69,
+     "covered_but_short": 258,
+     "never_covered": 19
+    }
+   },
+   "octave": {
+    "reference_notes": 346,
+    "estimate_notes_in_window": 326,
+    "hits": 196,
+    "recall": 0.5664739884393064,
+    "precision": 0.6012269938650306,
+    "f1": 0.5833333333333334,
+    "voiced_time_coverage": 0.9782293178519593,
+    "per_part": {
+     "BARITENOR": {
+      "reference_notes": 51,
+      "hits": 38,
+      "recall": 0.7450980392156863
+     },
+     "BARITONE": {
+      "reference_notes": 73,
+      "hits": 58,
+      "recall": 0.7945205479452054
+     },
+     "BASS": {
+      "reference_notes": 59,
+      "hits": 34,
+      "recall": 0.576271186440678
+     },
+     "T1": {
+      "reference_notes": 97,
+      "hits": 75,
+      "recall": 0.7731958762886598
+     },
+     "T2": {
+      "reference_notes": 66,
+      "hits": 47,
+      "recall": 0.7121212121212122
+     }
+    },
+    "pitch_presence": {
+     "same_pitch_and_overlapping": 165,
+     "same_pitch_no_overlap": 162,
+     "pitch_never_emitted": 19
+    },
+    "reference_note_sustain": {
+     "covered_90pct_of_span": 69,
+     "covered_but_short": 258,
+     "never_covered": 19
+    }
+   },
+   "tuning_check": {
+    "identical_integer_mapping_with_and_without_offset": true,
+    "notes_with_offset": 326,
+    "notes_total": 326,
+    "silvet_hz_are_equal_tempered_a440_grid_points": 326
+   }
+  },
+  {
+   "label": "intensive-pack13",
+   "params": [
+    "mode=1",
+    "instrument=13"
+   ],
+   "wall_seconds": 30.455,
+   "rtf": 0.7614,
+   "notes": 237,
+   "strict": {
+    "reference_notes": 346,
+    "estimate_notes_in_window": 237,
+    "hits": 77,
+    "recall": 0.22254335260115607,
+    "precision": 0.32489451476793246,
+    "f1": 0.2641509433962264,
+    "voiced_time_coverage": 0.9288824383164006,
+    "per_part": {
+     "BARITENOR": {
+      "reference_notes": 51,
+      "hits": 14,
+      "recall": 0.27450980392156865
+     },
+     "BARITONE": {
+      "reference_notes": 73,
+      "hits": 26,
+      "recall": 0.3561643835616438
+     },
+     "BASS": {
+      "reference_notes": 59,
+      "hits": 14,
+      "recall": 0.23728813559322035
+     },
+     "T1": {
+      "reference_notes": 97,
+      "hits": 18,
+      "recall": 0.18556701030927836
+     },
+     "T2": {
+      "reference_notes": 66,
+      "hits": 6,
+      "recall": 0.09090909090909091
+     }
+    },
+    "pitch_presence": {
+     "same_pitch_and_overlapping": 145,
+     "same_pitch_no_overlap": 169,
+     "pitch_never_emitted": 32
+    },
+    "reference_note_sustain": {
+     "covered_90pct_of_span": 32,
+     "covered_but_short": 282,
+     "never_covered": 32
+    }
+   },
+   "octave": {
+    "reference_notes": 346,
+    "estimate_notes_in_window": 237,
+    "hits": 144,
+    "recall": 0.4161849710982659,
+    "precision": 0.6075949367088608,
+    "f1": 0.4939965694682676,
+    "voiced_time_coverage": 0.9288824383164006,
+    "per_part": {
+     "BARITENOR": {
+      "reference_notes": 51,
+      "hits": 35,
+      "recall": 0.6862745098039216
+     },
+     "BARITONE": {
+      "reference_notes": 73,
+      "hits": 54,
+      "recall": 0.7397260273972602
+     },
+     "BASS": {
+      "reference_notes": 59,
+      "hits": 29,
+      "recall": 0.4915254237288136
+     },
+     "T1": {
+      "reference_notes": 97,
+      "hits": 60,
+      "recall": 0.6185567010309279
+     },
+     "T2": {
+      "reference_notes": 66,
+      "hits": 44,
+      "recall": 0.6666666666666666
+     }
+    },
+    "pitch_presence": {
+     "same_pitch_and_overlapping": 145,
+     "same_pitch_no_overlap": 169,
+     "pitch_never_emitted": 32
+    },
+    "reference_note_sustain": {
+     "covered_90pct_of_span": 32,
+     "covered_but_short": 282,
+     "never_covered": 32
+    }
+   },
+   "tuning_check": {
+    "identical_integer_mapping_with_and_without_offset": true,
+    "notes_with_offset": 237,
+    "notes_total": 237,
+    "silvet_hz_are_equal_tempered_a440_grid_points": 237
+   }
+  },
+  {
+   "label": "live-pack0",
+   "params": [
+    "mode=0",
+    "instrument=0"
+   ],
+   "wall_seconds": 2.736,
+   "rtf": 0.0684,
+   "notes": 245,
+   "strict": {
+    "reference_notes": 346,
+    "estimate_notes_in_window": 245,
+    "hits": 75,
+    "recall": 0.21676300578034682,
+    "precision": 0.30612244897959184,
+    "f1": 0.2538071065989848,
+    "voiced_time_coverage": 0.9219158200290276,
+    "per_part": {
+     "BARITENOR": {
+      "reference_notes": 51,
+      "hits": 10,
+      "recall": 0.19607843137254902
+     },
+     "BARITONE": {
+      "reference_notes": 73,
+      "hits": 18,
+      "recall": 0.2465753424657534
+     },
+     "BASS": {
+      "reference_notes": 59,
+      "hits": 16,
+      "recall": 0.2711864406779661
+     },
+     "T1": {
+      "reference_notes": 97,
+      "hits": 25,
+      "recall": 0.25773195876288657
+     },
+     "T2": {
+      "reference_notes": 66,
+      "hits": 8,
+      "recall": 0.12121212121212122
+     }
+    },
+    "pitch_presence": {
+     "same_pitch_and_overlapping": 143,
+     "same_pitch_no_overlap": 176,
+     "pitch_never_emitted": 27
+    },
+    "reference_note_sustain": {
+     "covered_90pct_of_span": 19,
+     "covered_but_short": 300,
+     "never_covered": 27
+    }
+   },
+   "octave": {
+    "reference_notes": 346,
+    "estimate_notes_in_window": 245,
+    "hits": 145,
+    "recall": 0.4190751445086705,
+    "precision": 0.5918367346938775,
+    "f1": 0.49069373942470396,
+    "voiced_time_coverage": 0.9219158200290276,
+    "per_part": {
+     "BARITENOR": {
+      "reference_notes": 51,
+      "hits": 34,
+      "recall": 0.6666666666666666
+     },
+     "BARITONE": {
+      "reference_notes": 73,
+      "hits": 52,
+      "recall": 0.7123287671232876
+     },
+     "BASS": {
+      "reference_notes": 59,
+      "hits": 30,
+      "recall": 0.5084745762711864
+     },
+     "T1": {
+      "reference_notes": 97,
+      "hits": 61,
+      "recall": 0.6288659793814433
+     },
+     "T2": {
+      "reference_notes": 66,
+      "hits": 41,
+      "recall": 0.6212121212121212
+     }
+    },
+    "pitch_presence": {
+     "same_pitch_and_overlapping": 143,
+     "same_pitch_no_overlap": 176,
+     "pitch_never_emitted": 27
+    },
+    "reference_note_sustain": {
+     "covered_90pct_of_span": 19,
+     "covered_but_short": 300,
+     "never_covered": 27
+    }
+   },
+   "tuning_check": {
+    "identical_integer_mapping_with_and_without_offset": true,
+    "notes_with_offset": 245,
+    "notes_total": 245,
+    "silvet_hz_are_equal_tempered_a440_grid_points": 245
+   }
+  },
+  {
+   "label": "live-pack1",
+   "params": [
+    "mode=0",
+    "instrument=1"
+   ],
+   "wall_seconds": 1.847,
+   "rtf": 0.0462,
+   "notes": 282,
+   "strict": {
+    "reference_notes": 346,
+    "estimate_notes_in_window": 282,
+    "hits": 77,
+    "recall": 0.22254335260115607,
+    "precision": 0.2730496453900709,
+    "f1": 0.24522292993630573,
+    "voiced_time_coverage": 0.9370101596516691,
+    "per_part": {
+     "BARITENOR": {
+      "reference_notes": 51,
+      "hits": 8,
+      "recall": 0.1568627450980392
+     },
+     "BARITONE": {
+      "reference_notes": 73,
+      "hits": 19,
+      "recall": 0.2602739726027397
+     },
+     "BASS": {
+      "reference_notes": 59,
+      "hits": 17,
+      "recall": 0.288135593220339
+     },
+     "T1": {
+      "reference_notes": 97,
+      "hits": 26,
+      "recall": 0.26804123711340205
+     },
+     "T2": {
+      "reference_notes": 66,
+      "hits": 9,
+      "recall": 0.13636363636363635
+     }
+    },
+    "pitch_presence": {
+     "same_pitch_and_overlapping": 152,
+     "same_pitch_no_overlap": 186,
+     "pitch_never_emitted": 8
+    },
+    "reference_note_sustain": {
+     "covered_90pct_of_span": 22,
+     "covered_but_short": 316,
+     "never_covered": 8
+    }
+   },
+   "octave": {
+    "reference_notes": 346,
+    "estimate_notes_in_window": 282,
+    "hits": 149,
+    "recall": 0.430635838150289,
+    "precision": 0.5283687943262412,
+    "f1": 0.4745222929936306,
+    "voiced_time_coverage": 0.9370101596516691,
+    "per_part": {
+     "BARITENOR": {
+      "reference_notes": 51,
+      "hits": 34,
+      "recall": 0.6666666666666666
+     },
+     "BARITONE": {
+      "reference_notes": 73,
+      "hits": 55,
+      "recall": 0.7534246575342466
+     },
+     "BASS": {
+      "reference_notes": 59,
+      "hits": 28,
+      "recall": 0.4745762711864407
+     },
+     "T1": {
+      "reference_notes": 97,
+      "hits": 63,
+      "recall": 0.6494845360824743
+     },
+     "T2": {
+      "reference_notes": 66,
+      "hits": 44,
+      "recall": 0.6666666666666666
+     }
+    },
+    "pitch_presence": {
+     "same_pitch_and_overlapping": 152,
+     "same_pitch_no_overlap": 186,
+     "pitch_never_emitted": 8
+    },
+    "reference_note_sustain": {
+     "covered_90pct_of_span": 22,
+     "covered_but_short": 316,
+     "never_covered": 8
+    }
+   },
+   "tuning_check": {
+    "identical_integer_mapping_with_and_without_offset": true,
+    "notes_with_offset": 282,
+    "notes_total": 282,
+    "silvet_hz_are_equal_tempered_a440_grid_points": 282
+   }
+  },
+  {
+   "label": "live-pack2",
+   "params": [
+    "mode=0",
+    "instrument=2"
+   ],
+   "wall_seconds": 1.996,
+   "rtf": 0.0499,
+   "notes": 267,
+   "strict": {
+    "reference_notes": 346,
+    "estimate_notes_in_window": 267,
+    "hits": 73,
+    "recall": 0.21098265895953758,
+    "precision": 0.27340823970037453,
+    "f1": 0.23817292006525287,
+    "voiced_time_coverage": 0.909143686502177,
+    "per_part": {
+     "BARITENOR": {
+      "reference_notes": 51,
+      "hits": 12,
+      "recall": 0.23529411764705882
+     },
+     "BARITONE": {
+      "reference_notes": 73,
+      "hits": 21,
+      "recall": 0.2876712328767123
+     },
+     "BASS": {
+      "reference_notes": 59,
+      "hits": 17,
+      "recall": 0.288135593220339
+     },
+     "T1": {
+      "reference_notes": 97,
+      "hits": 19,
+      "recall": 0.1958762886597938
+     },
+     "T2": {
+      "reference_notes": 66,
+      "hits": 6,
+      "recall": 0.09090909090909091
+     }
+    },
+    "pitch_presence": {
+     "same_pitch_and_overlapping": 134,
+     "same_pitch_no_overlap": 178,
+     "pitch_never_emitted": 34
+    },
+    "reference_note_sustain": {
+     "covered_90pct_of_span": 20,
+     "covered_but_short": 292,
+     "never_covered": 34
+    }
+   },
+   "octave": {
+    "reference_notes": 346,
+    "estimate_notes_in_window": 267,
+    "hits": 157,
+    "recall": 0.45375722543352603,
+    "precision": 0.5880149812734082,
+    "f1": 0.5122349102773247,
+    "voiced_time_coverage": 0.909143686502177,
+    "per_part": {
+     "BARITENOR": {
+      "reference_notes": 51,
+      "hits": 38,
+      "recall": 0.7450980392156863
+     },
+     "BARITONE": {
+      "reference_notes": 73,
+      "hits": 53,
+      "recall": 0.726027397260274
+     },
+     "BASS": {
+      "reference_notes": 59,
+      "hits": 29,
+      "recall": 0.4915254237288136
+     },
+     "T1": {
+      "reference_notes": 97,
+      "hits": 66,
+      "recall": 0.6804123711340206
+     },
+     "T2": {
+      "reference_notes": 66,
+      "hits": 44,
+      "recall": 0.6666666666666666
+     }
+    },
+    "pitch_presence": {
+     "same_pitch_and_overlapping": 134,
+     "same_pitch_no_overlap": 178,
+     "pitch_never_emitted": 34
+    },
+    "reference_note_sustain": {
+     "covered_90pct_of_span": 20,
+     "covered_but_short": 292,
+     "never_covered": 34
+    }
+   },
+   "tuning_check": {
+    "identical_integer_mapping_with_and_without_offset": true,
+    "notes_with_offset": 267,
+    "notes_total": 267,
+    "silvet_hz_are_equal_tempered_a440_grid_points": 267
+   }
+  },
+  {
+   "label": "live-pack3",
+   "params": [
+    "mode=0",
+    "instrument=3"
+   ],
+   "wall_seconds": 1.899,
+   "rtf": 0.0475,
+   "notes": 201,
+   "strict": {
+    "reference_notes": 346,
+    "estimate_notes_in_window": 201,
+    "hits": 39,
+    "recall": 0.11271676300578035,
+    "precision": 0.19402985074626866,
+    "f1": 0.1425959780621572,
+    "voiced_time_coverage": 0.8740203193033381,
+    "per_part": {
+     "BARITENOR": {
+      "reference_notes": 51,
+      "hits": 10,
+      "recall": 0.19607843137254902
+     },
+     "BARITONE": {
+      "reference_notes": 73,
+      "hits": 7,
+      "recall": 0.0958904109589041
+     },
+     "BASS": {
+      "reference_notes": 59,
+      "hits": 1,
+      "recall": 0.01694915254237288
+     },
+     "T1": {
+      "reference_notes": 97,
+      "hits": 15,
+      "recall": 0.15463917525773196
+     },
+     "T2": {
+      "reference_notes": 66,
+      "hits": 6,
+      "recall": 0.09090909090909091
+     }
+    },
+    "pitch_presence": {
+     "same_pitch_and_overlapping": 79,
+     "same_pitch_no_overlap": 116,
+     "pitch_never_emitted": 151
+    },
+    "reference_note_sustain": {
+     "covered_90pct_of_span": 11,
+     "covered_but_short": 184,
+     "never_covered": 151
+    }
+   },
+   "octave": {
+    "reference_notes": 346,
+    "estimate_notes_in_window": 201,
+    "hits": 115,
+    "recall": 0.33236994219653176,
+    "precision": 0.572139303482587,
+    "f1": 0.4204753199268738,
+    "voiced_time_coverage": 0.8740203193033381,
+    "per_part": {
+     "BARITENOR": {
+      "reference_notes": 51,
+      "hits": 27,
+      "recall": 0.5294117647058824
+     },
+     "BARITONE": {
+      "reference_notes": 73,
+      "hits": 43,
+      "recall": 0.589041095890411
+     },
+     "BASS": {
+      "reference_notes": 59,
+      "hits": 14,
+      "recall": 0.23728813559322035
+     },
+     "T1": {
+      "reference_notes": 97,
+      "hits": 60,
+      "recall": 0.6185567010309279
+     },
+     "T2": {
+      "reference_notes": 66,
+      "hits": 39,
+      "recall": 0.5909090909090909
+     }
+    },
+    "pitch_presence": {
+     "same_pitch_and_overlapping": 79,
+     "same_pitch_no_overlap": 116,
+     "pitch_never_emitted": 151
+    },
+    "reference_note_sustain": {
+     "covered_90pct_of_span": 11,
+     "covered_but_short": 184,
+     "never_covered": 151
+    }
+   },
+   "tuning_check": {
+    "identical_integer_mapping_with_and_without_offset": true,
+    "notes_with_offset": 201,
+    "notes_total": 201,
+    "silvet_hz_are_equal_tempered_a440_grid_points": 201
+   }
+  },
+  {
+   "label": "live-pack4",
+   "params": [
+    "mode=0",
+    "instrument=4"
+   ],
+   "wall_seconds": 2.05,
+   "rtf": 0.0512,
+   "notes": 209,
+   "strict": {
+    "reference_notes": 346,
+    "estimate_notes_in_window": 209,
+    "hits": 55,
+    "recall": 0.15895953757225434,
+    "precision": 0.2631578947368421,
+    "f1": 0.1981981981981982,
+    "voiced_time_coverage": 0.8609579100145138,
+    "per_part": {
+     "BARITENOR": {
+      "reference_notes": 51,
+      "hits": 8,
+      "recall": 0.1568627450980392
+     },
+     "BARITONE": {
+      "reference_notes": 73,
+      "hits": 23,
+      "recall": 0.3150684931506849
+     },
+     "BASS": {
+      "reference_notes": 59,
+      "hits": 3,
+      "recall": 0.05084745762711865
+     },
+     "T1": {
+      "reference_notes": 97,
+      "hits": 18,
+      "recall": 0.18556701030927836
+     },
+     "T2": {
+      "reference_notes": 66,
+      "hits": 3,
+      "recall": 0.045454545454545456
+     }
+    },
+    "pitch_presence": {
+     "same_pitch_and_overlapping": 98,
+     "same_pitch_no_overlap": 160,
+     "pitch_never_emitted": 88
+    },
+    "reference_note_sustain": {
+     "covered_90pct_of_span": 16,
+     "covered_but_short": 242,
+     "never_covered": 88
+    }
+   },
+   "octave": {
+    "reference_notes": 346,
+    "estimate_notes_in_window": 209,
+    "hits": 130,
+    "recall": 0.37572254335260113,
+    "precision": 0.6220095693779905,
+    "f1": 0.46846846846846846,
+    "voiced_time_coverage": 0.8609579100145138,
+    "per_part": {
+     "BARITENOR": {
+      "reference_notes": 51,
+      "hits": 35,
+      "recall": 0.6862745098039216
+     },
+     "BARITONE": {
+      "reference_notes": 73,
+      "hits": 56,
+      "recall": 0.7671232876712328
+     },
+     "BASS": {
+      "reference_notes": 59,
+      "hits": 21,
+      "recall": 0.3559322033898305
+     },
+     "T1": {
+      "reference_notes": 97,
+      "hits": 60,
+      "recall": 0.6185567010309279
+     },
+     "T2": {
+      "reference_notes": 66,
+      "hits": 47,
+      "recall": 0.7121212121212122
+     }
+    },
+    "pitch_presence": {
+     "same_pitch_and_overlapping": 98,
+     "same_pitch_no_overlap": 160,
+     "pitch_never_emitted": 88
+    },
+    "reference_note_sustain": {
+     "covered_90pct_of_span": 16,
+     "covered_but_short": 242,
+     "never_covered": 88
+    }
+   },
+   "tuning_check": {
+    "identical_integer_mapping_with_and_without_offset": true,
+    "notes_with_offset": 209,
+    "notes_total": 209,
+    "silvet_hz_are_equal_tempered_a440_grid_points": 209
+   }
+  },
+  {
+   "label": "live-pack5",
+   "params": [
+    "mode=0",
+    "instrument=5"
+   ],
+   "wall_seconds": 1.629,
+   "rtf": 0.0407,
+   "notes": 209,
+   "strict": {
+    "reference_notes": 346,
+    "estimate_notes_in_window": 209,
+    "hits": 48,
+    "recall": 0.13872832369942195,
+    "precision": 0.22966507177033493,
+    "f1": 0.17297297297297295,
+    "voiced_time_coverage": 0.8763425253991292,
+    "per_part": {
+     "BARITENOR": {
+      "reference_notes": 51,
+      "hits": 6,
+      "recall": 0.11764705882352941
+     },
+     "BARITONE": {
+      "reference_notes": 73,
+      "hits": 12,
+      "recall": 0.1643835616438356
+     },
+     "BASS": {
+      "reference_notes": 59,
+      "hits": 17,
+      "recall": 0.288135593220339
+     },
+     "T1": {
+      "reference_notes": 97,
+      "hits": 10,
+      "recall": 0.10309278350515463
+     },
+     "T2": {
+      "reference_notes": 66,
+      "hits": 4,
+      "recall": 0.06060606060606061
+     }
+    },
+    "pitch_presence": {
+     "same_pitch_and_overlapping": 98,
+     "same_pitch_no_overlap": 204,
+     "pitch_never_emitted": 44
+    },
+    "reference_note_sustain": {
+     "covered_90pct_of_span": 10,
+     "covered_but_short": 292,
+     "never_covered": 44
+    }
+   },
+   "octave": {
+    "reference_notes": 346,
+    "estimate_notes_in_window": 209,
+    "hits": 113,
+    "recall": 0.3265895953757225,
+    "precision": 0.5406698564593302,
+    "f1": 0.40720720720720716,
+    "voiced_time_coverage": 0.8763425253991292,
+    "per_part": {
+     "BARITENOR": {
+      "reference_notes": 51,
+      "hits": 26,
+      "recall": 0.5098039215686274
+     },
+     "BARITONE": {
+      "reference_notes": 73,
+      "hits": 45,
+      "recall": 0.6164383561643836
+     },
+     "BASS": {
+      "reference_notes": 59,
+      "hits": 33,
+      "recall": 0.559322033898305
+     },
+     "T1": {
+      "reference_notes": 97,
+      "hits": 43,
+      "recall": 0.44329896907216493
+     },
+     "T2": {
+      "reference_notes": 66,
+      "hits": 34,
+      "recall": 0.5151515151515151
+     }
+    },
+    "pitch_presence": {
+     "same_pitch_and_overlapping": 98,
+     "same_pitch_no_overlap": 204,
+     "pitch_never_emitted": 44
+    },
+    "reference_note_sustain": {
+     "covered_90pct_of_span": 10,
+     "covered_but_short": 292,
+     "never_covered": 44
+    }
+   },
+   "tuning_check": {
+    "identical_integer_mapping_with_and_without_offset": true,
+    "notes_with_offset": 209,
+    "notes_total": 209,
+    "silvet_hz_are_equal_tempered_a440_grid_points": 209
+   }
+  },
+  {
+   "label": "live-pack6",
+   "params": [
+    "mode=0",
+    "instrument=6"
+   ],
+   "wall_seconds": 1.865,
+   "rtf": 0.0466,
+   "notes": 192,
+   "strict": {
+    "reference_notes": 346,
+    "estimate_notes_in_window": 192,
+    "hits": 56,
+    "recall": 0.16184971098265896,
+    "precision": 0.2916666666666667,
+    "f1": 0.20817843866171007,
+    "voiced_time_coverage": 0.8975326560232221,
+    "per_part": {
+     "BARITENOR": {
+      "reference_notes": 51,
+      "hits": 9,
+      "recall": 0.17647058823529413
+     },
+     "BARITONE": {
+      "reference_notes": 73,
+      "hits": 20,
+      "recall": 0.273972602739726
+     },
+     "BASS": {
+      "reference_notes": 59,
+      "hits": 10,
+      "recall": 0.1694915254237288
+     },
+     "T1": {
+      "reference_notes": 97,
+      "hits": 12,
+      "recall": 0.12371134020618557
+     },
+     "T2": {
+      "reference_notes": 66,
+      "hits": 6,
+      "recall": 0.09090909090909091
+     }
+    },
+    "pitch_presence": {
+     "same_pitch_and_overlapping": 104,
+     "same_pitch_no_overlap": 184,
+     "pitch_never_emitted": 58
+    },
+    "reference_note_sustain": {
+     "covered_90pct_of_span": 11,
+     "covered_but_short": 277,
+     "never_covered": 58
+    }
+   },
+   "octave": {
+    "reference_notes": 346,
+    "estimate_notes_in_window": 192,
+    "hits": 118,
+    "recall": 0.34104046242774566,
+    "precision": 0.6145833333333334,
+    "f1": 0.4386617100371747,
+    "voiced_time_coverage": 0.8975326560232221,
+    "per_part": {
+     "BARITENOR": {
+      "reference_notes": 51,
+      "hits": 33,
+      "recall": 0.6470588235294118
+     },
+     "BARITONE": {
+      "reference_notes": 73,
+      "hits": 48,
+      "recall": 0.6575342465753424
+     },
+     "BASS": {
+      "reference_notes": 59,
+      "hits": 31,
+      "recall": 0.5254237288135594
+     },
+     "T1": {
+      "reference_notes": 97,
+      "hits": 52,
+      "recall": 0.5360824742268041
+     },
+     "T2": {
+      "reference_notes": 66,
+      "hits": 32,
+      "recall": 0.48484848484848486
+     }
+    },
+    "pitch_presence": {
+     "same_pitch_and_overlapping": 104,
+     "same_pitch_no_overlap": 184,
+     "pitch_never_emitted": 58
+    },
+    "reference_note_sustain": {
+     "covered_90pct_of_span": 11,
+     "covered_but_short": 277,
+     "never_covered": 58
+    }
+   },
+   "tuning_check": {
+    "identical_integer_mapping_with_and_without_offset": true,
+    "notes_with_offset": 192,
+    "notes_total": 192,
+    "silvet_hz_are_equal_tempered_a440_grid_points": 192
+   }
+  },
+  {
+   "label": "live-pack7",
+   "params": [
+    "mode=0",
+    "instrument=7"
+   ],
+   "wall_seconds": 2.004,
+   "rtf": 0.0501,
+   "notes": 203,
+   "strict": {
+    "reference_notes": 346,
+    "estimate_notes_in_window": 203,
+    "hits": 44,
+    "recall": 0.12716763005780346,
+    "precision": 0.21674876847290642,
+    "f1": 0.16029143897996356,
+    "voiced_time_coverage": 0.9399129172714078,
+    "per_part": {
+     "BARITENOR": {
+      "reference_notes": 51,
+      "hits": 6,
+      "recall": 0.11764705882352941
+     },
+     "BARITONE": {
+      "reference_notes": 73,
+      "hits": 0,
+      "recall": 0.0
+     },
+     "BASS": {
+      "reference_notes": 59,
+      "hits": 0,
+      "recall": 0.0
+     },
+     "T1": {
+      "reference_notes": 97,
+      "hits": 28,
+      "recall": 0.28865979381443296
+     },
+     "T2": {
+      "reference_notes": 66,
+      "hits": 10,
+      "recall": 0.15151515151515152
+     }
+    },
+    "pitch_presence": {
+     "same_pitch_and_overlapping": 79,
+     "same_pitch_no_overlap": 101,
+     "pitch_never_emitted": 166
+    },
+    "reference_note_sustain": {
+     "covered_90pct_of_span": 10,
+     "covered_but_short": 170,
+     "never_covered": 166
+    }
+   },
+   "octave": {
+    "reference_notes": 346,
+    "estimate_notes_in_window": 203,
+    "hits": 119,
+    "recall": 0.3439306358381503,
+    "precision": 0.5862068965517241,
+    "f1": 0.4335154826958106,
+    "voiced_time_coverage": 0.9399129172714078,
+    "per_part": {
+     "BARITENOR": {
+      "reference_notes": 51,
+      "hits": 35,
+      "recall": 0.6862745098039216
+     },
+     "BARITONE": {
+      "reference_notes": 73,
+      "hits": 46,
+      "recall": 0.6301369863013698
+     },
+     "BASS": {
+      "reference_notes": 59,
+      "hits": 11,
+      "recall": 0.1864406779661017
+     },
+     "T1": {
+      "reference_notes": 97,
+      "hits": 67,
+      "recall": 0.6907216494845361
+     },
+     "T2": {
+      "reference_notes": 66,
+      "hits": 46,
+      "recall": 0.696969696969697
+     }
+    },
+    "pitch_presence": {
+     "same_pitch_and_overlapping": 79,
+     "same_pitch_no_overlap": 101,
+     "pitch_never_emitted": 166
+    },
+    "reference_note_sustain": {
+     "covered_90pct_of_span": 10,
+     "covered_but_short": 170,
+     "never_covered": 166
+    }
+   },
+   "tuning_check": {
+    "identical_integer_mapping_with_and_without_offset": true,
+    "notes_with_offset": 203,
+    "notes_total": 203,
+    "silvet_hz_are_equal_tempered_a440_grid_points": 203
+   }
+  },
+  {
+   "label": "live-pack8",
+   "params": [
+    "mode=0",
+    "instrument=8"
+   ],
+   "wall_seconds": 1.871,
+   "rtf": 0.0468,
+   "notes": 203,
+   "strict": {
+    "reference_notes": 346,
+    "estimate_notes_in_window": 203,
+    "hits": 46,
+    "recall": 0.1329479768786127,
+    "precision": 0.22660098522167488,
+    "f1": 0.1675774134790528,
+    "voiced_time_coverage": 0.8876632801161103,
+    "per_part": {
+     "BARITENOR": {
+      "reference_notes": 51,
+      "hits": 7,
+      "recall": 0.13725490196078433
+     },
+     "BARITONE": {
+      "reference_notes": 73,
+      "hits": 0,
+      "recall": 0.0
+     },
+     "BASS": {
+      "reference_notes": 59,
+      "hits": 1,
+      "recall": 0.01694915254237288
+     },
+     "T1": {
+      "reference_notes": 97,
+      "hits": 25,
+      "recall": 0.25773195876288657
+     },
+     "T2": {
+      "reference_notes": 66,
+      "hits": 13,
+      "recall": 0.19696969696969696
+     }
+    },
+    "pitch_presence": {
+     "same_pitch_and_overlapping": 94,
+     "same_pitch_no_overlap": 77,
+     "pitch_never_emitted": 175
+    },
+    "reference_note_sustain": {
+     "covered_90pct_of_span": 13,
+     "covered_but_short": 158,
+     "never_covered": 175
+    }
+   },
+   "octave": {
+    "reference_notes": 346,
+    "estimate_notes_in_window": 203,
+    "hits": 129,
+    "recall": 0.37283236994219654,
+    "precision": 0.6354679802955665,
+    "f1": 0.4699453551912569,
+    "voiced_time_coverage": 0.8876632801161103,
+    "per_part": {
+     "BARITENOR": {
+      "reference_notes": 51,
+      "hits": 37,
+      "recall": 0.7254901960784313
+     },
+     "BARITONE": {
+      "reference_notes": 73,
+      "hits": 51,
+      "recall": 0.6986301369863014
+     },
+     "BASS": {
+      "reference_notes": 59,
+      "hits": 10,
+      "recall": 0.1694915254237288
+     },
+     "T1": {
+      "reference_notes": 97,
+      "hits": 65,
+      "recall": 0.6701030927835051
+     },
+     "T2": {
+      "reference_notes": 66,
+      "hits": 46,
+      "recall": 0.696969696969697
+     }
+    },
+    "pitch_presence": {
+     "same_pitch_and_overlapping": 94,
+     "same_pitch_no_overlap": 77,
+     "pitch_never_emitted": 175
+    },
+    "reference_note_sustain": {
+     "covered_90pct_of_span": 13,
+     "covered_but_short": 158,
+     "never_covered": 175
+    }
+   },
+   "tuning_check": {
+    "identical_integer_mapping_with_and_without_offset": true,
+    "notes_with_offset": 203,
+    "notes_total": 203,
+    "silvet_hz_are_equal_tempered_a440_grid_points": 203
+   }
+  },
+  {
+   "label": "live-pack9",
+   "params": [
+    "mode=0",
+    "instrument=9"
+   ],
+   "wall_seconds": 1.824,
+   "rtf": 0.0456,
+   "notes": 227,
+   "strict": {
+    "reference_notes": 346,
+    "estimate_notes_in_window": 227,
+    "hits": 74,
+    "recall": 0.2138728323699422,
+    "precision": 0.32599118942731276,
+    "f1": 0.2582897033158813,
+    "voiced_time_coverage": 0.8548621190130624,
+    "per_part": {
+     "BARITENOR": {
+      "reference_notes": 51,
+      "hits": 9,
+      "recall": 0.17647058823529413
+     },
+     "BARITONE": {
+      "reference_notes": 73,
+      "hits": 18,
+      "recall": 0.2465753424657534
+     },
+     "BASS": {
+      "reference_notes": 59,
+      "hits": 3,
+      "recall": 0.05084745762711865
+     },
+     "T1": {
+      "reference_notes": 97,
+      "hits": 30,
+      "recall": 0.30927835051546393
+     },
+     "T2": {
+      "reference_notes": 66,
+      "hits": 14,
+      "recall": 0.21212121212121213
+     }
+    },
+    "pitch_presence": {
+     "same_pitch_and_overlapping": 133,
+     "same_pitch_no_overlap": 166,
+     "pitch_never_emitted": 47
+    },
+    "reference_note_sustain": {
+     "covered_90pct_of_span": 10,
+     "covered_but_short": 289,
+     "never_covered": 47
+    }
+   },
+   "octave": {
+    "reference_notes": 346,
+    "estimate_notes_in_window": 227,
+    "hits": 136,
+    "recall": 0.3930635838150289,
+    "precision": 0.5991189427312775,
+    "f1": 0.47469458987783597,
+    "voiced_time_coverage": 0.8548621190130624,
+    "per_part": {
+     "BARITENOR": {
+      "reference_notes": 51,
+      "hits": 35,
+      "recall": 0.6862745098039216
+     },
+     "BARITONE": {
+      "reference_notes": 73,
+      "hits": 57,
+      "recall": 0.7808219178082192
+     },
+     "BASS": {
+      "reference_notes": 59,
+      "hits": 12,
+      "recall": 0.2033898305084746
+     },
+     "T1": {
+      "reference_notes": 97,
+      "hits": 70,
+      "recall": 0.7216494845360825
+     },
+     "T2": {
+      "reference_notes": 66,
+      "hits": 44,
+      "recall": 0.6666666666666666
+     }
+    },
+    "pitch_presence": {
+     "same_pitch_and_overlapping": 133,
+     "same_pitch_no_overlap": 166,
+     "pitch_never_emitted": 47
+    },
+    "reference_note_sustain": {
+     "covered_90pct_of_span": 10,
+     "covered_but_short": 289,
+     "never_covered": 47
+    }
+   },
+   "tuning_check": {
+    "identical_integer_mapping_with_and_without_offset": true,
+    "notes_with_offset": 227,
+    "notes_total": 227,
+    "silvet_hz_are_equal_tempered_a440_grid_points": 227
+   }
+  },
+  {
+   "label": "live-pack10",
+   "params": [
+    "mode=0",
+    "instrument=10"
+   ],
+   "wall_seconds": 1.748,
+   "rtf": 0.0437,
+   "notes": 206,
+   "strict": {
+    "reference_notes": 346,
+    "estimate_notes_in_window": 206,
+    "hits": 41,
+    "recall": 0.11849710982658959,
+    "precision": 0.19902912621359223,
+    "f1": 0.14855072463768115,
+    "voiced_time_coverage": 0.9033381712626996,
+    "per_part": {
+     "BARITENOR": {
+      "reference_notes": 51,
+      "hits": 9,
+      "recall": 0.17647058823529413
+     },
+     "BARITONE": {
+      "reference_notes": 73,
+      "hits": 18,
+      "recall": 0.2465753424657534
+     },
+     "BASS": {
+      "reference_notes": 59,
+      "hits": 10,
+      "recall": 0.1694915254237288
+     },
+     "T1": {
+      "reference_notes": 97,
+      "hits": 2,
+      "recall": 0.020618556701030927
+     },
+     "T2": {
+      "reference_notes": 66,
+      "hits": 4,
+      "recall": 0.06060606060606061
+     }
+    },
+    "pitch_presence": {
+     "same_pitch_and_overlapping": 90,
+     "same_pitch_no_overlap": 156,
+     "pitch_never_emitted": 100
+    },
+    "reference_note_sustain": {
+     "covered_90pct_of_span": 4,
+     "covered_but_short": 242,
+     "never_covered": 100
+    }
+   },
+   "octave": {
+    "reference_notes": 346,
+    "estimate_notes_in_window": 206,
+    "hits": 121,
+    "recall": 0.34971098265895956,
+    "precision": 0.587378640776699,
+    "f1": 0.4384057971014493,
+    "voiced_time_coverage": 0.9033381712626996,
+    "per_part": {
+     "BARITENOR": {
+      "reference_notes": 51,
+      "hits": 33,
+      "recall": 0.6470588235294118
+     },
+     "BARITONE": {
+      "reference_notes": 73,
+      "hits": 57,
+      "recall": 0.7808219178082192
+     },
+     "BASS": {
+      "reference_notes": 59,
+      "hits": 35,
+      "recall": 0.5932203389830508
+     },
+     "T1": {
+      "reference_notes": 97,
+      "hits": 43,
+      "recall": 0.44329896907216493
+     },
+     "T2": {
+      "reference_notes": 66,
+      "hits": 32,
+      "recall": 0.48484848484848486
+     }
+    },
+    "pitch_presence": {
+     "same_pitch_and_overlapping": 90,
+     "same_pitch_no_overlap": 156,
+     "pitch_never_emitted": 100
+    },
+    "reference_note_sustain": {
+     "covered_90pct_of_span": 4,
+     "covered_but_short": 242,
+     "never_covered": 100
+    }
+   },
+   "tuning_check": {
+    "identical_integer_mapping_with_and_without_offset": true,
+    "notes_with_offset": 206,
+    "notes_total": 206,
+    "silvet_hz_are_equal_tempered_a440_grid_points": 206
+   }
+  },
+  {
+   "label": "live-pack11",
+   "params": [
+    "mode=0",
+    "instrument=11"
+   ],
+   "wall_seconds": 1.833,
+   "rtf": 0.0458,
+   "notes": 180,
+   "strict": {
+    "reference_notes": 346,
+    "estimate_notes_in_window": 180,
+    "hits": 53,
+    "recall": 0.1531791907514451,
+    "precision": 0.29444444444444445,
+    "f1": 0.20152091254752852,
+    "voiced_time_coverage": 0.895500725689405,
+    "per_part": {
+     "BARITENOR": {
+      "reference_notes": 51,
+      "hits": 9,
+      "recall": 0.17647058823529413
+     },
+     "BARITONE": {
+      "reference_notes": 73,
+      "hits": 20,
+      "recall": 0.273972602739726
+     },
+     "BASS": {
+      "reference_notes": 59,
+      "hits": 21,
+      "recall": 0.3559322033898305
+     },
+     "T1": {
+      "reference_notes": 97,
+      "hits": 2,
+      "recall": 0.020618556701030927
+     },
+     "T2": {
+      "reference_notes": 66,
+      "hits": 2,
+      "recall": 0.030303030303030304
+     }
+    },
+    "pitch_presence": {
+     "same_pitch_and_overlapping": 90,
+     "same_pitch_no_overlap": 162,
+     "pitch_never_emitted": 94
+    },
+    "reference_note_sustain": {
+     "covered_90pct_of_span": 9,
+     "covered_but_short": 243,
+     "never_covered": 94
+    }
+   },
+   "octave": {
+    "reference_notes": 346,
+    "estimate_notes_in_window": 180,
+    "hits": 108,
+    "recall": 0.31213872832369943,
+    "precision": 0.6,
+    "f1": 0.4106463878326996,
+    "voiced_time_coverage": 0.895500725689405,
+    "per_part": {
+     "BARITENOR": {
+      "reference_notes": 51,
+      "hits": 29,
+      "recall": 0.5686274509803921
+     },
+     "BARITONE": {
+      "reference_notes": 73,
+      "hits": 44,
+      "recall": 0.6027397260273972
+     },
+     "BASS": {
+      "reference_notes": 59,
+      "hits": 34,
+      "recall": 0.576271186440678
+     },
+     "T1": {
+      "reference_notes": 97,
+      "hits": 39,
+      "recall": 0.4020618556701031
+     },
+     "T2": {
+      "reference_notes": 66,
+      "hits": 32,
+      "recall": 0.48484848484848486
+     }
+    },
+    "pitch_presence": {
+     "same_pitch_and_overlapping": 90,
+     "same_pitch_no_overlap": 162,
+     "pitch_never_emitted": 94
+    },
+    "reference_note_sustain": {
+     "covered_90pct_of_span": 9,
+     "covered_but_short": 243,
+     "never_covered": 94
+    }
+   },
+   "tuning_check": {
+    "identical_integer_mapping_with_and_without_offset": true,
+    "notes_with_offset": 180,
+    "notes_total": 180,
+    "silvet_hz_are_equal_tempered_a440_grid_points": 180
+   }
+  },
+  {
+   "label": "live-pack12",
+   "params": [
+    "mode=0",
+    "instrument=12"
+   ],
+   "wall_seconds": 2.051,
+   "rtf": 0.0513,
+   "notes": 369,
+   "strict": {
+    "reference_notes": 346,
+    "estimate_notes_in_window": 369,
+    "hits": 83,
+    "recall": 0.2398843930635838,
+    "precision": 0.22493224932249323,
+    "f1": 0.23216783216783218,
+    "voiced_time_coverage": 0.9640058055152395,
+    "per_part": {
+     "BARITENOR": {
+      "reference_notes": 51,
+      "hits": 12,
+      "recall": 0.23529411764705882
+     },
+     "BARITONE": {
+      "reference_notes": 73,
+      "hits": 18,
+      "recall": 0.2465753424657534
+     },
+     "BASS": {
+      "reference_notes": 59,
+      "hits": 24,
+      "recall": 0.4067796610169492
+     },
+     "T1": {
+      "reference_notes": 97,
+      "hits": 24,
+      "recall": 0.24742268041237114
+     },
+     "T2": {
+      "reference_notes": 66,
+      "hits": 6,
+      "recall": 0.09090909090909091
+     }
+    },
+    "pitch_presence": {
+     "same_pitch_and_overlapping": 149,
+     "same_pitch_no_overlap": 178,
+     "pitch_never_emitted": 19
+    },
+    "reference_note_sustain": {
+     "covered_90pct_of_span": 29,
+     "covered_but_short": 298,
+     "never_covered": 19
+    }
+   },
+   "octave": {
+    "reference_notes": 346,
+    "estimate_notes_in_window": 369,
+    "hits": 190,
+    "recall": 0.5491329479768786,
+    "precision": 0.5149051490514905,
+    "f1": 0.5314685314685315,
+    "voiced_time_coverage": 0.9640058055152395,
+    "per_part": {
+     "BARITENOR": {
+      "reference_notes": 51,
+      "hits": 36,
+      "recall": 0.7058823529411765
+     },
+     "BARITONE": {
+      "reference_notes": 73,
+      "hits": 57,
+      "recall": 0.7808219178082192
+     },
+     "BASS": {
+      "reference_notes": 59,
+      "hits": 42,
+      "recall": 0.711864406779661
+     },
+     "T1": {
+      "reference_notes": 97,
+      "hits": 71,
+      "recall": 0.7319587628865979
+     },
+     "T2": {
+      "reference_notes": 66,
+      "hits": 50,
+      "recall": 0.7575757575757576
+     }
+    },
+    "pitch_presence": {
+     "same_pitch_and_overlapping": 149,
+     "same_pitch_no_overlap": 178,
+     "pitch_never_emitted": 19
+    },
+    "reference_note_sustain": {
+     "covered_90pct_of_span": 29,
+     "covered_but_short": 298,
+     "never_covered": 19
+    }
+   },
+   "tuning_check": {
+    "identical_integer_mapping_with_and_without_offset": true,
+    "notes_with_offset": 369,
+    "notes_total": 369,
+    "silvet_hz_are_equal_tempered_a440_grid_points": 369
+   }
+  },
+  {
+   "label": "live-pack13",
+   "params": [
+    "mode=0",
+    "instrument=13"
+   ],
+   "wall_seconds": 2.199,
+   "rtf": 0.055,
+   "notes": 269,
+   "strict": {
+    "reference_notes": 346,
+    "estimate_notes_in_window": 269,
+    "hits": 83,
+    "recall": 0.2398843930635838,
+    "precision": 0.30855018587360594,
+    "f1": 0.2699186991869919,
+    "voiced_time_coverage": 0.9402031930333817,
+    "per_part": {
+     "BARITENOR": {
+      "reference_notes": 51,
+      "hits": 10,
+      "recall": 0.19607843137254902
+     },
+     "BARITONE": {
+      "reference_notes": 73,
+      "hits": 19,
+      "recall": 0.2602739726027397
+     },
+     "BASS": {
+      "reference_notes": 59,
+      "hits": 19,
+      "recall": 0.3220338983050847
+     },
+     "T1": {
+      "reference_notes": 97,
+      "hits": 22,
+      "recall": 0.2268041237113402
+     },
+     "T2": {
+      "reference_notes": 66,
+      "hits": 15,
+      "recall": 0.22727272727272727
+     }
+    },
+    "pitch_presence": {
+     "same_pitch_and_overlapping": 154,
+     "same_pitch_no_overlap": 172,
+     "pitch_never_emitted": 20
+    },
+    "reference_note_sustain": {
+     "covered_90pct_of_span": 24,
+     "covered_but_short": 302,
+     "never_covered": 20
+    }
+   },
+   "octave": {
+    "reference_notes": 346,
+    "estimate_notes_in_window": 269,
+    "hits": 152,
+    "recall": 0.4393063583815029,
+    "precision": 0.5650557620817844,
+    "f1": 0.4943089430894309,
+    "voiced_time_coverage": 0.9402031930333817,
+    "per_part": {
+     "BARITENOR": {
+      "reference_notes": 51,
+      "hits": 32,
+      "recall": 0.6274509803921569
+     },
+     "BARITONE": {
+      "reference_notes": 73,
+      "hits": 54,
+      "recall": 0.7397260273972602
+     },
+     "BASS": {
+      "reference_notes": 59,
+      "hits": 31,
+      "recall": 0.5254237288135594
+     },
+     "T1": {
+      "reference_notes": 97,
+      "hits": 65,
+      "recall": 0.6701030927835051
+     },
+     "T2": {
+      "reference_notes": 66,
+      "hits": 41,
+      "recall": 0.6212121212121212
+     }
+    },
+    "pitch_presence": {
+     "same_pitch_and_overlapping": 154,
+     "same_pitch_no_overlap": 172,
+     "pitch_never_emitted": 20
+    },
+    "reference_note_sustain": {
+     "covered_90pct_of_span": 24,
+     "covered_but_short": 302,
+     "never_covered": 20
+    }
+   },
+   "tuning_check": {
+    "identical_integer_mapping_with_and_without_offset": true,
+    "notes_with_offset": 269,
+    "notes_total": 269,
+    "silvet_hz_are_equal_tempered_a440_grid_points": 269
+   }
+  },
+  {
+   "label": "intensive-finetune-pack0",
+   "params": [
+    "mode=1",
+    "instrument=0",
+    "finetune=1"
+   ],
+   "wall_seconds": 37.96,
+   "rtf": 0.949,
+   "notes": 499,
+   "strict": {
+    "reference_notes": 346,
+    "estimate_notes_in_window": 499,
+    "hits": 76,
+    "recall": 0.21965317919075145,
+    "precision": 0.1523046092184369,
+    "f1": 0.17988165680473372,
+    "voiced_time_coverage": 0.8772133526850509,
+    "per_part": {
+     "BARITENOR": {
+      "reference_notes": 51,
+      "hits": 17,
+      "recall": 0.3333333333333333
+     },
+     "BARITONE": {
+      "reference_notes": 73,
+      "hits": 31,
+      "recall": 0.4246575342465753
+     },
+     "BASS": {
+      "reference_notes": 59,
+      "hits": 16,
+      "recall": 0.2711864406779661
+     },
+     "T1": {
+      "reference_notes": 97,
+      "hits": 8,
+      "recall": 0.08247422680412371
+     },
+     "T2": {
+      "reference_notes": 66,
+      "hits": 5,
+      "recall": 0.07575757575757576
+     }
+    },
+    "pitch_presence": {
+     "same_pitch_and_overlapping": 108,
+     "same_pitch_no_overlap": 211,
+     "pitch_never_emitted": 27
+    },
+    "reference_note_sustain": {
+     "covered_90pct_of_span": 4,
+     "covered_but_short": 315,
+     "never_covered": 27
+    }
+   },
+   "octave": {
+    "reference_notes": 346,
+    "estimate_notes_in_window": 499,
+    "hits": 215,
+    "recall": 0.6213872832369942,
+    "precision": 0.4308617234468938,
+    "f1": 0.5088757396449705,
+    "voiced_time_coverage": 0.8772133526850509,
+    "per_part": {
+     "BARITENOR": {
+      "reference_notes": 51,
+      "hits": 42,
+      "recall": 0.8235294117647058
+     },
+     "BARITONE": {
+      "reference_notes": 73,
+      "hits": 66,
+      "recall": 0.9041095890410958
+     },
+     "BASS": {
+      "reference_notes": 59,
+      "hits": 33,
+      "recall": 0.559322033898305
+     },
+     "T1": {
+      "reference_notes": 97,
+      "hits": 70,
+      "recall": 0.7216494845360825
+     },
+     "T2": {
+      "reference_notes": 66,
+      "hits": 50,
+      "recall": 0.7575757575757576
+     }
+    },
+    "pitch_presence": {
+     "same_pitch_and_overlapping": 108,
+     "same_pitch_no_overlap": 211,
+     "pitch_never_emitted": 27
+    },
+    "reference_note_sustain": {
+     "covered_90pct_of_span": 4,
+     "covered_but_short": 315,
+     "never_covered": 27
+    }
+   },
+   "tuning_check": {
+    "identical_integer_mapping_with_and_without_offset": false,
+    "notes_with_offset": 403,
+    "notes_total": 499,
+    "silvet_hz_are_equal_tempered_a440_grid_points": 106
+   }
+  },
+  {
+   "label": "intensive-finetune-pack13",
+   "params": [
+    "mode=1",
+    "instrument=13",
+    "finetune=1"
+   ],
+   "wall_seconds": 21.256,
+   "rtf": 0.5314,
+   "notes": 660,
+   "strict": {
+    "reference_notes": 346,
+    "estimate_notes_in_window": 658,
+    "hits": 104,
+    "recall": 0.30057803468208094,
+    "precision": 0.1580547112462006,
+    "f1": 0.20717131474103587,
+    "voiced_time_coverage": 0.9268505079825835,
+    "per_part": {
+     "BARITENOR": {
+      "reference_notes": 51,
+      "hits": 21,
+      "recall": 0.4117647058823529
+     },
+     "BARITONE": {
+      "reference_notes": 73,
+      "hits": 35,
+      "recall": 0.4794520547945205
+     },
+     "BASS": {
+      "reference_notes": 59,
+      "hits": 21,
+      "recall": 0.3559322033898305
+     },
+     "T1": {
+      "reference_notes": 97,
+      "hits": 20,
+      "recall": 0.20618556701030927
+     },
+     "T2": {
+      "reference_notes": 66,
+      "hits": 7,
+      "recall": 0.10606060606060606
+     }
+    },
+    "pitch_presence": {
+     "same_pitch_and_overlapping": 145,
+     "same_pitch_no_overlap": 169,
+     "pitch_never_emitted": 32
+    },
+    "reference_note_sustain": {
+     "covered_90pct_of_span": 7,
+     "covered_but_short": 307,
+     "never_covered": 32
+    }
+   },
+   "octave": {
+    "reference_notes": 346,
+    "estimate_notes_in_window": 658,
+    "hits": 253,
+    "recall": 0.7312138728323699,
+    "precision": 0.3844984802431611,
+    "f1": 0.5039840637450199,
+    "voiced_time_coverage": 0.9268505079825835,
+    "per_part": {
+     "BARITENOR": {
+      "reference_notes": 51,
+      "hits": 47,
+      "recall": 0.9215686274509803
+     },
+     "BARITONE": {
+      "reference_notes": 73,
+      "hits": 68,
+      "recall": 0.9315068493150684
+     },
+     "BASS": {
+      "reference_notes": 59,
+      "hits": 47,
+      "recall": 0.7966101694915254
+     },
+     "T1": {
+      "reference_notes": 97,
+      "hits": 73,
+      "recall": 0.7525773195876289
+     },
+     "T2": {
+      "reference_notes": 66,
+      "hits": 54,
+      "recall": 0.8181818181818182
+     }
+    },
+    "pitch_presence": {
+     "same_pitch_and_overlapping": 145,
+     "same_pitch_no_overlap": 169,
+     "pitch_never_emitted": 32
+    },
+    "reference_note_sustain": {
+     "covered_90pct_of_span": 7,
+     "covered_but_short": 307,
+     "never_covered": 32
+    }
+   },
+   "tuning_check": {
+    "identical_integer_mapping_with_and_without_offset": false,
+    "notes_with_offset": 555,
+    "notes_total": 660,
+    "silvet_hz_are_equal_tempered_a440_grid_points": 137
+   }
+  }
+ ],
+ "best": {
+  "strict_f1": "intensive-pack9",
+  "strict_recall": "intensive-finetune-pack13",
+  "octave_f1": "intensive-pack12",
+  "voiced_time_coverage": "intensive-pack12"
+ },
+ "note": "PROXY numbers, not accuracy (D-71 open). The recording is a five-part a cappella MIX: a polyphonic note estimator has no per-part answer to give, so these rows say how much of the MIX's note structure was recovered, not how many notes of each PART were found."
+}

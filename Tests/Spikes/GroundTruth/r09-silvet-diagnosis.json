@@ -1,0 +1,417 @@
+{
+ "stage": "r09-silvet-diagnosis",
+ "reference": {
+  "kind": "R-02 ANNOTATOR PROXY - not a hand label (D-71 open)",
+  "path": "Tests/Spikes/GroundTruth/spirit_of_god_90-130_proxy.csv",
+  "notes": 346
+ },
+ "matcher": "scripts/groundtruth/score.py:match_notes (same MIDI, onset within the stated tolerance, greedy one-to-one in onset order)",
+ "tuning_check": {
+  "recording_offset_cents": 16.0,
+  "identical_integer_mapping_with_and_without_offset": true,
+  "notes_with_offset": 326,
+  "notes_total": 326
+ },
+ "runs": {
+  "intensive-pack9 (Clarinet \u2014 the best strict F1)": {
+   "csv": "scratch/r09-sweep/intensive-pack9.csv",
+   "reference_notes": 346,
+   "estimate_notes": 190,
+   "voiced_time_coverage": 0.8676342525399129,
+   "recall_vs_onset_tolerance": {
+    "strict": {
+     "50": {
+      "hits": 48,
+      "recall": 0.13872832369942195,
+      "precision": 0.25263157894736843
+     },
+     "100": {
+      "hits": 78,
+      "recall": 0.2254335260115607,
+      "precision": 0.4105263157894737
+     },
+     "150": {
+      "hits": 92,
+      "recall": 0.2658959537572254,
+      "precision": 0.4842105263157895
+     },
+     "200": {
+      "hits": 101,
+      "recall": 0.29190751445086704,
+      "precision": 0.531578947368421
+     },
+     "250": {
+      "hits": 105,
+      "recall": 0.30346820809248554,
+      "precision": 0.5526315789473685
+     },
+     "300": {
+      "hits": 110,
+      "recall": 0.3179190751445087,
+      "precision": 0.5789473684210527
+     },
+     "400": {
+      "hits": 114,
+      "recall": 0.32947976878612717,
+      "precision": 0.6
+     },
+     "500": {
+      "hits": 122,
+      "recall": 0.35260115606936415,
+      "precision": 0.6421052631578947
+     }
+    },
+    "octave": {
+     "50": {
+      "hits": 99,
+      "recall": 0.2861271676300578,
+      "precision": 0.5210526315789473
+     },
+     "100": {
+      "hits": 126,
+      "recall": 0.36416184971098264,
+      "precision": 0.6631578947368421
+     },
+     "150": {
+      "hits": 143,
+      "recall": 0.41329479768786126,
+      "precision": 0.7526315789473684
+     },
+     "200": {
+      "hits": 149,
+      "recall": 0.430635838150289,
+      "precision": 0.7842105263157895
+     },
+     "250": {
+      "hits": 156,
+      "recall": 0.4508670520231214,
+      "precision": 0.8210526315789474
+     },
+     "300": {
+      "hits": 162,
+      "recall": 0.4682080924855491,
+      "precision": 0.8526315789473684
+     },
+     "400": {
+      "hits": 170,
+      "recall": 0.4913294797687861,
+      "precision": 0.8947368421052632
+     },
+     "500": {
+      "hits": 176,
+      "recall": 0.5086705202312138,
+      "precision": 0.9263157894736842
+     }
+    }
+   },
+   "matched_onset_error_s": {
+    "n": 14,
+    "min": -0.04200000000000159,
+    "p10": -0.02380000000000706,
+    "median": 0.041499999999999204,
+    "p75": 0.05900000000000105,
+    "p90": 0.07830000000000298,
+    "max": 0.09100000000000819
+   },
+   "nearest_same_pitch_onset_gap_s": {
+    "n": 287,
+    "min": 0.0,
+    "p10": 0.030600000000004002,
+    "median": 0.5429999999999922,
+    "p75": 2.4395000000000024,
+    "p90": 7.756400000000007,
+    "max": 30.248999999999995,
+    "within_100ms": 78,
+    "within_200ms": 105,
+    "within_500ms": 139
+   },
+   "matched_duration_ratio_est_over_ref": {
+    "n": 14,
+    "min": 0.13673655423883171,
+    "p10": 0.35676950535441626,
+    "median": 0.6308991554893127,
+    "p75": 1.1821421619274586,
+    "p90": 1.938530734632753,
+    "max": 2.4193548387096935
+   },
+   "matched_overlap_share_of_reference_span": {
+    "n": 14,
+    "min": 0.13673655423883171,
+    "p10": 0.35676950535441626,
+    "median": 0.6202891862790296,
+    "p75": 0.8953411717533895,
+    "p90": 0.9964601769911512,
+    "max": 1.0,
+    "at_least_90pct": 4,
+    "at_least_50pct": 11
+   }
+  },
+  "intensive-pack0 (Silvet's default \u2014 all instruments)": {
+   "csv": "scratch/r09-sweep/intensive-pack0.csv",
+   "reference_notes": 346,
+   "estimate_notes": 186,
+   "voiced_time_coverage": 0.8806966618287373,
+   "recall_vs_onset_tolerance": {
+    "strict": {
+     "50": {
+      "hits": 33,
+      "recall": 0.0953757225433526,
+      "precision": 0.1774193548387097
+     },
+     "100": {
+      "hits": 58,
+      "recall": 0.1676300578034682,
+      "precision": 0.3118279569892473
+     },
+     "150": {
+      "hits": 68,
+      "recall": 0.19653179190751446,
+      "precision": 0.3655913978494624
+     },
+     "200": {
+      "hits": 79,
+      "recall": 0.22832369942196531,
+      "precision": 0.42473118279569894
+     },
+     "250": {
+      "hits": 86,
+      "recall": 0.24855491329479767,
+      "precision": 0.46236559139784944
+     },
+     "300": {
+      "hits": 91,
+      "recall": 0.2630057803468208,
+      "precision": 0.489247311827957
+     },
+     "400": {
+      "hits": 96,
+      "recall": 0.2774566473988439,
+      "precision": 0.5161290322580645
+     },
+     "500": {
+      "hits": 100,
+      "recall": 0.28901734104046245,
+      "precision": 0.5376344086021505
+     }
+    },
+    "octave": {
+     "50": {
+      "hits": 98,
+      "recall": 0.2832369942196532,
+      "precision": 0.5268817204301075
+     },
+     "100": {
+      "hits": 123,
+      "recall": 0.3554913294797688,
+      "precision": 0.6612903225806451
+     },
+     "150": {
+      "hits": 137,
+      "recall": 0.3959537572254335,
+      "precision": 0.7365591397849462
+     },
+     "200": {
+      "hits": 145,
+      "recall": 0.4190751445086705,
+      "precision": 0.7795698924731183
+     },
+     "250": {
+      "hits": 155,
+      "recall": 0.4479768786127168,
+      "precision": 0.8333333333333334
+     },
+     "300": {
+      "hits": 159,
+      "recall": 0.4595375722543353,
+      "precision": 0.8548387096774194
+     },
+     "400": {
+      "hits": 162,
+      "recall": 0.4682080924855491,
+      "precision": 0.8709677419354839
+     },
+     "500": {
+      "hits": 166,
+      "recall": 0.4797687861271676,
+      "precision": 0.8924731182795699
+     }
+    }
+   },
+   "matched_onset_error_s": {
+    "n": 13,
+    "min": -0.03900000000000148,
+    "p10": -0.027599999999998202,
+    "median": 0.01999999999999602,
+    "p75": 0.0519999999999925,
+    "p90": 0.06380000000000054,
+    "max": 0.0689999999999884
+   },
+   "nearest_same_pitch_onset_gap_s": {
+    "n": 319,
+    "min": 0.0030000000000001137,
+    "p10": 0.04640000000000271,
+    "median": 1.4379999999999882,
+    "p75": 6.0745000000000005,
+    "p90": 13.222999999999999,
+    "max": 36.7,
+    "within_100ms": 60,
+    "within_200ms": 84,
+    "within_500ms": 119
+   },
+   "matched_duration_ratio_est_over_ref": {
+    "n": 13,
+    "min": 0.18231540565177995,
+    "p10": 0.31630677587490597,
+    "median": 0.9264931087289459,
+    "p75": 1.0752688172042757,
+    "p90": 1.592287467134106,
+    "max": 8.324873096446517
+   },
+   "matched_overlap_share_of_reference_span": {
+    "n": 13,
+    "min": 0.16453965360073097,
+    "p10": 0.2726050420167987,
+    "median": 0.7360406091370976,
+    "p75": 0.9215686274509945,
+    "p90": 0.9303158038763837,
+    "max": 1.0,
+    "at_least_90pct": 4,
+    "at_least_50pct": 8
+   }
+  },
+  "intensive-pack12 (Wind ensemble \u2014 the best coverage and octave F1)": {
+   "csv": "scratch/r09-sweep/intensive-pack12.csv",
+   "reference_notes": 346,
+   "estimate_notes": 326,
+   "voiced_time_coverage": 0.9782293178519593,
+   "recall_vs_onset_tolerance": {
+    "strict": {
+     "50": {
+      "hits": 58,
+      "recall": 0.1676300578034682,
+      "precision": 0.17791411042944785
+     },
+     "100": {
+      "hits": 86,
+      "recall": 0.24855491329479767,
+      "precision": 0.26380368098159507
+     },
+     "150": {
+      "hits": 103,
+      "recall": 0.2976878612716763,
+      "precision": 0.3159509202453988
+     },
+     "200": {
+      "hits": 112,
+      "recall": 0.3236994219653179,
+      "precision": 0.34355828220858897
+     },
+     "250": {
+      "hits": 121,
+      "recall": 0.34971098265895956,
+      "precision": 0.37116564417177916
+     },
+     "300": {
+      "hits": 125,
+      "recall": 0.36127167630057805,
+      "precision": 0.3834355828220859
+     },
+     "400": {
+      "hits": 130,
+      "recall": 0.37572254335260113,
+      "precision": 0.3987730061349693
+     },
+     "500": {
+      "hits": 135,
+      "recall": 0.3901734104046243,
+      "precision": 0.41411042944785276
+     }
+    },
+    "octave": {
+     "50": {
+      "hits": 143,
+      "recall": 0.41329479768786126,
+      "precision": 0.4386503067484663
+     },
+     "100": {
+      "hits": 196,
+      "recall": 0.5664739884393064,
+      "precision": 0.6012269938650306
+     },
+     "150": {
+      "hits": 217,
+      "recall": 0.6271676300578035,
+      "precision": 0.6656441717791411
+     },
+     "200": {
+      "hits": 229,
+      "recall": 0.661849710982659,
+      "precision": 0.7024539877300614
+     },
+     "250": {
+      "hits": 239,
+      "recall": 0.6907514450867052,
+      "precision": 0.7331288343558282
+     },
+     "300": {
+      "hits": 246,
+      "recall": 0.7109826589595376,
+      "precision": 0.754601226993865
+     },
+     "400": {
+      "hits": 255,
+      "recall": 0.7369942196531792,
+      "precision": 0.7822085889570553
+     },
+     "500": {
+      "hits": 267,
+      "recall": 0.7716763005780347,
+      "precision": 0.8190184049079755
+     }
+    }
+   },
+   "matched_onset_error_s": {
+    "n": 18,
+    "min": -0.0870000000000033,
+    "p10": -0.0588000000000008,
+    "median": 0.01099999999999568,
+    "p75": 0.0379999999999967,
+    "p90": 0.044900000000006914,
+    "max": 0.09800000000001319
+   },
+   "nearest_same_pitch_onset_gap_s": {
+    "n": 327,
+    "min": 0.0,
+    "p10": 0.02000000000000455,
+    "median": 0.546999999999997,
+    "p75": 2.789500000000004,
+    "p90": 10.906600000000026,
+    "max": 30.06899999999999,
+    "within_100ms": 86,
+    "within_200ms": 119,
+    "within_500ms": 158
+   },
+   "matched_duration_ratio_est_over_ref": {
+    "n": 18,
+    "min": 0.13204360509749713,
+    "p10": 0.3596210523274267,
+    "median": 1.0313801967910687,
+    "p75": 1.4231499051233034,
+    "p90": 3.9873772791022972,
+    "max": 9.035532994923738
+   },
+   "matched_overlap_share_of_reference_span": {
+    "n": 18,
+    "min": 0.13204360509749713,
+    "p10": 0.34971539195006784,
+    "median": 0.9115581098339576,
+    "p75": 0.9872127302083595,
+    "p90": 1.0,
+    "max": 1.0,
+    "at_least_90pct": 10,
+    "at_least_50pct": 15
+   }
+  }
+ },
+ "note": "the CSVs are the out-of-tree host's own output for the configurations named by each label; they live in the scratch tree and are not in git (the numbers are)"
+}
