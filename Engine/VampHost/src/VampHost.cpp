@@ -260,6 +260,64 @@ bool Host::run(const std::string& identifier,
                RunResult* result,
                std::string* error)
 {
+    std::vector<PluginParameterSetting> none;
+    return run(identifier, channels, sampleRate, none, result, error);
+}
+
+std::vector<PluginParameterDescriptor> Host::parameterDescriptors(
+    const std::string& identifier,
+    std::string* error)
+{
+    std::vector<PluginParameterDescriptor> descriptors;
+    const PluginRegistration* registration = findPlugin(identifier);
+    if (registration == nullptr) {
+        if (error != nullptr) *error = "no such plugin: " + identifier;
+        return descriptors;
+    }
+    const VampPluginDescriptor* descriptor =
+        registration->descriptor(VAMP_API_VERSION, registration->descriptorIndex);
+    if (descriptor == nullptr) {
+        if (error != nullptr) {
+            *error = "the plugin has no descriptor for API version "
+                     + std::to_string(VAMP_API_VERSION);
+        }
+        return descriptors;
+    }
+    for (unsigned int i = 0; i < descriptor->parameterCount; ++i) {
+        const VampParameterDescriptor* source =
+            (descriptor->parameters != nullptr) ? descriptor->parameters[i] : nullptr;
+        if (source == nullptr) continue;
+        PluginParameterDescriptor copy;
+        copy.identifier = source->identifier != nullptr ? source->identifier : "";
+        copy.name = source->name != nullptr ? source->name : "";
+        copy.description = source->description != nullptr ? source->description : "";
+        copy.unit = source->unit != nullptr ? source->unit : "";
+        copy.minValue = source->minValue;
+        copy.maxValue = source->maxValue;
+        copy.defaultValue = source->defaultValue;
+        copy.isQuantized = source->isQuantized != 0;
+        copy.quantizeStep = source->quantizeStep;
+        if (source->valueNames != nullptr) {
+            // The value names are a NULL-terminated array of strings.
+            size_t count = 0;
+            while (source->valueNames[count] != nullptr) ++count;
+            copy.valueNames.reserve(count);
+            for (size_t j = 0; j < count; ++j) {
+                copy.valueNames.push_back(source->valueNames[j]);
+            }
+        }
+        descriptors.push_back(copy);
+    }
+    return descriptors;
+}
+
+bool Host::run(const std::string& identifier,
+               const std::vector<std::vector<float>>& channels,
+               double sampleRate,
+               const std::vector<PluginParameterSetting>& parameters,
+               RunResult* result,
+               std::string* error)
+{
     auto fail = [error](const std::string& message) {
         if (error != nullptr) *error = message;
         return false;
@@ -296,6 +354,31 @@ bool Host::run(const std::string& identifier,
 
     VampPluginHandle handle = descriptor->instantiate(descriptor, static_cast<float>(sampleRate));
     if (handle == nullptr) return fail("the plugin could not be instantiated");
+
+    // The plugin's PARAMETERS.  The Vamp API says setParameter "may only be
+    // called before initialise", so this is the one place they are applied.
+    // An identifier the plugin does not declare is an ERROR — never a
+    // silent no-op, because a mistyped knob would otherwise look like a
+    // plugin that ignores it.
+    for (const PluginParameterSetting& setting : parameters) {
+        int index = -1;
+        for (unsigned int i = 0; i < descriptor->parameterCount; ++i) {
+            const VampParameterDescriptor* source =
+                (descriptor->parameters != nullptr) ? descriptor->parameters[i] : nullptr;
+            if (source == nullptr || source->identifier == nullptr) continue;
+            if (setting.identifier == source->identifier) {
+                index = static_cast<int>(i);
+                break;
+            }
+        }
+        if (index < 0) {
+            descriptor->cleanup(handle);
+            return fail("the plugin has no parameter named '" + setting.identifier + "'");
+        }
+        if (descriptor->setParameter != nullptr) {
+            descriptor->setParameter(handle, index, setting.value);
+        }
+    }
 
     const unsigned int outputCount = descriptor->getOutputCount(handle);
     for (unsigned int i = 0; i < outputCount; ++i) {
@@ -425,6 +508,27 @@ bool Host::run(const std::string& identifier,
     const long finalFrame = currentStep * static_cast<long>(stepSize);
     appendFeatures(descriptor, handle, remaining, outputCount, finalFrame, &result->features);
     if (remaining != nullptr) descriptor->releaseFeatureSet(remaining);
+
+    // What the plugin REPORTS for the parameters the host set — the values
+    // are read back from the plugin, not from the request, so a plugin that
+    // clamps or ignores a value is visible to the caller.
+    for (const PluginParameterSetting& setting : parameters) {
+        for (unsigned int i = 0; i < descriptor->parameterCount; ++i) {
+            const VampParameterDescriptor* source =
+                (descriptor->parameters != nullptr) ? descriptor->parameters[i] : nullptr;
+            if (source == nullptr || source->identifier == nullptr) continue;
+            if (setting.identifier != source->identifier) continue;
+            float reported = setting.value;
+            if (descriptor->getParameter != nullptr) {
+                reported = descriptor->getParameter(handle, static_cast<int>(i));
+            }
+            PluginParameterSetting applied;
+            applied.identifier = setting.identifier;
+            applied.value = reported;
+            result->appliedParameters.push_back(applied);
+            break;
+        }
+    }
 
     descriptor->cleanup(handle);
 

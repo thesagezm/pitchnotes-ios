@@ -68,6 +68,24 @@ typedef struct {
     float confidence;
 } PitchnotesVampPitchFrame;
 
+/// One of a plugin's PARAMETER inputs (R-09).  The strings are owned by the
+/// bridge and stay valid for the process's lifetime; `value_names` is an
+/// array of `value_name_count` names (NULL when the parameter is not
+/// quantized).
+typedef struct {
+    const char *identifier;
+    const char *name;
+    const char *description;
+    const char *unit;
+    float min_value;
+    float max_value;
+    float default_value;
+    int32_t is_quantized;
+    float quantize_step;
+    size_t value_name_count;
+    const char **value_names;
+} PitchnotesVampParameterDescriptor;
+
 /// The result of one run.  `notes` and `pitch_frames` are heap-allocated and
 /// owned by the caller — release them with `pitchnotes_vamp_result_free`.
 typedef struct {
@@ -77,11 +95,18 @@ typedef struct {
     size_t pitch_frame_count;
     /// Wall time of the run, in seconds.
     double elapsed_seconds;
-    /// The sample rate the run used.
+    /// The sample rate of the run.
     double sample_rate;
     /// The block/step sizes the plugin asked for.
     int32_t block_size;
     int32_t step_size;
+    /// The parameters the host applied, with the values the PLUGIN reported
+    /// back.  `applied_parameter_identifiers` and `applied_parameter_values`
+    /// are parallel arrays of `applied_parameter_count` entries; they are
+    /// owned by the caller and released with `pitchnotes_vamp_result_free`.
+    size_t applied_parameter_count;
+    const char **applied_parameter_identifiers;
+    float *applied_parameter_values;
 } PitchnotesVampResult;
 
 /// Return codes.
@@ -121,6 +146,31 @@ int32_t pitchnotes_vamp_run(const char *plugin_id,
                             int32_t frame_count,
                             double sample_rate,
                             PitchnotesVampResult *out);
+
+/// Run a plugin with its PARAMETERS set (R-09).
+///
+/// The parameters are applied before the plugin is initialised, as the Vamp
+/// API requires.  `parameter_ids` and `parameter_values` are parallel arrays
+/// of `parameter_count` entries; an identifier the plugin does not declare
+/// fails the run (PITCHNOTES_VAMP_ERR_INVALID_ARGUMENT) rather than being
+/// ignored.
+int32_t pitchnotes_vamp_run_with_parameters(const char *plugin_id,
+                                           const float *interleaved,
+                                           int32_t channel_count,
+                                           int32_t frame_count,
+                                           double sample_rate,
+                                           const char *const *parameter_ids,
+                                           const float *parameter_values,
+                                           size_t parameter_count,
+                                           PitchnotesVampResult *out);
+
+/// The number of parameter inputs the plugin declares.
+int32_t pitchnotes_vamp_parameter_count(const char *plugin_id);
+
+/// The descriptor of parameter `index` (0 … count-1).
+int32_t pitchnotes_vamp_parameter_descriptor(const char *plugin_id,
+                                             int32_t index,
+                                             PitchnotesVampParameterDescriptor *out);
 
 /// Release a result's arrays and zero the struct.  Safe on a zeroed or
 /// already-freed struct.

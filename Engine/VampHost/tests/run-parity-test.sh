@@ -114,6 +114,16 @@ echo "-- building the SDK's reference host (out of tree, BSD)"
 "${CC}" -std=c99 -O2 -Wall -c "${SDK}/src/vamp-hostsdk/acsymbols.c" \
     -I"${SDK}" -o "${BUILD}/hostsdk-acsymbols.o"
 
+# R-09: the reference host as upstream ships it cannot set a plugin's
+# PARAMETERS, so the parameterised parity check needs an oracle that can.
+# The SDK is BSD, so we may modify it — but we do NOT copy its code into
+# this repository: the patch below is applied to the scratch checkout, and
+# the patched file lives only in the build directory.
+mkdir -p "${BUILD}/host"
+cp "${SDK}/host/vamp-simple-host.cpp" "${BUILD}/host/vamp-simple-host.cpp"
+patch --quiet -p0 -d "${BUILD}" \
+    < "${HERE}/reference-host/parameter-support.patch"
+
 "${CXX}" -std=c++11 -O2 -w \
     -I"${SDK}" \
     -I"${SDK}/vamp" \
@@ -123,7 +133,7 @@ echo "-- building the SDK's reference host (out of tree, BSD)"
     -I"${SDK}/host" \
     -I"${HERE}/reference-host/sndfile-shim" \
     -I"${REPO}/Engine/VampHost/tools" \
-    "${SDK}/host/vamp-simple-host.cpp" \
+    "${BUILD}/host/vamp-simple-host.cpp" \
     "${SDK}/src/vamp-hostsdk/Files.cpp" \
     "${SDK}/src/vamp-hostsdk/PluginBufferingAdapter.cpp" \
     "${SDK}/src/vamp-hostsdk/PluginChannelAdapter.cpp" \
@@ -170,6 +180,90 @@ for OUTPUT in pitch notes; do
         STATUS=1
     fi
 done
+
+# -------------------------------------------- the PARAMETERS (R-09)
+# The plugin's parameters are set BEFORE the plugin is initialised (the
+# Vamp API's rule), and both hosts must then produce the SAME CSV — so the
+# parameterised run is proved against the same oracle as the default run.
+echo "-- checking the plugin's parameters (R-09)"
+PARAMETERS="$(timeout "${HOST_TIMEOUT}" "${BUILD}/vamp-host-cli" pitchtest --params || true)"
+echo "${PARAMETERS}" | sed 's/^/   /'
+if ! echo "${PARAMETERS}" | grep -q "pitch-bias"; then
+    echo "FAIL: the host does not report the plugin's parameters"
+    STATUS=1
+fi
+
+for PARAM in "pitch-bias=12" "confidence-scale=0.5"; do
+    NAME="$(echo "${PARAM}" | tr '=' '-')"
+    for OUTPUT in pitch notes; do
+        VAMP_PATH="${BUILD}" timeout "${HOST_TIMEOUT}" "${BUILD}/vamp-simple-host" \
+            "pitchtest:pitchtest:${OUTPUT}" "${BUILD}/fixture.wav" \
+            -P "${PARAM}" \
+            -o "${BUILD}/reference-param-${NAME}-${OUTPUT}.csv" >/dev/null \
+            2>"${BUILD}/reference-param-${NAME}-${OUTPUT}.log" || {
+                echo "FAIL: the reference host failed with ${PARAM}"; STATUS=1; continue; }
+
+        timeout "${HOST_TIMEOUT}" "${BUILD}/vamp-host-cli" pitchtest "${BUILD}/fixture.wav" \
+            --output "${OUTPUT}" --param "${PARAM}" \
+            --csv "${BUILD}/ours-param-${NAME}-${OUTPUT}.csv" \
+            >/dev/null 2>"${BUILD}/ours-param-${NAME}-${OUTPUT}.log" || {
+                echo "FAIL: the static host failed with ${PARAM}"; STATUS=1; continue; }
+
+        if diff -u "${BUILD}/reference-param-${NAME}-${OUTPUT}.csv" \
+                   "${BUILD}/ours-param-${NAME}-${OUTPUT}.csv" \
+            > "${BUILD}/diff-param-${NAME}-${OUTPUT}.txt"; then
+            echo "   ${PARAM} on '${OUTPUT}': identical ($(wc -l < "${BUILD}/ours-param-${NAME}-${OUTPUT}.csv") lines)"
+        else
+            echo "FAIL: the CSVs differ with ${PARAM} on '${OUTPUT}'"
+            head -20 "${BUILD}/diff-param-${NAME}-${OUTPUT}.txt"
+            STATUS=1
+        fi
+    done
+done
+
+# The parameter must actually CHANGE the output — otherwise the parity above
+# would prove nothing (two identical runs would match, parameter or not).
+if diff -q "${BUILD}/ours-pitch.csv" "${BUILD}/ours-param-confidence-scale-0.5-pitch.csv" >/dev/null; then
+    echo "FAIL: the confidence-scale parameter did not change the output"
+    STATUS=1
+else
+    echo "   the confidence-scale parameter changed the output, as it must"
+fi
+
+# The SHIFT must reach the NOTE conversion too: `pitch-bias=12` must move
+# every note up by exactly an octave in OUR output (and, by the parity
+# above, in the reference host's).  A parameter that only reached the pitch
+# frames would leave the notes untouched.
+python3 - "${BUILD}/ours-notes.csv" "${BUILD}/ours-param-pitch-bias-12-notes.csv" <<'PY'
+import re, sys
+
+def notes(path):
+    out = []
+    for line in open(path):
+        m = re.search(r":\s*(-?\d+)\s", line)
+        if m:
+            out.append(int(m.group(1)))
+    return out
+
+default = notes(sys.argv[1])
+shifted = notes(sys.argv[2])
+print("   default notes:", default, "-> pitch-bias=12:", shifted)
+assert default == [69, 72, 76], f"the default notes changed: {default}"
+assert shifted == [n + 12 for n in default], f"the parameter did not reach the notes: {shifted}"
+print("   the parameter reached the note conversion (an exact octave)")
+PY
+
+# The host reports the value the PLUGIN took, not the value it was asked for.
+timeout "${HOST_TIMEOUT}" "${BUILD}/vamp-host-cli" pitchtest "${BUILD}/fixture.wav" \
+    --output notes --param "pitch-bias=7" --json "${BUILD}/ours-param.json" >/dev/null 2>&1
+python3 - "${BUILD}/ours-param.json" <<'PY'
+import json, sys
+data = json.load(open(sys.argv[1]))
+applied = {p["identifier"]: p["value"] for p in data.get("applied_parameters", [])}
+print("   applied parameters:", applied)
+assert applied.get("pitch-bias") == 7.0, f"the plugin did not report the parameter: {applied}"
+print("   the plugin reports the parameter the host applied")
+PY
 
 # -------------------------------------------- the commercial exclusion
 echo "-- checking the commercial exclusion (D-68 §1)"

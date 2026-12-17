@@ -40,12 +40,20 @@
 #define PN_TEST_OUTPUT_COUNT 2
 #define PN_TEST_PITCH_OUTPUT 0
 #define PN_TEST_NOTE_OUTPUT 1
+#define PN_TEST_PARAMETER_COUNT 2
+#define PN_TEST_PARAM_CONFIDENCE_SCALE 0
+#define PN_TEST_PARAM_PITCH_BIAS 1
 
 typedef struct {
     float sampleRate;
     unsigned int channels;
     unsigned int stepSize;
     unsigned int blockSize;
+
+    /* the parameters (R-09: the host's parameter path needs a plugin that
+     * HAS parameters, so the path can be proved end to end) */
+    float confidenceScale;
+    float pitchBias;
 
     /* the note currently being sung (the open note) */
     int openMidi;
@@ -247,6 +255,8 @@ static VampPluginHandle pn_instantiate(const VampPluginDescriptor* descriptor,
     if (!state) return NULL;
     state->sampleRate = inputSampleRate > 0.0f ? inputSampleRate : 44100.0f;
     state->openMidi = -1;
+    state->confidenceScale = 1.0f;
+    state->pitchBias = 0.0f;
     return (VampPluginHandle)state;
 }
 
@@ -276,16 +286,19 @@ static void pn_reset(VampPluginHandle handle)
 
 static float pn_get_parameter(VampPluginHandle handle, int parameter)
 {
-    (void)handle;
-    (void)parameter;
+    PNTestState* state = (PNTestState*)handle;
+    if (!state) return 0.0f;
+    if (parameter == PN_TEST_PARAM_CONFIDENCE_SCALE) return state->confidenceScale;
+    if (parameter == PN_TEST_PARAM_PITCH_BIAS) return state->pitchBias;
     return 0.0f;
 }
 
 static void pn_set_parameter(VampPluginHandle handle, int parameter, float value)
 {
-    (void)handle;
-    (void)parameter;
-    (void)value;
+    PNTestState* state = (PNTestState*)handle;
+    if (!state) return;
+    if (parameter == PN_TEST_PARAM_CONFIDENCE_SCALE) state->confidenceScale = value;
+    else if (parameter == PN_TEST_PARAM_PITCH_BIAS) state->pitchBias = value;
 }
 
 static unsigned int pn_get_current_program(VampPluginHandle handle)
@@ -440,7 +453,13 @@ static VampFeatureList* pn_process(VampPluginHandle handle,
     const double hz = (rms >= PN_TEST_SILENCE_RMS)
         ? pn_detect_pitch(inputBuffers[0], blockSize, state->sampleRate, &confidence)
         : 0.0;
-    const int midi = (hz > 0.0) ? pn_midi_from_frequency(hz) : -1;
+    int midi = (hz > 0.0) ? pn_midi_from_frequency(hz) : -1;
+    /* the parameters: a confidence scale and a pitch bias in semitones.
+     * The DEFAULTS (1.0 and 0.0) leave the output exactly as it was, so
+     * R-08's parity proof (the byte-identical CSV) still holds. */
+    confidence *= state->confidenceScale;
+    if (midi >= 0) midi += (int)lrintf(state->pitchBias);
+    if (midi < 0 || midi > 127) midi = -1;
 
     /* The note that may close at this block's start. */
     VampFeatureList* noteList = pn_make_list(1);
@@ -525,6 +544,25 @@ static void pn_release_feature_set(VampFeatureList* featureLists)
     free(featureLists);
 }
 
+/* The plugin's PARAMETERS (R-09).  They exist so the host's parameter path
+ * can be proved end to end with a plugin we own: the SDK's reference host
+ * cannot set parameters, so the proof is "the host applies the value BEFORE
+ * initialise and the plugin reports it back", plus "the output changes in
+ * exactly the way the parameter says". */
+static const VampParameterDescriptor pn_parameter_descriptors[PN_TEST_PARAMETER_COUNT] = {
+    { "confidence-scale", "Confidence scale",
+      "Multiplies the reported pitch confidence",
+      "", 0.0f, 1.0f, 1.0f, 0, 0.0f, NULL },
+    { "pitch-bias", "Pitch bias",
+      "Shifts the detected pitch by this many semitones",
+      "semitones", -12.0f, 12.0f, 0.0f, 0, 0.0f, NULL },
+};
+
+static const VampParameterDescriptor* pn_parameter_pointers[PN_TEST_PARAMETER_COUNT] = {
+    &pn_parameter_descriptors[0],
+    &pn_parameter_descriptors[1],
+};
+
 static const VampPluginDescriptor pn_descriptor = {
     /* vampApiVersion */ VAMP_API_VERSION,
     /* identifier */ "pitchtest",
@@ -533,8 +571,8 @@ static const VampPluginDescriptor pn_descriptor = {
     /* maker */ "PitchNotes",
     /* pluginVersion */ 1,
     /* copyright */ "Copyright (c) 2026 PitchNotes — MIT",
-    /* parameterCount */ 0,
-    /* parameters */ NULL,
+    /* parameterCount */ PN_TEST_PARAMETER_COUNT,
+    /* parameters */ pn_parameter_pointers,
     /* programCount */ 0,
     /* programs */ NULL,
     /* inputDomain */ vampTimeDomain,

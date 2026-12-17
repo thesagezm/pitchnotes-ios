@@ -1,0 +1,71 @@
+--- host/vamp-simple-host.cpp
++++ host/vamp-simple-host.cpp
+@@ -90,7 +90,8 @@
+ void enumeratePlugins(Verbosity);
+ void listPluginsInLibrary(string soname);
+ int runPlugin(string myname, string soname, string id, string output,
+-              int outputNo, string inputFile, string outfilename, bool frames);
++              int outputNo, string inputFile, string outfilename, bool frames,
++              vector<string> paramArgs);
+ 
+ void usage(const char *name)
+ {
+@@ -194,6 +195,22 @@
+ 
+     if (argc < 3) usage(name);
+ 
++    // R-09: pull the -P name=value pairs out of argv FIRST, so the
++    // original parser never sees them.
++    vector<string> paramArgs;
++    vector<char*> filtered;
++    filtered.push_back(argv[0]);
++    for (int i = 1; i < argc; ++i) {
++        if (!strcmp(argv[i], "-P")) {
++            if (i + 1 >= argc) usage(name);
++            paramArgs.push_back(argv[++i]);
++        } else {
++            filtered.push_back(argv[i]);
++        }
++    }
++    argv = filtered.data();
++    argc = int(filtered.size());
++
+     bool useFrames = false;
+     
+     int base = 1;
+@@ -261,13 +278,13 @@
+     }
+ 
+     return runPlugin(name, soname, plugid, output, outputNo,
+-                     wavname, outfilename, useFrames);
++                     wavname, outfilename, useFrames, paramArgs);
+ }
+ 
+ 
+ int runPlugin(string myname, string soname, string id,
+               string output, int outputNo, string wavname,
+-              string outfilename, bool useFrames)
++              string outfilename, bool useFrames, vector<string> paramArgs)
+ {
+     PluginLoader *loader = PluginLoader::getInstance();
+ 
+@@ -310,6 +327,19 @@
+ 
+     cerr << "Running plugin: \"" << plugin->getIdentifier() << "\"..." << endl;
+ 
++    // R-09: set the parameters BEFORE any audio is fed.  The Vamp API says
++    // setParameter may only be called before initialise, which is exactly
++    // where the static host applies them too.
++    for (size_t i = 0; i < paramArgs.size(); ++i) {
++        size_t eq = paramArgs[i].find('=');
++        if (eq == string::npos) usage(myname.c_str());
++        string pid = paramArgs[i].substr(0, eq);
++        float pval = (float) atof(paramArgs[i].c_str() + eq + 1);
++        plugin->setParameter(pid, pval);
++        cerr << "Parameter set: " << pid << " = " << pval
++             << " (now " << plugin->getParameter(pid) << ")" << endl;
++    }
++
+     // Note that the following would be much simpler if we used a
+     // PluginBufferingAdapter as well -- i.e. if we had passed
+     // PluginLoader::ADAPT_ALL to loader->loadPlugin() above, instead

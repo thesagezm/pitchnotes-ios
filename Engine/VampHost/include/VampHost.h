@@ -81,6 +81,35 @@ struct FeatureConversion {
     int confidenceValueIndex;
 };
 
+/// One of a plugin's PARAMETER inputs, as the plugin declares it.
+///
+/// The Vamp API's parameters are a plugin's own knobs — Silvet's template
+/// pack and its processing mode, pYIN's thresholds — and the API says a
+/// parameter "may only be called before initialise".  The host therefore
+/// takes the settings with the RUN, not as separate global state.
+struct PluginParameterDescriptor {
+    /// The plugin's computer-usable name for the parameter.
+    std::string identifier;
+    /// The human-readable name, description and unit.
+    std::string name;
+    std::string description;
+    std::string unit;
+    float minValue;
+    float maxValue;
+    float defaultValue;
+    /// True when the value is quantized (and `valueNames` then names the
+    /// steps, e.g. Silvet's instrument packs).
+    bool isQuantized;
+    float quantizeStep;
+    std::vector<std::string> valueNames;
+};
+
+/// One parameter SETTING: the identifier and the value to set.
+struct PluginParameterSetting {
+    std::string identifier;
+    float value;
+};
+
 /// One registry entry: a statically linked plugin and everything the app
 /// needs to know about it before it runs.
 struct PluginRegistration {
@@ -190,6 +219,10 @@ struct RunResult {
     double sampleRate;
     /// Wall time of the run, in seconds.
     double elapsedSeconds;
+    /// The parameters the host applied, with the values the PLUGIN reports
+    /// back after the run — so a caller can see what the plugin actually
+    /// took, not only what was asked for.
+    std::vector<PluginParameterSetting> appliedParameters;
 };
 
 /// The host.
@@ -208,13 +241,34 @@ public:
     ///   - channels: one vector per channel, all the same length, in
     ///     [-1, 1].
     ///   - sampleRate: the audio's sample rate in Hz.
+    ///   - parameters: the plugin's parameter settings.  They are applied
+    ///     BEFORE the plugin is initialised, as the Vamp API requires.  An
+    ///     identifier the plugin does not declare is an error, not a silent
+    ///     no-op.
     ///   - result: the run's output.  Filled on success.
     /// - Returns: true on success; on failure `error` says why.
     static bool run(const std::string& identifier,
                     const std::vector<std::vector<float>>& channels,
                     double sampleRate,
+                    const std::vector<PluginParameterSetting>& parameters,
                     RunResult* result,
                     std::string* error);
+
+    /// Run a plugin with its DEFAULT parameters.
+    static bool run(const std::string& identifier,
+                    const std::vector<std::vector<float>>& channels,
+                    double sampleRate,
+                    RunResult* result,
+                    std::string* error);
+
+    /// The plugin's parameter inputs, as the plugin declares them.
+    ///
+    /// The declarations are the plugin's own — the host copies them out of
+    /// the descriptor, so the app can show the real knobs (Silvet's
+    /// instrument packs and its processing mode) instead of guessing.
+    static std::vector<PluginParameterDescriptor> parameterDescriptors(
+        const std::string& identifier,
+        std::string* error);
 
     /// The feature list as the SDK's reference host writes it: one line per
     /// feature, `<timestamp>[,<duration>]: <value>… <label>`.
