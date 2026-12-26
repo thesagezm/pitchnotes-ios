@@ -3,7 +3,10 @@
 **Task:** R-08 — *VAMP HOST (static)*.
 **Lane:** Leto, under D-67's bounded solo deviation (R1 only).
 **Status:** the host runs a plugin end to end and its CSV is **byte-identical**
-to the SDK's own BSD reference host on the same input and parameters.
+to the SDK's own BSD reference host on the same input and parameters. The
+C ABI bridge is **compiled with the app target's own flags, run, and put
+under three sanitizers on Linux** (§10 — it had never been run before
+2026-12-26, and the first run found a heap use-after-free).
 
 ---
 
@@ -39,7 +42,9 @@ Engine/VampHost/
 ├── plugins/PitchTestPlugin/        a ship-safe (MIT) test plugin
 ├── tools/                          WavFile, the CLI, the fixture generator
 └── tests/
-    ├── run-parity-test.sh          THE PROOF (our host vs the SDK's host)
+    ├── run-parity-test.sh          THE PROOF (our host vs the SDK's host,
+    │                              and the C ABI bridge compiled + run)
+    ├── bridge-smoke.cpp            drives the bridge as the Swift seam does
     └── reference-host/sndfile-shim/ a libsndfile-API shim for the oracle
 vendor/vamp-plugin-sdk/             the BSD public C header (vamp/vamp.h) + COPYING
 ```
@@ -110,8 +115,19 @@ in CI's `vamp-host-spike` job):
 |---|---|
 | `pitch` output CSV | **identical**, 90 lines (`diff` empty) |
 | `notes` output CSV | **identical**, 3 lines (`diff` empty) |
+| `pitch-bias=12`, `confidence-scale=0.5` | **identical** CSVs for both outputs (R-09) |
+| `bias-unit=1` + `pitch-bias=1` (two knobs, one **quantized** with value names) | **identical** CSVs for both outputs; the notes are **81 / 84 / 88** — exactly the `pitch-bias=12` notes |
 | contract conversion | the synthetic A4/C5/E5 fixture → MIDI **69 / 72 / 76** |
-| commercial exclusion | a flagless build lists **no** plugin |
+| commercial exclusion | a flagless build lists **no** plugin; a flagless **bridge** carries **0** `pitchnotes_vamp` symbols |
+| the C ABI bridge, compiled with the app target's own flags | builds; **9** exported `pitchnotes_vamp` symbols |
+| the bridge, **run** (`tests/bridge-smoke.cpp`) | **PASSED**: the list, the declarations, a parameterised run, the values the plugin reports back, every error path, 8 threads × 6 rounds of overlapping calls, release |
+| the bridge under AddressSanitizer + UBSan + LeakSanitizer | **nothing reported** |
+| the bridge under ThreadSanitizer | **no race** in the same 8 threads × 6 rounds |
+
+All of the above is one script, about **two minutes** on the Linux dev box
+with an existing SDK checkout (116–120 s across the local runs; the CI job's
+bound is 15 minutes). Run against the pre-fix tree of §10, the same script
+is **red in 70 s**.
 
 The first lines of the two CSVs (identical in both):
 
@@ -148,13 +164,18 @@ exclusion is a **flip, not a rip-out**:
 * **C/C++:** `GCC_PREPROCESSOR_DEFINITIONS` — a Swift compilation condition
   does **not** reach `.cpp`/`.c` files, so the C side needs its own.
 
-With the flag off, the registry table is **empty**, so **no plugin descriptor
-symbol is linked into the binary** at all.
+With the flag off, the registry table is **empty**, so **nothing in the
+binary can reach a plugin**. (The MIT test plugin's own object is still
+compiled and linked in that configuration — `project.yml` lists it
+unconditionally. It is permissive and unreachable. The copyleft plugins are
+never in the tree at all, flag or no flag.)
 
 Two independent proofs are kept in CI:
 
 1. **The parity script** builds a second, **flagless** CLI and asserts it
-   lists **no** plugin.
+   lists **no** plugin — and compiles the **bridge** without the flag and
+   asserts it carries **no** `pitchnotes_vamp` symbol (the Linux half of
+   check 2, since 2026-12-26).
 2. **`build-ipa`** compiles `VampHostBridge.cpp` **without** the flag and
    asserts with `nm -g` that **no `pitchnotes_vamp` symbol** survives. The
    same step counts the flag declarations (one per language) so a second,
@@ -227,6 +248,13 @@ host reports back the value the plugin took. See
 `Engine/VampHost/tests/run-parity-test.sh` and
 `Docs/R1-SILVET.md` §7.
 
+A real plugin's knobs are not all continuous, so the test plugin also
+declares a **quantized** one (`bias-unit`: step 1, value names `semitones` /
+`octaves`). Its quantization step and value names are carried through the
+bridge, and `bias-unit=1` + `pitch-bias=1` is **byte-identical** to the
+reference host as well (the table in §4): two knobs, one of them quantized,
+applied in either order, giving exactly the `pitch-bias=12` notes.
+
 ---
 
 ## 8. How to add a plugin
@@ -244,6 +272,11 @@ host reports back the value the plugin took. See
    mapping is **declared**, never inferred from a plugin's name.
 5. Re-run `Engine/VampHost/tests/run-parity-test.sh` — the new plugin's CSV
    must still be byte-identical to the reference host's.
+6. Prove the plugin has **no shared mutable state** (no `static` variable
+   that a run writes). The bridge lets two runs overlap on two threads; the
+   smoke test holds eight at once under ThreadSanitizer. A plugin that keeps
+   its state in a `static` must be made per-instance first, or one run will
+   corrupt another's output on device.
 
 ---
 
@@ -255,8 +288,91 @@ host reports back the value the plugin took. See
 | the registry | `Engine/VampHost/src/VampPluginRegistry.cpp` |
 | the C ABI / Swift seam | `Engine/VampHost/VampHostBridge.{h,cpp,swift}` |
 | the parity script | `Engine/VampHost/tests/run-parity-test.sh` |
+| the bridge, exercised | `Engine/VampHost/tests/bridge-smoke.cpp` (run by the parity script: plain, ASan+UBSan, TSan) |
 | the CI job | `.github/workflows/build.yml` → `vamp-host-spike` |
 | the exclusion guards | `.github/workflows/build.yml` → `build-ipa` |
 | the vendored SDK header | `vendor/vamp-plugin-sdk/` (pinned, SHA-256 in its README) |
 | the ruling | `DECISIONS.md` → **D-73** |
 | the first measurement on the real excerpt | `Docs/R1-SILVET.md` + `Tests/Spikes/GroundTruth/r09-silvet-*.{json,csv}` |
+
+---
+
+## 10. Defect record — compiled by one job, run by none (found and fixed 2026-12-26)
+
+**What happened.** The bridge (`VampHostBridge.cpp`) and the Swift seam are
+compiled for iOS **only** by `build-ipa`'s archive step, a macOS job of up to
+45 minutes. The Linux `vamp-host-spike` job compiled and ran the host and the
+plugin — but never the bridge. So every compile error in the bridge and the
+seam was found by CI, hours apart, and **the bridge had never been run at
+all** when R-08 was first marked REVIEW. Three compile errors of three
+different kinds each appeared only when a macOS run reached the archive step:
+
+| run @ commit | the error, verbatim |
+|---|---|
+| `49585551065` @ `15a2666` | `VampPluginRegistry.cpp:29:10: fatal error: 'PitchTestPlugin.h' file not found` |
+| `49947716615` @ `2278b2c` | `VampHostBridge.swift:224:21: error: cannot convert value of type 'UInt' to expected argument type 'Int'` |
+| `49952924450` @ `a92fa01` | `VampHostBridge.cpp:61:38`, `:73:12`, `:315:47`, `:317:47` — the value-name code's types |
+
+And in the same period macOS runner capacity cancelled that job on most
+runs, so a red run usually said nothing at all. In each of the three runs
+above, every job that ran apart from the archive was **green**.
+
+**What the first run found.** A **heap use-after-free, on the very first
+call**. `pitchnotes_vamp_plugin_info` handed out each string as the
+`c_str()` of a `std::string` kept in a `std::vector<std::string>`; the next
+`intern()` pushed one more string, the vector **reallocated**, and every
+string object **moved**. A short string's buffer lives *inside* the object
+(the small-string optimisation), so a pointer handed out a moment earlier now
+pointed into freed memory. The Swift seam reads it at once
+(`VampHostBridge.swift:114`), so on device the first plugin listing would
+have read freed memory. Under ThreadSanitizer the same store was also written
+from several threads with no lock.
+
+**The fix.**
+
+* Strings the bridge hands out live in a `std::set<std::string>` —
+  **node-based**, so an insertion never moves a string that is already there
+  (and it dedupes) — filled under a mutex that is never held across a run.
+  The per-plugin value-name tables are built once per plugin under the same
+  mutex.
+* The test plugin's note label used a buffer that was `static` and therefore
+  shared by every instance; it is now the caller's own buffer.
+
+**The controls** (Linux dev box, gcc 13; the pre-fix tree is the committed
+bridge at `a92fa01`):
+
+| build | before the fix | after the fix |
+|---|---|---|
+| plain | `plugin '26 PitchNotes — MIT'`, then `FAIL the test plugin 'pitchtest' is registered` | **PASSED** |
+| AddressSanitizer + UBSan | `heap-use-after-free`: allocated at `VampHostBridge.cpp:238`, freed at `:239` | **nothing reported** |
+| ThreadSanitizer, 8 threads × 6 rounds | **235** reports in the log when the run was stopped after 386 s, still flooding | **no race** |
+| the whole parity script | **red in 70 s** | **green in about 2 min** |
+
+**What now stops it recurring.**
+
+* **Linux, `vamp-host-spike`.** The parity script compiles the bridge **with
+  the app target's own flags** (`-std=gnu++17 -DPERSONAL_RESEARCH_STACK=1`
+  and the same four include paths), links it into `tests/bridge-smoke.cpp`
+  and runs it three times — plain, ASan+UBSan, TSan. It also compiles the
+  bridge a second time under strict `-std=c++17`, and once without the flag,
+  checking with `nm -g` that no `pitchnotes_vamp` symbol survives. A compile
+  error in the bridge is now a **Linux** failure in a two-minute job. A
+  ThreadSanitizer that cannot start **fails** the job there instead of
+  skipping quietly.
+* **macOS, `build-ipa`, before the archive.** Three checks now run as the
+  job's first steps, because they need only the checkout and the toolchain:
+  the host's sources compile-checked in the personal configuration with the
+  target's own include paths; the bridge compiled **without** the flag and
+  found to carry no symbol; the Swift seam type-checked against the module
+  map. They used to sit **after** the archive and had therefore **never
+  executed once**. A broken seam or a broken exclusion is now reported in
+  seconds, not after a job of up to 45 minutes.
+
+Both halves were run against the broken sources to prove that they really go
+red: the parity script against the pre-fix tree, the macOS compile check
+(run locally with g++ in place of clang) against the committed `a92fa01`
+bridge — the same four errors CI reported — and against a missing header
+search path (`VampPluginRegistry.cpp:29:10`).
+
+**Still provable only on macOS:** that the Swift seam type-checks against the
+module map — there is no Swift toolchain on the Linux box.

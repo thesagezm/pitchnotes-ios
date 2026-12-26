@@ -777,23 +777,39 @@ jobs:
   # (A commercial build that accidentally carries the flag is a
   # release-blocking defect — D-68 §3.)
   #
-  # The iOS/macOS compile proof of the same sources is the `build-ipa` job:
-  # the app target compiles the host, the bridge and the Swift seam.
+  # THE BRIDGE IS RUN HERE, NOT ONLY COMPILED (2026-12-26).  `build-ipa` was
+  # the ONLY job that compiled the C ABI bridge and the Swift seam, and the
+  # bridge had never been RUN when R-08 was first marked REVIEW; its first run
+  # found a heap use-after-free in the plugin list (Docs/R1-VAMP-HOST.md §10).
+  # The parity script now compiles the bridge with the app target's own flags,
+  # links it into tests/bridge-smoke.cpp and runs it three times — plain, under
+  # AddressSanitizer + UBSan, and under ThreadSanitizer with eight threads.  A
+  # reported race or use-after-free FAILS the job; so does a ThreadSanitizer
+  # that cannot start (VAMP_PARITY_REQUIRE_TSAN): a proof that did not run
+  # must not look like a pass.
+  #
+  # The iOS/macOS half — the Swift seam type-checks against the module map —
+  # is `build-ipa`'s; that job compile-checks the host, the bridge and the
+  # seam BEFORE its archive.
   vamp-host-spike:
-    name: VAMP host spike (R-08, CSV parity + commercial exclusion)
+    name: VAMP host spike (R-08, CSV parity + bridge sanitizers + commercial exclusion)
     runs-on: ubuntu-latest
     timeout-minutes: 15
+    env:
+      VAMP_PARITY_REQUIRE_TSAN: '1'
     steps:
       - name: Checkout
         uses: actions/checkout@v4
-      - name: Run the parity test (our host vs the SDK's reference host)
+      - name: Run the parity test (our host vs the SDK's reference host; the bridge, plain and sanitised)
         run: Engine/VampHost/tests/run-parity-test.sh "$HOME/vamp-parity-build"
       - name: Upload the parity artefacts
         if: always()
         uses: actions/upload-artifact@v4
         with:
           name: vamp-host-parity
-          path: $HOME/vamp-parity-build/*.csv
+          path: |
+            $HOME/vamp-parity-build/*.csv
+            $HOME/vamp-parity-build/*.log
           if-no-files-found: warn
 
   # X-012 (P-106): NON-BLOCKING informational pitch bench — F1@50c/RPA/RCA per
@@ -868,6 +884,98 @@ jobs:
         run: |
           xcodebuild -version
           swift --version
+
+      # R-08 / D-68 §1: FAIL FAST, BEFORE THE ARCHIVE (2026-12-26).  Between
+      # 2026-12-14 and 2026-12-17 three runs went red on three different
+      # compile errors in files ONLY this job compiles — the VAMP host's
+      # registry, its bridge and its Swift seam — and each was found only
+      # after the archive step had run.  macOS runner capacity then cancelled
+      # the job on most runs, so one fix took about a day per round trip
+      # (Docs/R1-VAMP-HOST.md §10).  The three checks below need nothing but
+      # the checkout and the toolchain, so they run FIRST: a broken host
+      # source, a broken seam or a broken exclusion is reported in seconds,
+      # before XcodeGen, the package resolution and the archive are paid for.
+      # (The bridge's BEHAVIOUR — run plain and under three sanitizers — is
+      # proven on Linux by the `vamp-host-spike` job.)
+      - name: Compile-check the VAMP host sources before the archive (R-08, fail fast)
+        run: |
+          set -e
+          # The app target's own configuration (project.yml): C++17 and its
+          # four header search paths, with the research flag ON.  Keep this in
+          # step with project.yml's HEADER_SEARCH_PATHS and with
+          # run-parity-test.sh's BRIDGE_INCLUDES.
+          for source in \
+            Engine/VampHost/src/VampHost.cpp \
+            Engine/VampHost/src/VampPluginRegistry.cpp \
+            Engine/VampHost/VampHostBridge.cpp; do
+            xcrun clang++ -std=gnu++17 -fsyntax-only -DPERSONAL_RESEARCH_STACK=1 \
+              -I Engine/VampHost -I Engine/VampHost/include \
+              -I Engine/VampHost/plugins/PitchTestPlugin -I vendor/vamp-plugin-sdk \
+              "$source"
+          done
+          # The test plugin is plain C (the target's default standard).
+          xcrun clang -fsyntax-only -DPERSONAL_RESEARCH_STACK=1 \
+            -I Engine/VampHost/plugins/PitchTestPlugin -I vendor/vamp-plugin-sdk \
+            Engine/VampHost/plugins/PitchTestPlugin/PitchTestPlugin.c
+          echo "the VAMP host sources compile-check in the personal configuration"
+
+      # D-68 §1/§3: the RESEARCH STACK'S EXCLUSION MUST BE A FLIP, NOT A
+      # RIP-OUT, and a commercial build that accidentally carries the flag is
+      # a RELEASE-BLOCKING DEFECT.  This step proves the exclusion is real
+      # by compiling the VAMP bridge WITHOUT `PERSONAL_RESEARCH_STACK` and
+      # asserting that the resulting object carries NO bridge symbol at all
+      # (the whole file is behind the guard, so the commercial build cannot
+      # reach a plugin).  The registry's own exclusion — "no plugin is
+      # registered without the flag" — is proven by the `vamp-host-spike`
+      # job; this is the app-target half of the same ruling.
+      - name: Verify the research stack's exclusion (D-68 §1/§3)
+        run: |
+          set -e
+          # The flag must be declared ONCE per language, in project.yml.
+          SWIFT_DECLS=$(grep -c 'SWIFT_ACTIVE_COMPILATION_CONDITIONS:.*PERSONAL_RESEARCH_STACK' project.yml || true)
+          C_DECLS=$(grep -c 'GCC_PREPROCESSOR_DEFINITIONS:.*PERSONAL_RESEARCH_STACK' project.yml || true)
+          echo "PERSONAL_RESEARCH_STACK declarations: swift=$SWIFT_DECLS c=$C_DECLS"
+          test "$SWIFT_DECLS" = "1" || {
+            echo "::error::PERSONAL_RESEARCH_STACK must be declared exactly once in SWIFT_ACTIVE_COMPILATION_CONDITIONS (got $SWIFT_DECLS)."
+            exit 1
+          }
+          test "$C_DECLS" = "1" || {
+            echo "::error::PERSONAL_RESEARCH_STACK must be declared exactly once in GCC_PREPROCESSOR_DEFINITIONS (got $C_DECLS)."
+            exit 1
+          }
+          # The COMMERCIAL configuration: no flag -> no bridge symbol.
+          xcrun clang++ -std=c++17 -fsyntax-only \
+            -I Engine/VampHost -I Engine/VampHost/include -I vendor/vamp-plugin-sdk \
+            Engine/VampHost/VampHostBridge.cpp
+          xcrun clang++ -std=c++17 -c \
+            -I Engine/VampHost -I Engine/VampHost/include -I vendor/vamp-plugin-sdk \
+            Engine/VampHost/VampHostBridge.cpp -o "$RUNNER_TEMP/vamp-bridge-commercial.o"
+          if nm -g "$RUNNER_TEMP/vamp-bridge-commercial.o" | grep -q 'pitchnotes_vamp'; then
+            echo "::error::the COMMERCIAL configuration still carries the VAMP bridge — D-68 §1's exclusion is broken."
+            exit 1
+          fi
+          echo "the commercial configuration carries no VAMP bridge symbol (D-68 §1 holds)"
+
+      # R-08: the Swift seam is guarded by
+      # `#if PERSONAL_RESEARCH_STACK && canImport(VampHostShim)`.  If the
+      # module map did not resolve, that guard would compile the file to
+      # NOTHING — silently — and the app would have no plugin path at all
+      # while the build stayed green.  So the module is proved importable and
+      # the seam is proved to type-check against it, HERE.
+      - name: Verify the VAMP Swift seam resolves its module and type-checks (R-08)
+        run: |
+          set -e
+          cat > "$RUNNER_TEMP/vamp-seam-probe.swift" <<'SWIFT'
+          import VampHostShim
+          func probe() { _ = pitchnotes_vamp_version() }
+          SWIFT
+          # The PROBE imports the module UNCONDITIONALLY: if the module map
+          # is not found, this is a hard "no such module" failure.
+          xcrun swiftc -typecheck -I Engine/VampHost "$RUNNER_TEMP/vamp-seam-probe.swift"
+          # The SEAM, with the research flag ON, must type-check against it.
+          xcrun swiftc -typecheck -D PERSONAL_RESEARCH_STACK -I Engine/VampHost \
+            Engine/VampHost/VampHostBridge.swift
+          echo "the VAMP Swift seam resolves the VampHostShim module and type-checks"
 
       - name: Install XcodeGen
         run: brew install xcodegen
@@ -1047,65 +1155,6 @@ jobs:
             echo "::error::the app must register exactly ONE background task (the import's)."
             exit 1
           }
-
-      # D-68 §1/§3: the RESEARCH STACK'S EXCLUSION MUST BE A FLIP, NOT A
-      # RIP-OUT, and a commercial build that accidentally carries the flag is
-      # a RELEASE-BLOCKING DEFECT.  This step proves the exclusion is real
-      # by compiling the VAMP bridge WITHOUT `PERSONAL_RESEARCH_STACK` and
-      # asserting that the resulting object carries NO bridge symbol at all
-      # (the whole file is behind the guard, so the commercial build cannot
-      # reach a plugin).  The registry's own exclusion — "no plugin is
-      # registered without the flag" — is proven by the `vamp-host-spike`
-      # job; this is the app-target half of the same ruling.
-      - name: Verify the research stack's exclusion (D-68 §1/§3)
-        run: |
-          set -e
-          # The flag must be declared ONCE per language, in project.yml.
-          SWIFT_DECLS=$(grep -c 'SWIFT_ACTIVE_COMPILATION_CONDITIONS:.*PERSONAL_RESEARCH_STACK' project.yml || true)
-          C_DECLS=$(grep -c 'GCC_PREPROCESSOR_DEFINITIONS:.*PERSONAL_RESEARCH_STACK' project.yml || true)
-          echo "PERSONAL_RESEARCH_STACK declarations: swift=$SWIFT_DECLS c=$C_DECLS"
-          test "$SWIFT_DECLS" = "1" || {
-            echo "::error::PERSONAL_RESEARCH_STACK must be declared exactly once in SWIFT_ACTIVE_COMPILATION_CONDITIONS (got $SWIFT_DECLS)."
-            exit 1
-          }
-          test "$C_DECLS" = "1" || {
-            echo "::error::PERSONAL_RESEARCH_STACK must be declared exactly once in GCC_PREPROCESSOR_DEFINITIONS (got $C_DECLS)."
-            exit 1
-          }
-          # The COMMERCIAL configuration: no flag -> no bridge symbol.
-          xcrun clang++ -std=c++17 -fsyntax-only \
-            -I Engine/VampHost -I Engine/VampHost/include -I vendor/vamp-plugin-sdk \
-            Engine/VampHost/VampHostBridge.cpp
-          xcrun clang++ -std=c++17 -c \
-            -I Engine/VampHost -I Engine/VampHost/include -I vendor/vamp-plugin-sdk \
-            Engine/VampHost/VampHostBridge.cpp -o "$RUNNER_TEMP/vamp-bridge-commercial.o"
-          if nm -g "$RUNNER_TEMP/vamp-bridge-commercial.o" | grep -q 'pitchnotes_vamp'; then
-            echo "::error::the COMMERCIAL configuration still carries the VAMP bridge — D-68 §1's exclusion is broken."
-            exit 1
-          fi
-          echo "the commercial configuration carries no VAMP bridge symbol (D-68 §1 holds)"
-
-      # R-08: the Swift seam is guarded by
-      # `#if PERSONAL_RESEARCH_STACK && canImport(VampHostShim)`.  If the
-      # module map did not resolve, that guard would compile the file to
-      # NOTHING — silently — and the app would have no plugin path at all
-      # while the build stayed green.  So the module is proved importable and
-      # the seam is proved to type-check against it, HERE.
-      - name: Verify the VAMP Swift seam resolves its module and type-checks (R-08)
-        if: success()
-        run: |
-          set -e
-          cat > "$RUNNER_TEMP/vamp-seam-probe.swift" <<'SWIFT'
-          import VampHostShim
-          func probe() { _ = pitchnotes_vamp_version() }
-          SWIFT
-          # The PROBE imports the module UNCONDITIONALLY: if the module map
-          # is not found, this is a hard "no such module" failure.
-          xcrun swiftc -typecheck -I Engine/VampHost "$RUNNER_TEMP/vamp-seam-probe.swift"
-          # The SEAM, with the research flag ON, must type-check against it.
-          xcrun swiftc -typecheck -D PERSONAL_RESEARCH_STACK -I Engine/VampHost \
-            Engine/VampHost/VampHostBridge.swift
-          echo "the VAMP Swift seam resolves the VampHostShim module and type-checks"
 
       - name: Package unsigned IPA
         if: success()
