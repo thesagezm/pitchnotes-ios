@@ -2,11 +2,20 @@
 // deviation).
 //
 // THE `PERSONAL_RESEARCH_STACK` CONDITION (D-68 §1): in the COMMERCIAL
-// configuration this file compiles to NOTHING — the plugin registry is not
-// even linked, so no plugin descriptor symbol exists in the binary.  The
-// Swift seam (`VampHostBridge.swift`) is guarded the same way, so the app
-// cannot call a function that is not there.  The personal build carries the
-// whole stack; the commercial build excludes it by flipping one condition.
+// configuration this file compiles to NOTHING, and the registry registers no
+// plugin, so no plugin can be reached — the Swift seam
+// (`VampHostBridge.swift`) is guarded the same way, so the app cannot call a
+// function that is not there.  (The MIT test plugin's own object is still
+// linked in that configuration; it is permissive, and nothing can reach it.)
+// The personal build carries the whole stack; the commercial build excludes
+// it by flipping one condition.
+//
+// EVERY STRING THIS BRIDGE HANDS OUT IS A POINTER INTO STORAGE THAT NEVER
+// MOVES (a `std::set`'s nodes — see `internedStrings`).  The first version
+// kept them in a `std::vector<std::string>`, and that was a use-after-free:
+// AddressSanitizer caught it the first time the bridge was ever RUN
+// (tests/bridge-smoke.cpp) — `pitchnotes_vamp_plugin_info` was freeing the
+// identifier it had returned one statement earlier.
 
 #include "VampHostBridge.h"
 
@@ -14,8 +23,11 @@
 
 #include <cstring>
 #include <map>
+#include <mutex>
 #include <new>
+#include <set>
 #include <string>
+#include <utility>
 #include <vector>
 
 #include "VampHost.h"
@@ -24,53 +36,83 @@ namespace {
 
 thread_local std::string g_lastError;
 
-/// The registry's metadata, copied into stable storage so the pointers the
-/// C ABI hands out stay valid for the process's lifetime.
-struct PluginInfoStore {
-    std::vector<PitchnotesVampPluginInfo> infos;
-    std::vector<std::string> storage;
-};
-
-PluginInfoStore& infoStore()
+/// The strings the bridge hands out, each stored exactly once.  A `std::set`
+/// is NODE-based: inserting another string allocates a new node and leaves
+/// every existing node where it is, so a `c_str()` handed out earlier stays
+/// valid for the process's lifetime — which is what the C ABI promises.
+///
+/// It must NOT become a vector again.  A short string keeps its characters
+/// INSIDE the string object, and a vector's next `push_back` reallocation
+/// MOVES the objects — so the pointer handed out one call earlier already
+/// pointed into freed memory.  (That was the first version of this file.)
+///
+/// The set also dedupes: a caller that lists the same plugin's parameters
+/// again and again does not grow the store.
+std::set<std::string>& internedStrings()
 {
-    static PluginInfoStore store;
+    static std::set<std::string> store;
     return store;
+}
+
+/// Guards the two shared stores (the strings and the value-name tables).
+/// The lock is held only while a string is interned or a table is built —
+/// never across a plugin run, which can take minutes.
+std::mutex& storeMutex()
+{
+    static std::mutex mutex;
+    return mutex;
+}
+
+/// Caller holds `storeMutex`.
+const char* internUnlocked(const std::string& text)
+{
+    // Inserting a text that is already there changes nothing and finds the
+    // existing node — so the same text always gives the same pointer.
+    return internedStrings().insert(text).first->c_str();
 }
 
 const char* intern(const std::string& text)
 {
-    PluginInfoStore& store = infoStore();
-    store.storage.push_back(text);
-    return store.storage.back().c_str();
+    std::lock_guard<std::mutex> lock(storeMutex());
+    return internUnlocked(text);
 }
 
 /// The parameter value names, cached per plugin: the C ABI hands out an
 /// ARRAY of pointers, so the arrays have to outlive the call.  They are
-/// built once per plugin and never freed.
+/// built once per plugin and never freed.  A map's nodes are stable under
+/// insertion, and an entry is never modified after it is built.
 std::map<std::string, std::vector<std::vector<const char*>>>& parameterValueNameStore()
 {
     static std::map<std::string, std::vector<std::vector<const char*>>> store;
     return store;
 }
 
-const std::vector<const char*>* valueNamesFor(const std::string& pluginId,
-                                               const std::vector<pitchnotes::vamp::PluginParameterDescriptor>& descriptors)
+/// One entry per parameter: that parameter's value names.  Returned by
+/// MUTABLE reference on purpose — the C ABI field is `const char **`, and
+/// `data()` on a const vector yields `const char *const *`, which does not
+/// convert (a compile error the iOS build caught; the Linux parity job did
+/// not, because it never compiled this file).
+std::vector<std::vector<const char*>>& valueNamesFor(
+    const std::string& pluginId,
+    const std::vector<pitchnotes::vamp::PluginParameterDescriptor>& descriptors)
 {
+    std::lock_guard<std::mutex> lock(storeMutex());
     std::map<std::string, std::vector<std::vector<const char*>>>& store = parameterValueNameStore();
     auto found = store.find(pluginId);
-    if (found != store.end()) return &found->second;
+    if (found != store.end()) return found->second;
     std::vector<std::vector<const char*>> built;
     built.reserve(descriptors.size());
     for (const auto& descriptor : descriptors) {
         std::vector<const char*> names;
         names.reserve(descriptor.valueNames.size());
         for (const std::string& name : descriptor.valueNames) {
-            names.push_back(intern(name));
+            names.push_back(internUnlocked(name));
         }
         built.push_back(names);
     }
-    store[pluginId] = built;
-    return &store[pluginId];
+    // The entry is moved in once and never touched again, so the inner
+    // vectors' buffers — the arrays the C ABI hands out — never move.
+    return store.emplace(pluginId, std::move(built)).first->second;
 }
 
 void setError(const std::string& message)
@@ -309,12 +351,12 @@ int32_t pitchnotes_vamp_parameter_descriptor(const char *plugin_id,
     out->default_value = descriptor.defaultValue;
     out->is_quantized = descriptor.isQuantized ? 1 : 0;
     out->quantize_step = descriptor.quantizeStep;
-    const std::vector<const char*>* names =
+    std::vector<std::vector<const char*>>& names =
         valueNamesFor(plugin_id, descriptors);
-    out->value_name_count = names->size() > static_cast<size_t>(index)
-        ? (*names)[static_cast<size_t>(index)].size() : 0;
+    out->value_name_count = names.size() > static_cast<size_t>(index)
+        ? names[static_cast<size_t>(index)].size() : 0;
     out->value_names = out->value_name_count > 0
-        ? (*names)[static_cast<size_t>(index)].data() : nullptr;
+        ? names[static_cast<size_t>(index)].data() : nullptr;
     return PITCHNOTES_VAMP_OK;
 }
 

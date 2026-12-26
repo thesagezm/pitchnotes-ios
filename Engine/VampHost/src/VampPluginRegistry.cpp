@@ -62,9 +62,11 @@ const PluginRegistration kRegistry[] = {
 
 #else // !PERSONAL_RESEARCH_STACK
 
-// The COMMERCIAL configuration: no plugin is registered at all, so no
-// plugin descriptor symbol is linked into the binary.  D-68 §1 — the
-// exclusion is a flip of the condition, not a rip-out of the sources.
+// The COMMERCIAL configuration: no plugin is registered at all, so nothing in
+// the binary can reach one.  (The MIT test plugin's own object is still LINKED
+// in this configuration — the app target compiles it unconditionally — but
+// with this table empty no code path calls into it.)  D-68 §1 — the exclusion
+// is a flip of the condition, not a rip-out of the sources.
 const PluginRegistration kRegistry[] = {};
 
 #endif // PERSONAL_RESEARCH_STACK

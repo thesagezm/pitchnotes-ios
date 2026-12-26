@@ -23,8 +23,15 @@
 // at all.  That is the "flip, not a rip-out" the ruling asks for: the
 // personal build carries the code, the commercial build does not.
 //
-// THREADING: the functions are re-entrant (no shared mutable state except
-// the last-error string, which is thread-local).
+// THREADING: safe to call from any thread, concurrently.  The bridge's own
+// shared state — the interned strings and the per-plugin value-name tables —
+// is built under a mutex that is never held across a run, and the last-error
+// string is thread-local.  The strings a function returns are never freed
+// and never modified, so reading them needs no lock.  Each run owns its own
+// plugin instance, so two runs may overlap — PROVIDED THE PLUGIN ITSELF has
+// no shared mutable state.  The test plugin is free of it (proved by
+// tests/bridge-smoke.cpp under ThreadSanitizer); a third-party plugin must
+// be checked for the same before it is registered.
 
 #ifndef PITCHNOTES_VAMP_HOST_BRIDGE_H
 #define PITCHNOTES_VAMP_HOST_BRIDGE_H

@@ -5,6 +5,17 @@
 # host (`vamp-simple-host`) produce the SAME CSV for the same plugin, the
 # same input file and the same parameters — byte for byte.
 #
+# IT ALSO BUILDS AND RUNS THE C ABI BRIDGE (`VampHostBridge.cpp`) — the file
+# the Swift seam calls, and the file ONLY the iOS archive compiled until
+# 2026-12-26.  Four archive failures in a row were in the bridge and its
+# Swift seam: this job built the CLI, the host and the plugin, but never the
+# bridge, so its FIRST compile was a 45-minute macOS job and every error
+# behind the first one needed another.  The bridge is now compiled here with
+# the app target's own flags, linked, and RUN — plainly, under
+# AddressSanitizer + UBSan, and under ThreadSanitizer.  The first time it
+# was ever run, AddressSanitizer found a heap use-after-free in it
+# (Docs/R1-VAMP-HOST.md).
+#
 # WHY THE REFERENCE HOST AND NOT SONIC ANNOTATOR: Sonic Annotator is a Qt
 # application that is not installed on the build machines (and is GPL), and
 # its feature list comes from the same SDK host adapter this test uses.  The
@@ -21,9 +32,16 @@
 #   Engine/VampHost/tests/run-parity-test.sh [build-directory]
 #
 # ENVIRONMENT:
-#   VAMP_SDK_DIR  an existing checkout of vamp-plugin-sdk (pinned at
-#                 44c2487).  If unset, the script clones it into the build
-#                 directory.
+#   VAMP_SDK_DIR            an existing checkout of vamp-plugin-sdk (pinned at
+#                           44c2487).  If unset, the script clones it into
+#                           the build directory.
+#   HOST_TIMEOUT            seconds per program run (default 120).
+#   VAMP_PARITY_SANITIZERS  "1" (default) builds and runs the sanitised
+#                           bridge proofs; "0" skips them (a loud SKIP line
+#                           is printed — the proof did NOT happen).
+#   VAMP_PARITY_REQUIRE_TSAN  "1" makes "ThreadSanitizer could not start on
+#                           this kernel" a FAILURE instead of a loud SKIP.
+#                           A REPORTED race is always a failure.
 
 set -euo pipefail
 
@@ -55,6 +73,9 @@ else
     git -C "${SDK}" checkout --quiet "${SDK_PIN}"
 fi
 echo "sdk:   ${SDK} ($(git -C "${SDK}" rev-parse --short HEAD 2>/dev/null || echo unknown))"
+
+# Every check below ORs its failure into this; the exit code is the verdict.
+STATUS=0
 
 # ------------------------------------------------- our host, CLI and plugin
 echo "-- building the static host"
@@ -109,6 +130,84 @@ echo "-- building the static host"
     "${REPO}/Engine/VampHost/tools/vamp-host-cli.cpp" \
     -o "${BUILD}/vamp-host-cli-commercial" -lm
 
+# --------------------------------------------- the C ABI bridge (R-08/R-09)
+# The bridge is what the Swift seam (`VampHostBridge.swift`) calls, and it
+# is compiled with the APP TARGET'S OWN flags (project.yml: gnu++17, the
+# four header search paths, PERSONAL_RESEARCH_STACK=1) so that what compiles
+# here is what the iOS archive compiles.  `tests/bridge-smoke.cpp` then
+# drives it the way the seam does: the plugin list, the parameter
+# declarations (a quantized knob WITH value names — the path where the
+# errors were), a parameterised run, the value the plugin reports back,
+# every error path, overlapping runs on eight threads, and release.
+BRIDGE_INCLUDES=(
+    "-I${REPO}/Engine/VampHost"
+    "-I${REPO}/Engine/VampHost/include"
+    "-I${REPO}/Engine/VampHost/plugins/PitchTestPlugin"
+    "-I${REPO}/vendor/vamp-plugin-sdk"
+)
+
+# build_smoke <tag> [extra compiler flags…] -> ${BUILD}/smoke-<tag>/bridge-smoke
+build_smoke() {
+    local TAG="$1"; shift
+    local OUT="${BUILD}/smoke-${TAG}"
+    local SOURCE OBJECT
+    rm -rf "${OUT}"; mkdir -p "${OUT}"
+    for SOURCE in src/VampHost.cpp src/VampPluginRegistry.cpp VampHostBridge.cpp \
+                  tools/WavFile.cpp tests/bridge-smoke.cpp; do
+        OBJECT="${OUT}/$(echo "${SOURCE}" | tr '/' '_').o"
+        "${CXX}" -std=gnu++17 -Wall -Wextra -Wno-unused-parameter \
+            -DPERSONAL_RESEARCH_STACK=1 "${BRIDGE_INCLUDES[@]}" "$@" \
+            -c "${REPO}/Engine/VampHost/${SOURCE}" -o "${OBJECT}" || return 1
+    done
+    "${CC}" -std=c99 -Wall -Wextra -DPERSONAL_RESEARCH_STACK=1 \
+        "${BRIDGE_INCLUDES[@]}" "$@" \
+        -c "${REPO}/Engine/VampHost/plugins/PitchTestPlugin/PitchTestPlugin.c" \
+        -o "${OUT}/PitchTestPlugin.o" || return 1
+    "${CXX}" "$@" "${OUT}"/*.o -o "${OUT}/bridge-smoke" -pthread -lm
+}
+
+echo "-- building the C ABI bridge (the app target's own flags)"
+if build_smoke plain -O2; then
+    echo "   built: smoke-plain/bridge-smoke"
+else
+    echo "FAIL: the C ABI bridge did not compile with the app target's flags (the errors above are what the iOS archive would report)"
+    STATUS=1
+fi
+
+# The COMMERCIAL configuration of the BRIDGE — the same check `build-ipa`
+# runs on macOS (D-68 §1/§3): compiled WITHOUT the flag, the bridge must
+# carry no `pitchnotes_vamp` symbol at all, so the commercial build cannot
+# reach a plugin.
+"${CXX}" -std=c++17 -O2 -Wall "${BRIDGE_INCLUDES[@]}" \
+    -c "${REPO}/Engine/VampHost/VampHostBridge.cpp" \
+    -o "${BUILD}/bridge-commercial.o"
+COMMERCIAL_SYMBOLS="$(nm -g "${BUILD}/bridge-commercial.o" | grep -c 'pitchnotes_vamp' || true)"
+if [ "${COMMERCIAL_SYMBOLS}" != "0" ]; then
+    echo "FAIL: the COMMERCIAL configuration still carries the VAMP bridge (${COMMERCIAL_SYMBOLS} pitchnotes_vamp symbols) — D-68 §1's exclusion is broken"
+    STATUS=1
+else
+    echo "   the commercial configuration of the bridge carries no pitchnotes_vamp symbol (D-68 §1 holds)"
+fi
+
+# The sanitised builds are made here too, so a toolchain that cannot build
+# them is reported as such BEFORE anything is claimed about them.
+SANITIZERS="${VAMP_PARITY_SANITIZERS:-1}"
+SANITIZER_BUILT=0
+if [ "${SANITIZERS}" = "1" ]; then
+    echo "-- building the sanitised bridges"
+    if build_smoke asan -fsanitize=address,undefined -fno-sanitize-recover=all \
+            -fno-omit-frame-pointer -g -O1 \
+        && build_smoke tsan -fsanitize=thread -fno-omit-frame-pointer -g -O1; then
+        SANITIZER_BUILT=1
+        echo "   built: smoke-asan/bridge-smoke (AddressSanitizer + UBSan), smoke-tsan/bridge-smoke (ThreadSanitizer)"
+    else
+        echo "FAIL: the sanitised bridges did not build (g++/clang++ with libasan + libtsan is required; VAMP_PARITY_SANITIZERS=0 skips the sanitised proofs explicitly)"
+        STATUS=1
+    fi
+else
+    echo "SKIP: the sanitised bridge proofs are DISABLED (VAMP_PARITY_SANITIZERS=0) — they did NOT run"
+fi
+
 # --------------------------------------------- the SDK's reference host
 echo "-- building the SDK's reference host (out of tree, BSD)"
 "${CC}" -std=c99 -O2 -Wall -c "${SDK}/src/vamp-hostsdk/acsymbols.c" \
@@ -158,7 +257,79 @@ echo "-- making the synthetic fixture"
 timeout "${HOST_TIMEOUT}" "${BUILD}/vamp-host-cli" --list
 timeout "${HOST_TIMEOUT}" "${BUILD}/make-test-wav" "${BUILD}/fixture.wav"
 
-STATUS=0
+# ------------------------------------------------ the C ABI bridge, RUN
+# The same call sequence the Swift seam makes, against the same fixture.
+# Each log is kept (and uploaded by CI) so a failure can be read after the
+# job log has expired.
+if [ ! -x "${BUILD}/smoke-plain/bridge-smoke" ]; then
+    echo "SKIP: the plain bridge was not built (see the compile errors above)"
+else
+    echo "-- running the C ABI bridge (plain)"
+    # `|| true`: a failing run must reach the verdict below, not abort here.
+    timeout "${HOST_TIMEOUT}" "${BUILD}/smoke-plain/bridge-smoke" \
+        "${BUILD}/fixture.wav" pitchtest 2>&1 | tee "${BUILD}/bridge-smoke.log" || true
+    if ! grep -q '== bridge smoke test PASSED ==' "${BUILD}/bridge-smoke.log"; then
+        echo "FAIL: the C ABI bridge's smoke test did not pass (see above)"
+        STATUS=1
+    fi
+fi
+
+# A helper for the sanitised runs: run, keep the log, print it, and say
+# whether a sanitizer REPORTED something.  `setarch -R` turns address-space
+# randomisation off for that one child process: ThreadSanitizer cannot map
+# its shadow memory under a kernel whose randomisation entropy is higher
+# than it expects (it dies with "unexpected memory mapping" before main),
+# and this is the unprivileged fix — no sysctl, nothing else is affected.
+run_sanitized() {
+    local TAG="$1"; shift
+    local OPTIONS="$1"; shift
+    local BINARY="${BUILD}/smoke-${TAG}/bridge-smoke"
+    local LOG="${BUILD}/bridge-smoke-${TAG}.log"
+    echo "-- running the C ABI bridge (${TAG})"
+    set +e
+    env ${OPTIONS} timeout "${HOST_TIMEOUT}" "${BINARY}" "${BUILD}/fixture.wav" pitchtest > "${LOG}" 2>&1
+    local CODE=$?
+    if grep -q 'unexpected memory mapping' "${LOG}" && command -v setarch >/dev/null 2>&1; then
+        echo "   the sanitizer could not map its shadow memory under this kernel's ASLR — retrying with randomisation off for this process only (setarch -R)"
+        env ${OPTIONS} timeout "${HOST_TIMEOUT}" setarch "$(uname -m)" -R "${BINARY}" \
+            "${BUILD}/fixture.wav" pitchtest > "${LOG}" 2>&1
+        CODE=$?
+    fi
+    set -e
+    sed 's/^/   /' "${LOG}"
+    grep -q '== bridge smoke test PASSED ==' "${LOG}" && [ "${CODE}" -eq 0 ]
+}
+
+if [ "${SANITIZERS}" != "1" ]; then
+    echo "SKIP: the sanitised bridge proofs are DISABLED (VAMP_PARITY_SANITIZERS=0) — they did NOT run"
+elif [ "${SANITIZER_BUILT}" != "1" ]; then
+    echo "SKIP: the sanitised bridge proofs did NOT run (the sanitised builds failed — see above)"
+else
+    # `halt_on_error` matters: a racy build reports EVERY race, and the flood
+    # runs for minutes.  Stop at the first one and keep its report.
+    if run_sanitized asan 'ASAN_OPTIONS=detect_leaks=1:halt_on_error=1' \
+            && ! grep -qE 'ERROR: (Address|Leak)Sanitizer|runtime error:|UndefinedBehaviorSanitizer' \
+                    "${BUILD}/bridge-smoke-asan.log"; then
+        echo "   AddressSanitizer + UBSan: nothing to report (no use-after-free, no leak, no undefined behaviour)"
+    else
+        echo "FAIL: AddressSanitizer/UBSan reported something in the C ABI bridge (see the report above)"
+        STATUS=1
+    fi
+    if run_sanitized tsan 'TSAN_OPTIONS=halt_on_error=1'; then
+        echo "   ThreadSanitizer: no data race in 8 threads x 6 rounds of overlapping calls"
+    elif grep -qE 'WARNING: ThreadSanitizer|SUMMARY: ThreadSanitizer' "${BUILD}/bridge-smoke-tsan.log"; then
+        # TSan stops at the FIRST report, which may be a data race or (as on
+        # the pre-fix control) the heap use-after-free it also detects.
+        echo "FAIL: ThreadSanitizer reported a race or a use-after-free in the C ABI bridge (see the report above)"
+        STATUS=1
+    elif [ "${VAMP_PARITY_REQUIRE_TSAN:-0}" = "1" ]; then
+        echo "FAIL: ThreadSanitizer could not run here (VAMP_PARITY_REQUIRE_TSAN=1)"
+        STATUS=1
+    else
+        echo "SKIP: ThreadSanitizer could NOT run on this machine (its output is above) — the thread-safety proof did NOT happen"
+    fi
+fi
+
 for OUTPUT in pitch notes; do
     echo "-- comparing the '${OUTPUT}' output"
     VAMP_PATH="${BUILD}" timeout "${HOST_TIMEOUT}" "${BUILD}/vamp-simple-host" \
@@ -263,6 +434,59 @@ applied = {p["identifier"]: p["value"] for p in data.get("applied_parameters", [
 print("   applied parameters:", applied)
 assert applied.get("pitch-bias") == 7.0, f"the plugin did not report the parameter: {applied}"
 print("   the plugin reports the parameter the host applied")
+PY
+
+# The QUANTIZED parameter, with its VALUE NAMES, TOGETHER with the knob it
+# scales — against the same oracle.  `bias-unit=1` ("octaves") makes
+# `pitch-bias=1` an octave, so both hosts must produce the notes exactly one
+# octave up.  This is the parameter shape the real plugins expose (Silvet's
+# instrument packs), and the bridge's value-name path is its own code.
+for OUTPUT in pitch notes; do
+    VAMP_PATH="${BUILD}" timeout "${HOST_TIMEOUT}" "${BUILD}/vamp-simple-host" \
+        "pitchtest:pitchtest:${OUTPUT}" "${BUILD}/fixture.wav" \
+        -P "bias-unit=1" -P "pitch-bias=1" \
+        -o "${BUILD}/reference-param-octave-${OUTPUT}.csv" >/dev/null \
+        2>"${BUILD}/reference-param-octave-${OUTPUT}.log" || {
+            echo "FAIL: the reference host failed with bias-unit=1 + pitch-bias=1"; STATUS=1; continue; }
+
+    timeout "${HOST_TIMEOUT}" "${BUILD}/vamp-host-cli" pitchtest "${BUILD}/fixture.wav" \
+        --output "${OUTPUT}" --param "bias-unit=1" --param "pitch-bias=1" \
+        --csv "${BUILD}/ours-param-octave-${OUTPUT}.csv" \
+        >/dev/null 2>"${BUILD}/ours-param-octave-${OUTPUT}.log" || {
+            echo "FAIL: the static host failed with bias-unit=1 + pitch-bias=1"; STATUS=1; continue; }
+
+    if diff -u "${BUILD}/reference-param-octave-${OUTPUT}.csv" \
+               "${BUILD}/ours-param-octave-${OUTPUT}.csv" \
+            > "${BUILD}/diff-param-octave-${OUTPUT}.txt"; then
+        echo "   bias-unit=1 + pitch-bias=1 on '${OUTPUT}': identical ($(wc -l < "${BUILD}/ours-param-octave-${OUTPUT}.csv") lines)"
+    else
+        echo "FAIL: the CSVs differ with bias-unit=1 + pitch-bias=1 on '${OUTPUT}'"
+        head -20 "${BUILD}/diff-param-octave-${OUTPUT}.txt"
+        STATUS=1
+    fi
+done
+timeout "${HOST_TIMEOUT}" "${BUILD}/vamp-host-cli" pitchtest "${BUILD}/fixture.wav" \
+    --output notes --param "bias-unit=1" --param "pitch-bias=1" \
+    --json "${BUILD}/ours-param-octave.json" >/dev/null 2>&1 || true
+python3 - "${BUILD}/ours-param-octave.json" "${BUILD}/ours-param-pitch-bias-12-notes.csv" \
+        "${BUILD}/ours-param-octave-notes.csv" <<'PY' || STATUS=1
+import json, pathlib, re, sys
+
+data = json.load(open(sys.argv[1]))
+applied = {p["identifier"]: p["value"] for p in data.get("applied_parameters", [])}
+print("   applied parameters (two knobs):", applied)
+# The plugin reports what it TOOK: the quantized knob snaps to its step.
+assert applied.get("bias-unit") == 1.0, f"the quantized parameter was not reported: {applied}"
+assert applied.get("pitch-bias") == 1.0, f"the second parameter was not reported: {applied}"
+
+def notes(path):
+    return [int(m.group(1)) for m in
+            (re.search(r":\s*(-?\d+)\s", line) for line in open(path)) if m]
+
+octave, semitones = notes(sys.argv[2]), notes(sys.argv[3])
+print("   bias-unit=octaves + pitch-bias=1:", octave, "== pitch-bias=12:", semitones)
+assert octave == semitones == [81, 84, 88], f"the quantized unit did not scale the bias: {octave} vs {semitones}"
+print("   a quantized parameter with value names reaches the plugin and scales the other knob (identical in both hosts)")
 PY
 
 # -------------------------------------------- the commercial exclusion

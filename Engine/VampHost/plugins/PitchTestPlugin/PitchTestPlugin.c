@@ -40,9 +40,10 @@
 #define PN_TEST_OUTPUT_COUNT 2
 #define PN_TEST_PITCH_OUTPUT 0
 #define PN_TEST_NOTE_OUTPUT 1
-#define PN_TEST_PARAMETER_COUNT 2
+#define PN_TEST_PARAMETER_COUNT 3
 #define PN_TEST_PARAM_CONFIDENCE_SCALE 0
 #define PN_TEST_PARAM_PITCH_BIAS 1
+#define PN_TEST_PARAM_BIAS_UNIT 2
 
 typedef struct {
     float sampleRate;
@@ -51,9 +52,14 @@ typedef struct {
     unsigned int blockSize;
 
     /* the parameters (R-09: the host's parameter path needs a plugin that
-     * HAS parameters, so the path can be proved end to end) */
+     * HAS parameters, so the path can be proved end to end).  The third one
+     * is QUANTIZED and carries VALUE NAMES, because that is the shape of
+     * the knob the real plugins expose (Silvet's fourteen instrument packs)
+     * and the C ABI's value-name path is its own code: a plugin without
+     * value names never reaches it. */
     float confidenceScale;
     float pitchBias;
+    float biasUnit;
 
     /* the note currently being sung (the open note) */
     int openMidi;
@@ -98,13 +104,16 @@ static char* pn_strdup(const char* text)
     return copy;
 }
 
-static const char* pn_note_name(int midi)
+/* The note's name, written into the CALLER's buffer.  Nothing here is
+ * static: the host may run two instances of this plugin on two threads at
+ * once, and a shared formatting buffer would hand one instance the other's
+ * label. */
+static const char* pn_note_name(int midi, char* buffer, size_t size)
 {
     static const char* names[12] = {"C", "C#", "D", "D#", "E", "F",
                                      "F#", "G", "G#", "A", "A#", "B"};
-    static char buffer[8];
     if (midi < 0 || midi > 127) return "";
-    snprintf(buffer, sizeof(buffer), "%s%d", names[midi % 12], midi / 12 - 1);
+    snprintf(buffer, size, "%s%d", names[midi % 12], midi / 12 - 1);
     return buffer;
 }
 
@@ -257,6 +266,7 @@ static VampPluginHandle pn_instantiate(const VampPluginDescriptor* descriptor,
     state->openMidi = -1;
     state->confidenceScale = 1.0f;
     state->pitchBias = 0.0f;
+    state->biasUnit = 0.0f;             /* 0 = "semitones" */
     return (VampPluginHandle)state;
 }
 
@@ -290,6 +300,7 @@ static float pn_get_parameter(VampPluginHandle handle, int parameter)
     if (!state) return 0.0f;
     if (parameter == PN_TEST_PARAM_CONFIDENCE_SCALE) return state->confidenceScale;
     if (parameter == PN_TEST_PARAM_PITCH_BIAS) return state->pitchBias;
+    if (parameter == PN_TEST_PARAM_BIAS_UNIT) return state->biasUnit;
     return 0.0f;
 }
 
@@ -299,6 +310,10 @@ static void pn_set_parameter(VampPluginHandle handle, int parameter, float value
     if (!state) return;
     if (parameter == PN_TEST_PARAM_CONFIDENCE_SCALE) state->confidenceScale = value;
     else if (parameter == PN_TEST_PARAM_PITCH_BIAS) state->pitchBias = value;
+    else if (parameter == PN_TEST_PARAM_BIAS_UNIT) {
+        /* quantized, step 1: the plugin reports what it actually took */
+        state->biasUnit = lrintf(value) > 0 ? 1.0f : 0.0f;
+    }
 }
 
 static unsigned int pn_get_current_program(VampPluginHandle handle)
@@ -416,8 +431,9 @@ static int pn_close_note(PNTestState* state, int endSec, int endNsec,
         durationNsec = 0;
     }
     const float midi = (float)state->openMidi;
+    char name[8];
     pn_fill_feature(list, 0, 1, state->noteStartSec, state->noteStartNsec,
-                    &midi, 1, pn_note_name(state->openMidi),
+                    &midi, 1, pn_note_name(state->openMidi, name, sizeof(name)),
                     1, durationSec, durationNsec);
     state->openMidi = -1;
     return 1;
@@ -458,7 +474,11 @@ static VampFeatureList* pn_process(VampPluginHandle handle,
      * The DEFAULTS (1.0 and 0.0) leave the output exactly as it was, so
      * R-08's parity proof (the byte-identical CSV) still holds. */
     confidence *= state->confidenceScale;
-    if (midi >= 0) midi += (int)lrintf(state->pitchBias);
+    /* `bias-unit` says what one unit of `pitch-bias` is: semitones (the
+     * default, 0) or octaves (1).  At its default the output is exactly what
+     * it was, so R-08's byte-identical parity proof still holds. */
+    const float bias = state->pitchBias * (state->biasUnit > 0.5f ? 12.0f : 1.0f);
+    if (midi >= 0) midi += (int)lrintf(bias);
     if (midi < 0 || midi > 127) midi = -1;
 
     /* The note that may close at this block's start. */
@@ -549,18 +569,27 @@ static void pn_release_feature_set(VampFeatureList* featureLists)
  * cannot set parameters, so the proof is "the host applies the value BEFORE
  * initialise and the plugin reports it back", plus "the output changes in
  * exactly the way the parameter says". */
+/* NULL-terminated, as the Vamp API specifies.  The SDK's field is
+ * `const char **valueNames`, so the array's elements are `const char *`. */
+static const char* pn_bias_unit_names[] = { "semitones", "octaves", NULL };
+
 static const VampParameterDescriptor pn_parameter_descriptors[PN_TEST_PARAMETER_COUNT] = {
     { "confidence-scale", "Confidence scale",
       "Multiplies the reported pitch confidence",
       "", 0.0f, 1.0f, 1.0f, 0, 0.0f, NULL },
     { "pitch-bias", "Pitch bias",
-      "Shifts the detected pitch by this many semitones",
-      "semitones", -12.0f, 12.0f, 0.0f, 0, 0.0f, NULL },
+      "Shifts the detected pitch by this many bias units; bias-unit says "
+      "whether a unit is a semitone or an octave",
+      "", -12.0f, 12.0f, 0.0f, 0, 0.0f, NULL },
+    { "bias-unit", "Bias unit",
+      "The unit pitch-bias is measured in",
+      "", 0.0f, 1.0f, 0.0f, 1, 1.0f, pn_bias_unit_names },
 };
 
 static const VampParameterDescriptor* pn_parameter_pointers[PN_TEST_PARAMETER_COUNT] = {
     &pn_parameter_descriptors[0],
     &pn_parameter_descriptors[1],
+    &pn_parameter_descriptors[2],
 };
 
 static const VampPluginDescriptor pn_descriptor = {
