@@ -1,0 +1,1205 @@
+{
+ "stage": "r16-ensemble-union",
+ "environment": {
+  "where": "Linux dev box",
+  "python": "3.12.3",
+  "numpy": "2.5.5",
+  "not_a_device_number": true
+ },
+ "reference": {
+  "kind": "R-02 ANNOTATOR PROXY - not a hand label (D-71 open)",
+  "path": "Tests/Spikes/GroundTruth/spirit_of_god_90-130_proxy.csv",
+  "notes": 346
+ },
+ "matcher": "scripts/groundtruth/score.py:match_notes \u2014 same MIDI, onset within the stated tolerance, greedy one-to-one in onset order; the local attribution matcher is checked against it on every run",
+ "window_s": [
+  90.0,
+  130.0
+ ],
+ "onset_ms": 100.0,
+ "merge_rule": "two notes of the SAME MIDI whose ONSETS are within 30.0 ms of each other become ONE note: its onset is the earlier onset and its end the later end; the provenance is the set of the sources that contributed; different pitches never merge; notes that overlap but start further apart than the gap stay two hypotheses",
+ "gate_targets": {
+  "note_recall": 0.8,
+  "voiced_time_coverage": 0.9
+ },
+ "sources": {
+  "basicpitch-r04-bypass-melodia-on-best-f1": {
+   "path": "/home/sagestation/scratch/r16/bp-bypass-best-f1.csv",
+   "sha256": "c5f746b30600cacd9eb3d0e2f6f196e55e49b278f478ff38eec1f11a3ae5c035",
+   "notes": 1915,
+   "notes_in_window": 590
+  },
+  "silvet-r09-intensive-pack9-best-f1": {
+   "path": "/home/sagestation/scratch/r16/silvet-pack9.csv",
+   "sha256": "dc99500f7a695590f1838d6868fd736a199e601acfb7f57e530900a4a96895da",
+   "notes": 190,
+   "notes_in_window": 190
+  }
+ },
+ "solo": {
+  "basicpitch-r04-bypass-melodia-on-best-f1": {
+   "strict": {
+    "reference_notes": 346,
+    "estimate_notes_in_window": 590,
+    "hits": 156,
+    "recall": 0.4508670520231214,
+    "precision": 0.26440677966101694,
+    "f1": 0.33333333333333337,
+    "voiced_time_coverage": 0.9637155297532656,
+    "per_part": {
+     "BARITENOR": {
+      "reference_notes": 51,
+      "hits": 21,
+      "recall": 0.4117647058823529
+     },
+     "BARITONE": {
+      "reference_notes": 73,
+      "hits": 41,
+      "recall": 0.5616438356164384
+     },
+     "BASS": {
+      "reference_notes": 59,
+      "hits": 31,
+      "recall": 0.5254237288135594
+     },
+     "T1": {
+      "reference_notes": 97,
+      "hits": 41,
+      "recall": 0.422680412371134
+     },
+     "T2": {
+      "reference_notes": 66,
+      "hits": 22,
+      "recall": 0.3333333333333333
+     }
+    }
+   },
+   "octave": {
+    "reference_notes": 346,
+    "estimate_notes_in_window": 590,
+    "hits": 259,
+    "recall": 0.7485549132947977,
+    "precision": 0.43898305084745765,
+    "f1": 0.5534188034188033,
+    "voiced_time_coverage": 0.9637155297532656,
+    "per_part": {
+     "BARITENOR": {
+      "reference_notes": 51,
+      "hits": 47,
+      "recall": 0.9215686274509803
+     },
+     "BARITONE": {
+      "reference_notes": 73,
+      "hits": 66,
+      "recall": 0.9041095890410958
+     },
+     "BASS": {
+      "reference_notes": 59,
+      "hits": 42,
+      "recall": 0.711864406779661
+     },
+     "T1": {
+      "reference_notes": 97,
+      "hits": 88,
+      "recall": 0.9072164948453608
+     },
+     "T2": {
+      "reference_notes": 66,
+      "hits": 55,
+      "recall": 0.8333333333333334
+     }
+    }
+   }
+  },
+  "silvet-r09-intensive-pack9-best-f1": {
+   "strict": {
+    "reference_notes": 346,
+    "estimate_notes_in_window": 190,
+    "hits": 78,
+    "recall": 0.2254335260115607,
+    "precision": 0.4105263157894737,
+    "f1": 0.291044776119403,
+    "voiced_time_coverage": 0.8676342525399129,
+    "per_part": {
+     "BARITENOR": {
+      "reference_notes": 51,
+      "hits": 8,
+      "recall": 0.1568627450980392
+     },
+     "BARITONE": {
+      "reference_notes": 73,
+      "hits": 22,
+      "recall": 0.3013698630136986
+     },
+     "BASS": {
+      "reference_notes": 59,
+      "hits": 3,
+      "recall": 0.05084745762711865
+     },
+     "T1": {
+      "reference_notes": 97,
+      "hits": 35,
+      "recall": 0.36082474226804123
+     },
+     "T2": {
+      "reference_notes": 66,
+      "hits": 10,
+      "recall": 0.15151515151515152
+     }
+    }
+   },
+   "octave": {
+    "reference_notes": 346,
+    "estimate_notes_in_window": 190,
+    "hits": 126,
+    "recall": 0.36416184971098264,
+    "precision": 0.6631578947368421,
+    "f1": 0.4701492537313433,
+    "voiced_time_coverage": 0.8676342525399129,
+    "per_part": {
+     "BARITENOR": {
+      "reference_notes": 51,
+      "hits": 29,
+      "recall": 0.5686274509803921
+     },
+     "BARITONE": {
+      "reference_notes": 73,
+      "hits": 46,
+      "recall": 0.6301369863013698
+     },
+     "BASS": {
+      "reference_notes": 59,
+      "hits": 14,
+      "recall": 0.23728813559322035
+     },
+     "T1": {
+      "reference_notes": 97,
+      "hits": 72,
+      "recall": 0.7422680412371134
+     },
+     "T2": {
+      "reference_notes": 66,
+      "hits": 41,
+      "recall": 0.6212121212121212
+     }
+    }
+   }
+  }
+ },
+ "union": {
+  "notes_before_merge": 2105,
+  "notes_after_merge": 2026,
+  "strict": {
+   "reference_notes": 346,
+   "estimate_notes_in_window": 701,
+   "hits": 174,
+   "recall": 0.5028901734104047,
+   "precision": 0.24821683309557774,
+   "f1": 0.332378223495702,
+   "voiced_time_coverage": 0.9895500725689405,
+   "per_part": {
+    "BARITENOR": {
+     "reference_notes": 51,
+     "hits": 21,
+     "recall": 0.4117647058823529
+    },
+    "BARITONE": {
+     "reference_notes": 73,
+     "hits": 44,
+     "recall": 0.6027397260273972
+    },
+    "BASS": {
+     "reference_notes": 59,
+     "hits": 31,
+     "recall": 0.5254237288135594
+    },
+    "T1": {
+     "reference_notes": 97,
+     "hits": 54,
+     "recall": 0.5567010309278351
+    },
+    "T2": {
+     "reference_notes": 66,
+     "hits": 24,
+     "recall": 0.36363636363636365
+    }
+   }
+  },
+  "octave": {
+   "reference_notes": 346,
+   "estimate_notes_in_window": 701,
+   "hits": 275,
+   "recall": 0.7947976878612717,
+   "precision": 0.39229671897289586,
+   "f1": 0.5253104106972302,
+   "voiced_time_coverage": 0.9895500725689405,
+   "per_part": {
+    "BARITENOR": {
+     "reference_notes": 51,
+     "hits": 47,
+     "recall": 0.9215686274509803
+    },
+    "BARITONE": {
+     "reference_notes": 73,
+     "hits": 67,
+     "recall": 0.9178082191780822
+    },
+    "BASS": {
+     "reference_notes": 59,
+     "hits": 44,
+     "recall": 0.7457627118644068
+    },
+    "T1": {
+     "reference_notes": 97,
+     "hits": 89,
+     "recall": 0.9175257731958762
+    },
+    "T2": {
+     "reference_notes": 66,
+     "hits": 57,
+     "recall": 0.8636363636363636
+    }
+   }
+  },
+  "false_positives": 527,
+  "reference_notes_never_hit": 172
+ },
+ "attribution": {
+  "unique_reference_hits_per_source": {
+   "basicpitch-r04-bypass-melodia-on-best-f1": 96,
+   "silvet-r09-intensive-pack9-best-f1": 18
+  },
+  "reference_notes_hit_by_any": 174,
+  "reference_notes_hit_by_all": 60
+ },
+ "note": "PROXY numbers, not accuracy (D-71 is open). A union can only ADD notes: its recall can only rise and its precision can only fall. The extra notes are HYPOTHESES for the UI to show, correct and attribute - not truth.",
+ "onset_tolerance": {
+  "50": {
+   "sources": {
+    "basicpitch-r04-bypass-melodia-on-best-f1": {
+     "strict_hits": 108,
+     "strict_recall": 0.31213872832369943,
+     "strict_precision": 0.18305084745762712,
+     "octave_hits": 201,
+     "octave_recall": 0.5809248554913294
+    },
+    "silvet-r09-intensive-pack9-best-f1": {
+     "strict_hits": 48,
+     "strict_recall": 0.13872832369942195,
+     "strict_precision": 0.25263157894736843,
+     "octave_hits": 99,
+     "octave_recall": 0.2861271676300578
+    }
+   },
+   "union": {
+    "strict_hits": 122,
+    "strict_recall": 0.35260115606936415,
+    "strict_precision": 0.17403708987161198,
+    "strict_f1": 0.2330468003820439,
+    "octave_hits": 224,
+    "octave_recall": 0.6473988439306358
+   }
+  },
+  "100": {
+   "sources": {
+    "basicpitch-r04-bypass-melodia-on-best-f1": {
+     "strict_hits": 156,
+     "strict_recall": 0.4508670520231214,
+     "strict_precision": 0.26440677966101694,
+     "octave_hits": 259,
+     "octave_recall": 0.7485549132947977
+    },
+    "silvet-r09-intensive-pack9-best-f1": {
+     "strict_hits": 78,
+     "strict_recall": 0.2254335260115607,
+     "strict_precision": 0.4105263157894737,
+     "octave_hits": 126,
+     "octave_recall": 0.36416184971098264
+    }
+   },
+   "union": {
+    "strict_hits": 174,
+    "strict_recall": 0.5028901734104047,
+    "strict_precision": 0.24821683309557774,
+    "strict_f1": 0.332378223495702,
+    "octave_hits": 275,
+    "octave_recall": 0.7947976878612717
+   }
+  },
+  "150": {
+   "sources": {
+    "basicpitch-r04-bypass-melodia-on-best-f1": {
+     "strict_hits": 182,
+     "strict_recall": 0.5260115606936416,
+     "strict_precision": 0.30847457627118646,
+     "octave_hits": 291,
+     "octave_recall": 0.8410404624277457
+    },
+    "silvet-r09-intensive-pack9-best-f1": {
+     "strict_hits": 92,
+     "strict_recall": 0.2658959537572254,
+     "strict_precision": 0.4842105263157895,
+     "octave_hits": 143,
+     "octave_recall": 0.41329479768786126
+    }
+   },
+   "union": {
+    "strict_hits": 198,
+    "strict_recall": 0.5722543352601156,
+    "strict_precision": 0.28245363766048504,
+    "strict_f1": 0.37822349570200575,
+    "octave_hits": 303,
+    "octave_recall": 0.8757225433526011
+   }
+  },
+  "200": {
+   "sources": {
+    "basicpitch-r04-bypass-melodia-on-best-f1": {
+     "strict_hits": 195,
+     "strict_recall": 0.5635838150289018,
+     "strict_precision": 0.3305084745762712,
+     "octave_hits": 305,
+     "octave_recall": 0.8815028901734104
+    },
+    "silvet-r09-intensive-pack9-best-f1": {
+     "strict_hits": 101,
+     "strict_recall": 0.29190751445086704,
+     "strict_precision": 0.531578947368421,
+     "octave_hits": 148,
+     "octave_recall": 0.4277456647398844
+    }
+   },
+   "union": {
+    "strict_hits": 212,
+    "strict_recall": 0.6127167630057804,
+    "strict_precision": 0.3024251069900143,
+    "strict_f1": 0.4049665711556829,
+    "octave_hits": 311,
+    "octave_recall": 0.8988439306358381
+   }
+  },
+  "250": {
+   "sources": {
+    "basicpitch-r04-bypass-melodia-on-best-f1": {
+     "strict_hits": 205,
+     "strict_recall": 0.5924855491329479,
+     "strict_precision": 0.3474576271186441,
+     "octave_hits": 312,
+     "octave_recall": 0.9017341040462428
+    },
+    "silvet-r09-intensive-pack9-best-f1": {
+     "strict_hits": 105,
+     "strict_recall": 0.30346820809248554,
+     "strict_precision": 0.5526315789473685,
+     "octave_hits": 156,
+     "octave_recall": 0.4508670520231214
+    }
+   },
+   "union": {
+    "strict_hits": 220,
+    "strict_recall": 0.6358381502890174,
+    "strict_precision": 0.31383737517831667,
+    "strict_f1": 0.4202483285577841,
+    "octave_hits": 319,
+    "octave_recall": 0.9219653179190751
+   }
+  },
+  "300": {
+   "sources": {
+    "basicpitch-r04-bypass-melodia-on-best-f1": {
+     "strict_hits": 212,
+     "strict_recall": 0.6127167630057804,
+     "strict_precision": 0.3593220338983051,
+     "octave_hits": 323,
+     "octave_recall": 0.9335260115606936
+    },
+    "silvet-r09-intensive-pack9-best-f1": {
+     "strict_hits": 110,
+     "strict_recall": 0.3179190751445087,
+     "strict_precision": 0.5789473684210527,
+     "octave_hits": 162,
+     "octave_recall": 0.4682080924855491
+    }
+   },
+   "union": {
+    "strict_hits": 228,
+    "strict_recall": 0.6589595375722543,
+    "strict_precision": 0.3252496433666191,
+    "strict_f1": 0.43553008595988535,
+    "octave_hits": 329,
+    "octave_recall": 0.9508670520231214
+   }
+  },
+  "400": {
+   "sources": {
+    "basicpitch-r04-bypass-melodia-on-best-f1": {
+     "strict_hits": 224,
+     "strict_recall": 0.6473988439306358,
+     "strict_precision": 0.37966101694915255,
+     "octave_hits": 331,
+     "octave_recall": 0.9566473988439307
+    },
+    "silvet-r09-intensive-pack9-best-f1": {
+     "strict_hits": 114,
+     "strict_recall": 0.32947976878612717,
+     "strict_precision": 0.6,
+     "octave_hits": 170,
+     "octave_recall": 0.4913294797687861
+    }
+   },
+   "union": {
+    "strict_hits": 238,
+    "strict_recall": 0.6878612716763006,
+    "strict_precision": 0.33951497860199714,
+    "strict_f1": 0.454632282712512,
+    "octave_hits": 339,
+    "octave_recall": 0.9797687861271677
+   }
+  },
+  "500": {
+   "sources": {
+    "basicpitch-r04-bypass-melodia-on-best-f1": {
+     "strict_hits": 231,
+     "strict_recall": 0.6676300578034682,
+     "strict_precision": 0.39152542372881355,
+     "octave_hits": 339,
+     "octave_recall": 0.9797687861271677
+    },
+    "silvet-r09-intensive-pack9-best-f1": {
+     "strict_hits": 122,
+     "strict_recall": 0.35260115606936415,
+     "strict_precision": 0.6421052631578947,
+     "octave_hits": 176,
+     "octave_recall": 0.5086705202312138
+    }
+   },
+   "union": {
+    "strict_hits": 247,
+    "strict_recall": 0.7138728323699421,
+    "strict_precision": 0.35235378031383735,
+    "strict_f1": 0.4718242597898757,
+    "octave_hits": 344,
+    "octave_recall": 0.9942196531791907
+   }
+  }
+ },
+ "misses": {
+  "union_strict": {
+   "reference_notes": 346,
+   "hit": 174,
+   "missed": 172,
+   "onset_tolerance_ms": 100.0,
+   "misses_by_cause": {
+    "same_pitch_sounding_onset_missed": 77,
+    "octave_equivalent_sounding": 47,
+    "same_pitch_elsewhere_in_window": 48,
+    "pitch_never_emitted": 0
+   },
+   "missed_per_part": {
+    "BASS": 28,
+    "BARITONE": 29,
+    "BARITENOR": 30,
+    "T2": 42,
+    "T1": 43
+   },
+   "examples": {
+    "same_pitch_sounding_onset_missed": [
+     {
+      "part": "BASS",
+      "start_s": 96.339,
+      "end_s": 96.525,
+      "midi": 42
+     },
+     {
+      "part": "BASS",
+      "start_s": 96.525,
+      "end_s": 96.943,
+      "midi": 41
+     },
+     {
+      "part": "BASS",
+      "start_s": 101.889,
+      "end_s": 102.214,
+      "midi": 37
+     }
+    ],
+    "octave_equivalent_sounding": [
+     {
+      "part": "BASS",
+      "start_s": 95.503,
+      "end_s": 96.339,
+      "midi": 41
+     },
+     {
+      "part": "BASS",
+      "start_s": 101.006,
+      "end_s": 101.285,
+      "midi": 50
+     },
+     {
+      "part": "BASS",
+      "start_s": 114.335,
+      "end_s": 114.66,
+      "midi": 40
+     }
+    ],
+    "same_pitch_elsewhere_in_window": [
+     {
+      "part": "BASS",
+      "start_s": 92.612,
+      "end_s": 92.833,
+      "midi": 43
+     },
+     {
+      "part": "BASS",
+      "start_s": 98.417,
+      "end_s": 98.545,
+      "midi": 39
+     },
+     {
+      "part": "BASS",
+      "start_s": 101.285,
+      "end_s": 101.378,
+      "midi": 48
+     }
+    ],
+    "pitch_never_emitted": []
+   },
+   "cause_definitions": {
+    "same_pitch_sounding_onset_missed": "the estimate HAS this pitch sounding across the reference note's span, but no onset within the tolerance \u2014 a sustained note the estimate emits as one, where the reference has several on the same pitch",
+    "octave_equivalent_sounding": "the estimate has a note 12 or 24 semitones from this one sounding at the same time (an octave error), and no onset-correct note of this pitch",
+    "same_pitch_elsewhere_in_window": "this pitch is emitted somewhere in the window, but not while the reference note sounds",
+    "pitch_never_emitted": "this pitch is not in the estimate anywhere in the window"
+   }
+  },
+  "sources_strict": {
+   "basicpitch-r04-bypass-melodia-on-best-f1": {
+    "reference_notes": 346,
+    "hit": 156,
+    "missed": 190,
+    "onset_tolerance_ms": 100.0,
+    "misses_by_cause": {
+     "same_pitch_sounding_onset_missed": 86,
+     "octave_equivalent_sounding": 53,
+     "same_pitch_elsewhere_in_window": 51,
+     "pitch_never_emitted": 0
+    },
+    "missed_per_part": {
+     "BASS": 28,
+     "BARITONE": 32,
+     "BARITENOR": 30,
+     "T2": 44,
+     "T1": 56
+    },
+    "examples": {
+     "same_pitch_sounding_onset_missed": [
+      {
+       "part": "BASS",
+       "start_s": 96.339,
+       "end_s": 96.525,
+       "midi": 42
+      },
+      {
+       "part": "BASS",
+       "start_s": 96.525,
+       "end_s": 96.943,
+       "midi": 41
+      },
+      {
+       "part": "BASS",
+       "start_s": 101.889,
+       "end_s": 102.214,
+       "midi": 37
+      }
+     ],
+     "octave_equivalent_sounding": [
+      {
+       "part": "BASS",
+       "start_s": 95.503,
+       "end_s": 96.339,
+       "midi": 41
+      },
+      {
+       "part": "BASS",
+       "start_s": 101.006,
+       "end_s": 101.285,
+       "midi": 50
+      },
+      {
+       "part": "BASS",
+       "start_s": 114.335,
+       "end_s": 114.66,
+       "midi": 40
+      }
+     ],
+     "same_pitch_elsewhere_in_window": [
+      {
+       "part": "BASS",
+       "start_s": 92.612,
+       "end_s": 92.833,
+       "midi": 43
+      },
+      {
+       "part": "BASS",
+       "start_s": 98.417,
+       "end_s": 98.545,
+       "midi": 39
+      },
+      {
+       "part": "BASS",
+       "start_s": 101.285,
+       "end_s": 101.378,
+       "midi": 48
+      }
+     ],
+     "pitch_never_emitted": []
+    },
+    "cause_definitions": {
+     "same_pitch_sounding_onset_missed": "the estimate HAS this pitch sounding across the reference note's span, but no onset within the tolerance \u2014 a sustained note the estimate emits as one, where the reference has several on the same pitch",
+     "octave_equivalent_sounding": "the estimate has a note 12 or 24 semitones from this one sounding at the same time (an octave error), and no onset-correct note of this pitch",
+     "same_pitch_elsewhere_in_window": "this pitch is emitted somewhere in the window, but not while the reference note sounds",
+     "pitch_never_emitted": "this pitch is not in the estimate anywhere in the window"
+    }
+   },
+   "silvet-r09-intensive-pack9-best-f1": {
+    "reference_notes": 346,
+    "hit": 78,
+    "missed": 268,
+    "onset_tolerance_ms": 100.0,
+    "misses_by_cause": {
+     "same_pitch_sounding_onset_missed": 51,
+     "octave_equivalent_sounding": 41,
+     "same_pitch_elsewhere_in_window": 127,
+     "pitch_never_emitted": 49
+    },
+    "missed_per_part": {
+     "BASS": 56,
+     "BARITONE": 51,
+     "BARITENOR": 43,
+     "T2": 56,
+     "T1": 62
+    },
+    "examples": {
+     "same_pitch_sounding_onset_missed": [
+      {
+       "part": "BASS",
+       "start_s": 109.528,
+       "end_s": 109.679,
+       "midi": 50
+      },
+      {
+       "part": "BASS",
+       "start_s": 123.321,
+       "end_s": 124.307,
+       "midi": 51
+      },
+      {
+       "part": "BASS",
+       "start_s": 128.197,
+       "end_s": 128.452,
+       "midi": 51
+      }
+     ],
+     "octave_equivalent_sounding": [
+      {
+       "part": "BASS",
+       "start_s": 90.0,
+       "end_s": 92.612,
+       "midi": 46
+      },
+      {
+       "part": "BASS",
+       "start_s": 95.503,
+       "end_s": 96.339,
+       "midi": 41
+      },
+      {
+       "part": "BASS",
+       "start_s": 98.545,
+       "end_s": 99.578,
+       "midi": 38
+      }
+     ],
+     "same_pitch_elsewhere_in_window": [
+      {
+       "part": "BASS",
+       "start_s": 101.006,
+       "end_s": 101.285,
+       "midi": 50
+      },
+      {
+       "part": "BASS",
+       "start_s": 114.66,
+       "end_s": 115.159,
+       "midi": 53
+      },
+      {
+       "part": "BASS",
+       "start_s": 119.153,
+       "end_s": 119.269,
+       "midi": 55
+      }
+     ],
+     "pitch_never_emitted": [
+      {
+       "part": "BASS",
+       "start_s": 92.612,
+       "end_s": 92.833,
+       "midi": 43
+      },
+      {
+       "part": "BASS",
+       "start_s": 92.833,
+       "end_s": 92.995,
+       "midi": 46
+      },
+      {
+       "part": "BASS",
+       "start_s": 93.042,
+       "end_s": 93.239,
+       "midi": 40
+      }
+     ]
+    },
+    "cause_definitions": {
+     "same_pitch_sounding_onset_missed": "the estimate HAS this pitch sounding across the reference note's span, but no onset within the tolerance \u2014 a sustained note the estimate emits as one, where the reference has several on the same pitch",
+     "octave_equivalent_sounding": "the estimate has a note 12 or 24 semitones from this one sounding at the same time (an octave error), and no onset-correct note of this pitch",
+     "same_pitch_elsewhere_in_window": "this pitch is emitted somewhere in the window, but not while the reference note sounds",
+     "pitch_never_emitted": "this pitch is not in the estimate anywhere in the window"
+    }
+   }
+  }
+ },
+ "precision_floor_curve": {
+  "rule": "each engine is placed at the operating point with the MOST recall whose strict precision clears the floor, read off that engine's COMMITTED sweep table (Basic Pitch: r04-threshold-sweep.csv, bridge level, arm and melodia as given; Silvet: r09-silvet-sweep.csv); the note list decoded here is checked to REPRODUCE that table row's hits and note count before it is used; the union of the operating points is then scored like any other union",
+  "caveat": "the operating points are chosen ON THE PROXY - on the same reference the curve is reported against - so the recall side is OPTIMISTIC by construction; the precision side is a real measurement",
+  "rows": [
+   {
+    "precision_floor": 0.25,
+    "engines": {
+     "basicpitch": {
+      "operating_point": "basicpitch-bypass-melodia_on@on0.5/fr0.15/60ms/band",
+      "setting": {
+       "onset": 0.5,
+       "frame": 0.15,
+       "min_note_ms": 60.0,
+       "melodia": true,
+       "band": [
+        65.0,
+        1100.0
+       ]
+      },
+      "table": {
+       "hits": 156,
+       "recall": 0.450867,
+       "precision": 0.264407,
+       "notes_in_window": 590
+      },
+      "recomputed": {
+       "reference_notes": 346,
+       "estimate_notes_in_window": 590,
+       "hits": 156,
+       "recall": 0.4508670520231214,
+       "precision": 0.26440677966101694,
+       "f1": 0.33333333333333337,
+       "voiced_time_coverage": 0.9637155297532656
+      }
+     },
+     "silvet": {
+      "operating_point": "silvet-intensive-pack12",
+      "setting": "mode=1 instrument=12",
+      "table": {
+       "hits": 86,
+       "recall": 0.248555,
+       "precision": 0.263804,
+       "notes_in_window": 326
+      },
+      "recomputed": {
+       "reference_notes": 346,
+       "estimate_notes_in_window": 326,
+       "hits": 86,
+       "recall": 0.24855491329479767,
+       "precision": 0.26380368098159507,
+       "f1": 0.25595238095238093,
+       "voiced_time_coverage": 0.9782293178519593
+      }
+     }
+    },
+    "engines_in_union": [
+     "basicpitch-bypass-melodia_on@on0.5/fr0.15/60ms/band",
+     "silvet-intensive-pack12"
+    ],
+    "best_single_recall": 0.4508670520231214,
+    "union": {
+     "reference_notes": 346,
+     "estimate_notes_in_window": 831,
+     "hits": 185,
+     "recall": 0.5346820809248555,
+     "precision": 0.2226233453670277,
+     "f1": 0.3143585386576041,
+     "voiced_time_coverage": 0.9956458635703919,
+     "notes_after_merge": 2156,
+     "octave_recall": 0.8583815028901735,
+     "octave_precision": 0.3574007220216607,
+     "octave_f1": 0.5046728971962617
+    },
+    "union_recall_minus_best_single": 0.08381502890173409
+   },
+   {
+    "precision_floor": 0.2,
+    "engines": {
+     "basicpitch": {
+      "operating_point": "basicpitch-bypass-melodia_on@on0.45/fr0.15/40ms/band",
+      "setting": {
+       "onset": 0.45,
+       "frame": 0.15,
+       "min_note_ms": 40.0,
+       "melodia": true,
+       "band": [
+        65.0,
+        1100.0
+       ]
+      },
+      "table": {
+       "hits": 181,
+       "recall": 0.523121,
+       "precision": 0.212441,
+       "notes_in_window": 852
+      },
+      "recomputed": {
+       "reference_notes": 346,
+       "estimate_notes_in_window": 852,
+       "hits": 181,
+       "recall": 0.523121387283237,
+       "precision": 0.21244131455399062,
+       "f1": 0.3021702838063439,
+       "voiced_time_coverage": 0.9706821480406386
+      }
+     },
+     "silvet": {
+      "operating_point": "silvet-intensive-pack12",
+      "setting": "mode=1 instrument=12",
+      "table": {
+       "hits": 86,
+       "recall": 0.248555,
+       "precision": 0.263804,
+       "notes_in_window": 326
+      },
+      "recomputed": {
+       "reference_notes": 346,
+       "estimate_notes_in_window": 326,
+       "hits": 86,
+       "recall": 0.24855491329479767,
+       "precision": 0.26380368098159507,
+       "f1": 0.25595238095238093,
+       "voiced_time_coverage": 0.9782293178519593
+      }
+     }
+    },
+    "engines_in_union": [
+     "basicpitch-bypass-melodia_on@on0.45/fr0.15/40ms/band",
+     "silvet-intensive-pack12"
+    ],
+    "best_single_recall": 0.523121387283237,
+    "union": {
+     "reference_notes": 346,
+     "estimate_notes_in_window": 1067,
+     "hits": 200,
+     "recall": 0.5780346820809249,
+     "precision": 0.18744142455482662,
+     "f1": 0.28308563340410475,
+     "voiced_time_coverage": 0.9962264150943396,
+     "notes_after_merge": 2954,
+     "octave_recall": 0.8930635838150289,
+     "octave_precision": 0.28959700093720714,
+     "octave_f1": 0.4373673036093419
+    },
+    "union_recall_minus_best_single": 0.05491329479768792
+   },
+   {
+    "precision_floor": 0.15,
+    "engines": {
+     "basicpitch": {
+      "operating_point": "basicpitch-bypass-melodia_on@on0.3/fr0.15/60ms/band",
+      "setting": {
+       "onset": 0.3,
+       "frame": 0.15,
+       "min_note_ms": 60.0,
+       "melodia": true,
+       "band": [
+        65.0,
+        1100.0
+       ]
+      },
+      "table": {
+       "hits": 210,
+       "recall": 0.606936,
+       "precision": 0.154639,
+       "notes_in_window": 1358
+      },
+      "recomputed": {
+       "reference_notes": 346,
+       "estimate_notes_in_window": 1358,
+       "hits": 210,
+       "recall": 0.6069364161849711,
+       "precision": 0.15463917525773196,
+       "f1": 0.24647887323943662,
+       "voiced_time_coverage": 0.9738751814223512
+      }
+     },
+     "silvet": {
+      "operating_point": "silvet-intensive-finetune-pack13",
+      "setting": "mode=1 instrument=13 finetune=1",
+      "table": {
+       "hits": 104,
+       "recall": 0.300578,
+       "precision": 0.158055,
+       "notes_in_window": 660
+      },
+      "recomputed": {
+       "reference_notes": 346,
+       "estimate_notes_in_window": 658,
+       "hits": 104,
+       "recall": 0.30057803468208094,
+       "precision": 0.1580547112462006,
+       "f1": 0.20717131474103587,
+       "voiced_time_coverage": 0.9268505079825835
+      }
+     }
+    },
+    "engines_in_union": [
+     "basicpitch-bypass-melodia_on@on0.3/fr0.15/60ms/band",
+     "silvet-intensive-finetune-pack13"
+    ],
+    "best_single_recall": 0.6069364161849711,
+    "union": {
+     "reference_notes": 346,
+     "estimate_notes_in_window": 1750,
+     "hits": 225,
+     "recall": 0.6502890173410405,
+     "precision": 0.12857142857142856,
+     "f1": 0.2146946564885496,
+     "voiced_time_coverage": 0.9962264150943396,
+     "notes_after_merge": 4801,
+     "octave_recall": 0.9508670520231214,
+     "octave_precision": 0.188,
+     "octave_f1": 0.3139312977099236
+    },
+    "union_recall_minus_best_single": 0.043352601156069426
+   },
+   {
+    "precision_floor": 0.12,
+    "engines": {
+     "basicpitch": {
+      "operating_point": "basicpitch-bypass-melodia_on@on0.3/fr0.15/40ms/band",
+      "setting": {
+       "onset": 0.3,
+       "frame": 0.15,
+       "min_note_ms": 40.0,
+       "melodia": true,
+       "band": [
+        65.0,
+        1100.0
+       ]
+      },
+      "table": {
+       "hits": 225,
+       "recall": 0.650289,
+       "precision": 0.132665,
+       "notes_in_window": 1696
+      },
+      "recomputed": {
+       "reference_notes": 346,
+       "estimate_notes_in_window": 1696,
+       "hits": 225,
+       "recall": 0.6502890173410405,
+       "precision": 0.13266509433962265,
+       "f1": 0.22037218413320278,
+       "voiced_time_coverage": 0.9741654571843251
+      }
+     },
+     "silvet": {
+      "operating_point": "silvet-intensive-finetune-pack13",
+      "setting": "mode=1 instrument=13 finetune=1",
+      "table": {
+       "hits": 104,
+       "recall": 0.300578,
+       "precision": 0.158055,
+       "notes_in_window": 660
+      },
+      "recomputed": {
+       "reference_notes": 346,
+       "estimate_notes_in_window": 658,
+       "hits": 104,
+       "recall": 0.30057803468208094,
+       "precision": 0.1580547112462006,
+       "f1": 0.20717131474103587,
+       "voiced_time_coverage": 0.9268505079825835
+      }
+     }
+    },
+    "engines_in_union": [
+     "basicpitch-bypass-melodia_on@on0.3/fr0.15/40ms/band",
+     "silvet-intensive-finetune-pack13"
+    ],
+    "best_single_recall": 0.6502890173410405,
+    "union": {
+     "reference_notes": 346,
+     "estimate_notes_in_window": 2015,
+     "hits": 234,
+     "recall": 0.6763005780346821,
+     "precision": 0.11612903225806452,
+     "f1": 0.19822109275730623,
+     "voiced_time_coverage": 0.9962264150943396,
+     "notes_after_merge": 5761,
+     "octave_recall": 0.9566473988439307,
+     "octave_precision": 0.16426799007444168,
+     "octave_f1": 0.2803896653960186
+    },
+    "union_recall_minus_best_single": 0.026011560693641633
+   },
+   {
+    "precision_floor": 0.1,
+    "engines": {
+     "basicpitch": {
+      "operating_point": "basicpitch-bypass-melodia_on@on0.2/fr0.15/40ms/band",
+      "setting": {
+       "onset": 0.2,
+       "frame": 0.15,
+       "min_note_ms": 40.0,
+       "melodia": true,
+       "band": [
+        65.0,
+        1100.0
+       ]
+      },
+      "table": {
+       "hits": 239,
+       "recall": 0.690751,
+       "precision": 0.10205,
+       "notes_in_window": 2342
+      },
+      "recomputed": {
+       "reference_notes": 346,
+       "estimate_notes_in_window": 2342,
+       "hits": 239,
+       "recall": 0.6907514450867052,
+       "precision": 0.10204953031596925,
+       "f1": 0.17782738095238096,
+       "voiced_time_coverage": 0.9732946298984034
+      }
+     },
+     "silvet": {
+      "operating_point": "silvet-intensive-finetune-pack13",
+      "setting": "mode=1 instrument=13 finetune=1",
+      "table": {
+       "hits": 104,
+       "recall": 0.300578,
+       "precision": 0.158055,
+       "notes_in_window": 660
+      },
+      "recomputed": {
+       "reference_notes": 346,
+       "estimate_notes_in_window": 658,
+       "hits": 104,
+       "recall": 0.30057803468208094,
+       "precision": 0.1580547112462006,
+       "f1": 0.20717131474103587,
+       "voiced_time_coverage": 0.9268505079825835
+      }
+     }
+    },
+    "engines_in_union": [
+     "basicpitch-bypass-melodia_on@on0.2/fr0.15/40ms/band",
+     "silvet-intensive-finetune-pack13"
+    ],
+    "best_single_recall": 0.6907514450867052,
+    "union": {
+     "reference_notes": 346,
+     "estimate_notes_in_window": 2634,
+     "hits": 249,
+     "recall": 0.7196531791907514,
+     "precision": 0.09453302961275627,
+     "f1": 0.16711409395973156,
+     "voiced_time_coverage": 0.9947750362844703,
+     "notes_after_merge": 7814,
+     "octave_recall": 0.9710982658959537,
+     "octave_precision": 0.1275626423690205,
+     "octave_f1": 0.22550335570469798
+    },
+    "union_recall_minus_best_single": 0.028901734104046284
+   },
+   {
+    "precision_floor": 0.08,
+    "engines": {
+     "basicpitch": {
+      "operating_point": "basicpitch-bypass-melodia_on@on0.25/fr0.1/40ms/band",
+      "setting": {
+       "onset": 0.25,
+       "frame": 0.1,
+       "min_note_ms": 40.0,
+       "melodia": true,
+       "band": [
+        65.0,
+        1100.0
+       ]
+      },
+      "table": {
+       "hits": 261,
+       "recall": 0.754335,
+       "precision": 0.08336,
+       "notes_in_window": 3131
+      },
+      "recomputed": {
+       "reference_notes": 346,
+       "estimate_notes_in_window": 3131,
+       "hits": 261,
+       "recall": 0.7543352601156069,
+       "precision": 0.08335994889811561,
+       "f1": 0.15012942191544434,
+       "voiced_time_coverage": 0.9779390420899855
+      }
+     },
+     "silvet": {
+      "operating_point": "silvet-intensive-finetune-pack13",
+      "setting": "mode=1 instrument=13 finetune=1",
+      "table": {
+       "hits": 104,
+       "recall": 0.300578,
+       "precision": 0.158055,
+       "notes_in_window": 660
+      },
+      "recomputed": {
+       "reference_notes": 346,
+       "estimate_notes_in_window": 658,
+       "hits": 104,
+       "recall": 0.30057803468208094,
+       "precision": 0.1580547112462006,
+       "f1": 0.20717131474103587,
+       "voiced_time_coverage": 0.9268505079825835
+      }
+     }
+    },
+    "engines_in_union": [
+     "basicpitch-bypass-melodia_on@on0.25/fr0.1/40ms/band",
+     "silvet-intensive-finetune-pack13"
+    ],
+    "best_single_recall": 0.7543352601156069,
+    "union": {
+     "reference_notes": 346,
+     "estimate_notes_in_window": 3441,
+     "hits": 270,
+     "recall": 0.7803468208092486,
+     "precision": 0.07846556233653008,
+     "f1": 0.14259308159493003,
+     "voiced_time_coverage": 0.9994194484760522,
+     "notes_after_merge": 11000,
+     "octave_recall": 0.9913294797687862,
+     "octave_precision": 0.0996803254867771,
+     "octave_f1": 0.1811460258780037
+    },
+    "union_recall_minus_best_single": 0.026011560693641633
+   }
+  ]
+ }
+}

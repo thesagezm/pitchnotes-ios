@@ -47,10 +47,23 @@ USAGE
         --csv silvet-notes.csv --offset-s 90 --out silvet.csv \
         --label silvet-r09-clarinet
 
-    # 2. union them and score the union
+    # 2. union them and score the union: every engine solo, the union, the
+    #    attribution, WHY each reference note is missed, and recall against
+    #    the onset tolerance
     python3 scripts/groundtruth/ensemble_union.py union \
         --notes bp.csv silvet.csv --out-json r16-union.json \
         --out-csv r16-union-notes.csv
+
+    # 3. the precision-floor curve (optional): every engine at ITS
+    #    most-recall operating point above each floor, read off the committed
+    #    sweep tables, and the union of those operating points
+    python3 scripts/groundtruth/ensemble_union.py union \
+        --notes bp.csv silvet.csv --out-json r16-union.json \
+        --bp-tensors r03/run/python_bypass_tensors.npz \
+        --bp-table Tests/Spikes/GroundTruth/r04-threshold-sweep.csv \
+        --bp-arm bypass --bp-melodia melodia_on \
+        --silvet-table Tests/Spikes/GroundTruth/r09-silvet-sweep.csv \
+        --silvet-work <the R-09 sweep's --work dir> --silvet-offset-s 90
 """
 from __future__ import annotations
 
@@ -60,6 +73,7 @@ import hashlib
 import importlib.util
 import json
 import math
+import platform
 import re
 import sys
 from pathlib import Path
@@ -80,6 +94,19 @@ PROXY = REPO / "Tests/Spikes/GroundTruth/spirit_of_god_90-130_proxy.csv"
 
 # The SDK's reference host writes "<timestamp>[, <duration>]: <values> <label>"
 SILVET_LINE = re.compile(r"^\s*([-\d.]+)(?:,\s*([-\d.]+))?:\s*(.*)$")
+
+# THE CURVE.  "Which engine is better" has no single answer: it depends on
+# where each engine is operated.  So every engine is placed at the operating
+# point with the MOST recall whose strict precision still clears a floor —
+# read off that engine's own committed sweep table — and the engines and
+# their union are compared at the SAME floor.  (Basic Pitch's best precision
+# over all 560 of its settings is 0.292 and Silvet's is 0.411, so the floors
+# stop where both engines can still stand on them.)
+FLOORS_DEFAULT = (0.25, 0.20, 0.15, 0.12, 0.10, 0.08)
+ONSET_TOLERANCES_MS_DEFAULT = (50, 100, 150, 200, 250, 300, 400, 500)
+
+# The model tensors are read once per process.
+_TENSORS: dict[str, tuple] = {}
 
 
 # ---------------------------------------------------------------------------
@@ -150,11 +177,15 @@ def match_pairs(ref: list[dict], est: list[dict], tol_s: float,
     implementation; this is the same greedy walk, extended so that it can
     say which engine hit which reference note.  `assert_same_hits` checks
     the two against each other on every run.
+
+    Both indices are the caller's own (the walk goes in onset order, but the
+    pairs name the notes where they sit in `ref` and `est`).
     """
     est_order = sorted(range(len(est)), key=lambda i: est[i]["start_s"])
     used = [False] * len(est)
     pairs: list[tuple[int, int]] = []
-    for ri, r in enumerate(sorted(ref, key=lambda n: n["start_s"])):
+    for ri in sorted(range(len(ref)), key=lambda i: ref[i]["start_s"]):
+        r = ref[ri]
         for i in est_order:
             if used[i]:
                 continue
@@ -260,21 +291,31 @@ def export_basicpitch(args) -> None:
 # ---------------------------------------------------------------------------
 # EXPORT — Silvet (its own CSV: [Frequency (Hz), Velocity] + the note name)
 # ---------------------------------------------------------------------------
-def export_silvet(args) -> None:
+def parse_silvet(path: Path, offset_s: float, label: str) -> list[dict]:
+    """Silvet's CSV, as the SDK's reference host writes it, → the common format.
+
+    Silvet reports the frequency of the equal-tempered A440 semitone it
+    detected, so the semitone index is read off its Hz at A440.
+    """
     notes = []
-    for raw in Path(args.csv).read_text().splitlines():
+    for raw in path.read_text().splitlines():
         if not raw.strip():
             continue
         m = SILVET_LINE.match(raw)
         if not m:
             raise SystemExit(f"unparsed Silvet line: {raw!r}")
-        start = float(m.group(1)) + args.offset_s
+        start = float(m.group(1)) + offset_s
         dur = float(m.group(2)) if m.group(2) else 0.0
         bins = m.group(3).split()
         hz = float(bins[0])
         midi = int(round(69.0 + 12.0 * math.log2(hz / 440.0)))
         notes.append({"start_s": start, "end_s": start + dur, "midi": midi,
-                      "source": args.label})
+                      "source": label})
+    return notes
+
+
+def export_silvet(args) -> None:
+    notes = parse_silvet(Path(args.csv), args.offset_s, args.label)
     write_notes(Path(args.out), notes)
     print(f"{args.label}: {len(notes)} notes -> {args.out}")
 
@@ -300,6 +341,277 @@ def score_notes(ref: list[dict], est: list[dict], window: tuple[float, float],
             "hits": hits, "recall": recall, "precision": precision, "f1": f1,
             "voiced_time_coverage": coverage(est_clip, window),
             "per_part": per_part}
+
+
+# ---------------------------------------------------------------------------
+# OPERATING POINTS — each engine at a matched PRECISION FLOOR
+# ---------------------------------------------------------------------------
+def compact(score: dict) -> dict:
+    """A score without its per-part breakdown (the curve rows stay small)."""
+    return {k: score[k] for k in ("reference_notes", "estimate_notes_in_window",
+                                  "hits", "recall", "precision", "f1",
+                                  "voiced_time_coverage")}
+
+
+def read_basicpitch_table(path: Path, arm: str, melodia: str) -> list[dict]:
+    """R-04's committed grid (`r04-threshold-sweep.csv`) as candidates.
+
+    Only the BRIDGE level is a candidate: that is the engine's own output,
+    before the app's cleanup (which R-04 measured as a recall loss).
+    """
+    rows = []
+    with path.open() as fh:
+        for r in csv.DictReader(fh):
+            if r["level"] != "bridge":
+                continue
+            if arm != "any" and r["arm"] != arm:
+                continue
+            if melodia != "any" and r["melodia"] != melodia:
+                continue
+            band = ((float(r["band_lo_hz"]), float(r["band_hi_hz"]))
+                    if r["band_lo_hz"] else None)
+            rows.append({
+                "engine": "basicpitch",
+                "label": (f"basicpitch-{r['arm']}-{r['melodia']}"
+                          f"@on{float(r['onset']):g}/fr{float(r['frame']):g}"
+                          f"/{float(r['min_note_ms']):g}ms"
+                          + ("/band" if band else "")),
+                "setting": {"onset": float(r["onset"]), "frame": float(r["frame"]),
+                            "min_note_ms": float(r["min_note_ms"]),
+                            "melodia": r["melodia"] == "melodia_on", "band": band},
+                "notes_in_window": int(r["notes"]), "hits": int(r["hits"]),
+                "recall": float(r["recall"]), "precision": float(r["precision"])})
+    if not rows:
+        raise SystemExit(f"no Basic Pitch rows for arm={arm!r} "
+                         f"melodia={melodia!r} in {path}")
+    return rows
+
+
+def read_silvet_table(path: Path) -> list[dict]:
+    """R-09's committed table (`r09-silvet-sweep.csv`) as candidates."""
+    rows = []
+    with path.open() as fh:
+        for r in csv.DictReader(fh):
+            rows.append({"engine": "silvet", "label": f"silvet-{r['label']}",
+                         "work_label": r["label"], "setting": r["params"],
+                         "notes_in_window": int(r["notes"]),
+                         "hits": int(r["strict_hits"]),
+                         "recall": float(r["strict_recall"]),
+                         "precision": float(r["strict_precision"])})
+    if not rows:
+        raise SystemExit(f"no Silvet rows in {path}")
+    return rows
+
+
+def at_floor(rows: list[dict], floor: float) -> dict | None:
+    """The operating point with the MOST recall whose precision clears the floor."""
+    ok = [r for r in rows if r["precision"] >= floor]
+    if not ok:
+        return None
+    return max(ok, key=lambda r: (r["recall"], r["precision"]))
+
+
+def basicpitch_notes(setting: dict, tensors: Path, label: str) -> list[dict]:
+    """Decode Basic Pitch's own tensors at one setting (the R-04 replica decoder)."""
+    mod = load_bp_module()
+    key = str(tensors)
+    if key not in _TENSORS:
+        _TENSORS[key] = mod.read_tensors(tensors)
+    notes_t, onsets_t = _TENSORS[key]
+    band = tuple(setting["band"]) if setting["band"] else None
+    decoded = mod.decode(notes_t, onsets_t, setting["onset"], setting["frame"],
+                         setting["min_note_ms"], setting["melodia"], band)
+    return [{"start_s": n["start_s"], "end_s": n["end_s"], "midi": n["midi"],
+             "source": label} for n in decoded]
+
+
+def check_against_table(engine: str, pick: dict, got: dict) -> None:
+    """The note list must reproduce the committed table row chosen from.
+
+    This is what makes the curve trustworthy: the operating points are read
+    off the committed tables, and the note lists decoded here are proved to
+    be the SAME measurements those tables describe.
+
+    WHAT IS COMPARED: hits, recall and precision - not the note count.  R-09's
+    `notes` column counts every note the plugin emitted over the window FILE
+    (a note that starts at or after the window's end is counted there and
+    cannot be here: `intensive-finetune-pack13` has 660, and 2 of them start
+    at 40.00 s and 40.06 s past the window), while its precision divides by
+    the in-window count.  Hits and precision together therefore pin the
+    in-window count.  The tables store 4 (R-04) or 6 (R-09) decimals, so the
+    comparison allows for that rounding; ONE note changes the precision by
+    1/N, far more than 0.00005 for every N here.
+    """
+    wrong = []
+    if got["hits"] != pick["hits"]:
+        wrong.append(f"hits {got['hits']} vs {pick['hits']}")
+    for field in ("recall", "precision"):
+        if abs(got[field] - pick[field]) > 5.5e-5:
+            wrong.append(f"{field} {got[field]:.4f} vs {pick[field]:.4f} "
+                         f"(in-window notes {got['estimate_notes_in_window']}; "
+                         f"the table's notes column says "
+                         f"{pick['notes_in_window']})")
+    if wrong:
+        raise SystemExit(
+            f"the {engine} note list for {pick['label']} does not reproduce its "
+            f"committed table row ({'; '.join(wrong)}) - the table and the note "
+            "list describe different inputs")
+
+
+def precision_floor_curve(ref: list[dict], window, onset_ms: float,
+                          merge_gap_ms: float, floors, args) -> list[dict]:
+    """Each engine at its most-recall operating point above the floor, and their union."""
+    tables: dict[str, list[dict]] = {}
+    makers: dict[str, object] = {}
+    if args.bp_tensors and args.bp_table:
+        tables["basicpitch"] = read_basicpitch_table(
+            Path(args.bp_table), args.bp_arm, args.bp_melodia)
+        makers["basicpitch"] = lambda row: basicpitch_notes(
+            row["setting"], Path(args.bp_tensors), row["label"])
+    if args.silvet_table and args.silvet_work:
+        tables["silvet"] = read_silvet_table(Path(args.silvet_table))
+        makers["silvet"] = lambda row: parse_silvet(
+            Path(args.silvet_work) / f"{row['work_label']}.csv",
+            args.silvet_offset_s, row["label"])
+    if not tables:
+        raise SystemExit(
+            "the curve needs a committed table AND a way to make the note lists "
+            "for at least one engine (--bp-table + --bp-tensors, or "
+            "--silvet-table + --silvet-work)")
+    tol_s = onset_ms / 1000.0
+    curve = []
+    for floor in floors:
+        row: dict = {"precision_floor": floor, "engines": {},
+                     "engines_in_union": []}
+        lists: list[dict] = []
+        for engine in sorted(tables):
+            pick = at_floor(tables[engine], floor)
+            if pick is None:
+                row["engines"][engine] = {
+                    "operating_point": None,
+                    "why": (f"no setting of this engine has a precision of "
+                            f"{floor:g} or more (its best is "
+                            f"{max(r['precision'] for r in tables[engine]):.3f})")}
+                continue
+            notes = makers[engine](pick)
+            got = score_notes(ref, notes, window, tol_s)
+            check_against_table(engine, pick, got)
+            row["engines"][engine] = {
+                "operating_point": pick["label"], "setting": pick["setting"],
+                "table": {"hits": pick["hits"], "recall": pick["recall"],
+                          "precision": pick["precision"],
+                          "notes_in_window": pick["notes_in_window"]},
+                "recomputed": compact(got)}
+            row["engines_in_union"].append(pick["label"])
+            lists.extend(notes)
+        union = merge(lists, merge_gap_ms / 1000.0)
+        u = score_notes(ref, union, window, tol_s)
+        o = score_notes(ref, union, window, tol_s, tol_midi=12)
+        best = max((row["engines"][e]["recomputed"]["recall"]
+                    for e in row["engines"]
+                    if row["engines"][e]["operating_point"]), default=None)
+        row["best_single_recall"] = best
+        row["union"] = {**compact(u), "notes_after_merge": len(union),
+                        "octave_recall": o["recall"],
+                        "octave_precision": o["precision"],
+                        "octave_f1": o["f1"]}
+        row["union_recall_minus_best_single"] = (
+            None if best is None else u["recall"] - best)
+        curve.append(row)
+    return curve
+
+
+# ---------------------------------------------------------------------------
+# WHY A NOTE IS MISSED — a pitch problem or a timing problem?
+# ---------------------------------------------------------------------------
+def onset_tolerance_block(ref, sources, union, window, tolerances_ms) -> dict:
+    """Recall against the onset tolerance.
+
+    +-100 ms is the R-01 gate.  A recall that climbs steeply as the tolerance
+    widens means the pitch IS there and only the onset is disputed — a
+    sustained note the engine emits as ONE note where the reference has
+    several on the same pitch.  A flat curve means the pitches are missing,
+    and no amount of timing tolerance will bring them back.
+    """
+    out = {}
+    for tol_ms in tolerances_ms:
+        tol_s = tol_ms / 1000.0
+        entry = {"sources": {}}
+        for label, notes in sources.items():
+            s = score_notes(ref, notes, window, tol_s)
+            o = score_notes(ref, notes, window, tol_s, tol_midi=12)
+            entry["sources"][label] = {
+                "strict_hits": s["hits"], "strict_recall": s["recall"],
+                "strict_precision": s["precision"],
+                "octave_hits": o["hits"], "octave_recall": o["recall"]}
+        s = score_notes(ref, union, window, tol_s)
+        o = score_notes(ref, union, window, tol_s, tol_midi=12)
+        entry["union"] = {
+            "strict_hits": s["hits"], "strict_recall": s["recall"],
+            "strict_precision": s["precision"], "strict_f1": s["f1"],
+            "octave_hits": o["hits"], "octave_recall": o["recall"]}
+        out[f"{tol_ms:g}"] = entry
+    return out
+
+
+MISS_CAUSES = {
+    "same_pitch_sounding_onset_missed": (
+        "the estimate HAS this pitch sounding across the reference note's span, "
+        "but no onset within the tolerance — a sustained note the estimate "
+        "emits as one, where the reference has several on the same pitch"),
+    "octave_equivalent_sounding": (
+        "the estimate has a note 12 or 24 semitones from this one sounding at "
+        "the same time (an octave error), and no onset-correct note of this pitch"),
+    "same_pitch_elsewhere_in_window": (
+        "this pitch is emitted somewhere in the window, but not while the "
+        "reference note sounds"),
+    "pitch_never_emitted": (
+        "this pitch is not in the estimate anywhere in the window"),
+}
+
+
+def miss_breakdown(ref: list[dict], est_clip: list[dict],
+                   pairs: list[tuple[int, int]], tol_s: float) -> dict:
+    """Every reference note the estimate did not hit, sorted by likely cause."""
+    hit = {ri for ri, _ in pairs}
+    buckets = {cause: 0 for cause in MISS_CAUSES}
+    examples = {cause: [] for cause in MISS_CAUSES}
+    missed_per_part: dict[str, int] = {}
+    for ri, r in enumerate(ref):
+        if ri in hit:
+            continue
+        part = r.get("part", "?").upper()
+        missed_per_part[part] = missed_per_part.get(part, 0) + 1
+        sounding = [n for n in est_clip
+                    if n["end_s"] > r["start_s"] and n["start_s"] < r["end_s"]]
+        if any(n["midi"] == r["midi"] for n in sounding):
+            cause = "same_pitch_sounding_onset_missed"
+        elif any((n["midi"] - r["midi"]) % 12 == 0 for n in sounding):
+            cause = "octave_equivalent_sounding"
+        elif any(n["midi"] == r["midi"] for n in est_clip):
+            cause = "same_pitch_elsewhere_in_window"
+        else:
+            cause = "pitch_never_emitted"
+        buckets[cause] += 1
+        if len(examples[cause]) < 3:
+            examples[cause].append({"part": part,
+                                    "start_s": round(r["start_s"], 3),
+                                    "end_s": round(r["end_s"], 3),
+                                    "midi": r["midi"]})
+    return {"reference_notes": len(ref), "hit": len(hit),
+            "missed": len(ref) - len(hit),
+            "onset_tolerance_ms": tol_s * 1000.0,
+            "misses_by_cause": buckets,
+            "missed_per_part": missed_per_part,
+            "examples": examples,
+            "cause_definitions": MISS_CAUSES}
+
+
+def environment() -> dict:
+    return {"where": "Linux dev box" if sys.platform.startswith("linux")
+            else sys.platform,
+            "python": platform.python_version(), "numpy": np.__version__,
+            "not_a_device_number": True}
 
 
 def cmd_union(args) -> None:
@@ -356,6 +668,7 @@ def cmd_union(args) -> None:
 
     record = {
         "stage": "r16-ensemble-union",
+        "environment": environment(),
         "reference": {
             "kind": "R-02 ANNOTATOR PROXY - not a hand label (D-71 open)",
             "path": str(Path(args.reference).relative_to(REPO))
@@ -367,10 +680,13 @@ def cmd_union(args) -> None:
                     "the local attribution matcher is checked against it on every run"),
         "window_s": list(window),
         "onset_ms": args.onset_ms,
-        "merge_rule": (f"same MIDI within {args.merge_gap_ms} ms of the previous "
-                       "note's end becomes ONE note; the span is the union of the "
-                       "spans; the provenance is the set of the sources; different "
-                       "pitches never merge"),
+        "merge_rule": (f"two notes of the SAME MIDI whose ONSETS are within "
+                       f"{args.merge_gap_ms} ms of each other become ONE note: "
+                       "its onset is the earlier onset and its end the later end; "
+                       "the provenance is the set of the sources that "
+                       "contributed; different pitches never merge; notes that "
+                       "overlap but start further apart than the gap stay two "
+                       "hypotheses"),
         "gate_targets": {"note_recall": 0.8, "voiced_time_coverage": 0.9},
         "sources": provenance,
         "solo": solo,
@@ -394,6 +710,39 @@ def cmd_union(args) -> None:
                  "attribute - not truth."),
     }
 
+    # WHY NOTES ARE MISSED, and whether more onset tolerance would bring them
+    # back (a pitch problem or a timing problem)
+    tol_s = args.onset_ms / 1000.0
+    record["onset_tolerance"] = onset_tolerance_block(
+        ref, sources, union, window, args.onset_tolerances_ms)
+    union_clip = clip(union, window)
+    record["misses"] = {"union_strict": miss_breakdown(ref, union_clip,
+                                                       union_pairs, tol_s),
+                        "sources_strict": {}}
+    for label, notes in sources.items():
+        clipped = clip(notes, window)
+        record["misses"]["sources_strict"][label] = miss_breakdown(
+            ref, clipped, match_pairs(ref, clipped, tol_s), tol_s)
+
+    # THE CURVE (optional: needs the committed sweep tables)
+    if (args.bp_tensors and args.bp_table) or (args.silvet_table and args.silvet_work):
+        record["precision_floor_curve"] = {
+            "rule": ("each engine is placed at the operating point with the MOST "
+                     "recall whose strict precision clears the floor, read off that "
+                     "engine's COMMITTED sweep table (Basic Pitch: "
+                     "r04-threshold-sweep.csv, bridge level, arm and melodia as "
+                     "given; Silvet: r09-silvet-sweep.csv); the note list decoded "
+                     "here is checked to REPRODUCE that table row's hits and note "
+                     "count before it is used; the union of the operating points "
+                     "is then scored like any other union"),
+            "caveat": ("the operating points are chosen ON THE PROXY - on the same "
+                       "reference the curve is reported against - so the recall "
+                       "side is OPTIMISTIC by construction; the precision side is "
+                       "a real measurement"),
+            "rows": precision_floor_curve(ref, window, args.onset_ms,
+                                          args.merge_gap_ms, args.floors, args),
+        }
+
     out_json = Path(args.out_json)
     out_json.parent.mkdir(parents=True, exist_ok=True)
     out_json.write_text(json.dumps(record, indent=1) + "\n")
@@ -407,6 +756,23 @@ def cmd_union(args) -> None:
                       "notes_after_merge": len(union),
                       "false_positives": false_positives,
                       "unique_hits": unique}, indent=1))
+    causes = record["misses"]["union_strict"]["misses_by_cause"]
+    print("union misses by cause @{} ms: ".format(args.onset_ms)
+          + ", ".join(f"{k}={v}" for k, v in causes.items()))
+    if "precision_floor_curve" in record:
+        print("precision-floor curve — floor | each engine's recall/precision at "
+              "its operating point | the union's")
+        for row in record["precision_floor_curve"]["rows"]:
+            engines = "  ".join(
+                f"{e}={row['engines'][e]['recomputed']['recall']:.3f}/"
+                f"{row['engines'][e]['recomputed']['precision']:.3f}"
+                if row["engines"][e]["operating_point"] else f"{e}=-"
+                for e in row["engines"])
+            u = row["union"]
+            print(f"  {row['precision_floor']:.2f} | {engines} | "
+                  f"union={u['recall']:.3f}/{u['precision']:.3f} "
+                  f"({u['hits']}/{u['reference_notes']}, "
+                  f"octave recall {u['octave_recall']:.3f})")
     print(f"wrote {out_json}")
 
 
@@ -441,8 +807,25 @@ def main(argv=None) -> int:
     p.add_argument("--window", nargs=2, type=float, default=list(WINDOW_DEFAULT))
     p.add_argument("--onset-ms", type=float, default=TOL_S_DEFAULT * 1000.0)
     p.add_argument("--merge-gap-ms", type=float, default=30.0)
+    p.add_argument("--onset-tolerances-ms", nargs="*", type=float,
+                   default=list(ONSET_TOLERANCES_MS_DEFAULT),
+                   help="the recall-against-onset-tolerance sweep")
     p.add_argument("--out-json", required=True)
     p.add_argument("--out-csv", default=None)
+    # the precision-floor curve is optional: it needs an engine's committed
+    # sweep table AND a way to make that engine's note list at the chosen
+    # operating point (the tensors for Basic Pitch, the sweep's work dir for
+    # Silvet)
+    p.add_argument("--floors", nargs="*", type=float, default=list(FLOORS_DEFAULT),
+                   help="strict-precision floors for the curve")
+    p.add_argument("--bp-table", help="Tests/Spikes/GroundTruth/r04-threshold-sweep.csv")
+    p.add_argument("--bp-tensors", help="the model's note/onset tensors (.npz) for the chosen arm")
+    p.add_argument("--bp-arm", default="bypass", help="bypass | demucs | any (default bypass)")
+    p.add_argument("--bp-melodia", default="melodia_on", help="melodia_on | melodia_off | any")
+    p.add_argument("--silvet-table", help="Tests/Spikes/GroundTruth/r09-silvet-sweep.csv")
+    p.add_argument("--silvet-work", help="the R-09 sweep's --work dir (one <label>.csv per configuration)")
+    p.add_argument("--silvet-offset-s", type=float, default=90.0,
+                   help="the window's offset in the source audio (the Silvet CSV starts at 0)")
     p.set_defaults(func=cmd_union)
 
     args = parser.parse_args(argv)
